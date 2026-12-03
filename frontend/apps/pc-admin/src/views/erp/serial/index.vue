@@ -90,11 +90,11 @@
         <a-col :span="6">
           <div
             class="stat-card"
-            style="border-top: 3px solid #52c41a;"
+            style="border-top: 3px solid #16a34a;"
           >
             <div
               class="stat-value"
-              style="color:#52c41a"
+              style="color:var(--success-600)"
             >
               {{ statistics.available }}
             </div>
@@ -106,11 +106,11 @@
         <a-col :span="6">
           <div
             class="stat-card"
-            style="border-top: 3px solid #faad14;"
+            style="border-top: 3px solid #f59e0b;"
           >
             <div
               class="stat-value"
-              style="color:#faad14"
+              style="color:var(--warning-600)"
             >
               {{ statistics.inUse }}
             </div>
@@ -122,11 +122,11 @@
         <a-col :span="6">
           <div
             class="stat-card"
-            style="border-top: 3px solid #ff4d4f;"
+            style="border-top: 3px solid #d93a3f;"
           >
             <div
               class="stat-value"
-              style="color:#ff4d4f"
+              style="color:#d93a3f"
             >
               {{ statistics.scrap }}
             </div>
@@ -441,7 +441,7 @@ function warrantyWarningStyle(dateStr: string): Record<string, string> | undefin
   const now = new Date()
   const end = new Date(dateStr)
   const diffDays = Math.ceil((end.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
-  if (diffDays <= 30) return { color: '#f5222d', fontWeight: 'bold' }
+  if (diffDays <= 30) return { color: '#d93a3f', fontWeight: 'bold' }
   return undefined
 }
 
@@ -589,17 +589,17 @@ onUnmounted(() => {
 .auto-refresh-badge {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 12px; color: var(--text-3);
-  padding: 2px 8px; border-radius: 4px;
+  padding: 2px 8px; border-radius: var(--radius-xs);
   background: var(--surface-sunken); user-select: none;
 }
 
 .stat-card {
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   padding: 14px 16px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  box-shadow: var(--shadow-card);
 }
-.stat-value { font-size: 22px; font-weight: 700; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace; line-height: 1.2; }
+.stat-value { font-size: 22px; font-weight: 700; font-family: var(--font-mono); line-height: 1.2; }
 .stat-label { font-size: 13px; color: var(--text-2); margin-top: 4px; }
 
 .serial-toolbar {
@@ -635,13 +635,13 @@ onUnmounted(() => {
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
   border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  box-shadow: 0 1px 0 #cbd5e1;
   line-height: 18px;
 }
 

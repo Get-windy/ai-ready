@@ -416,6 +416,6 @@ onMounted(() => {
 .search-actions { margin-left: auto; }
 
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-.name-link { color: #1677ff; }
+.name-link { color: var(--brand-500); }
 .name-link:hover { text-decoration: underline; }
 </style>

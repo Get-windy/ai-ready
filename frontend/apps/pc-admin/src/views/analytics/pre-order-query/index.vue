@@ -545,6 +545,6 @@ onBeforeUnmount(() => {
 
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .redline-alert { margin-bottom: 8px; flex-shrink: 0; }
-.cell-image { color: #1677ff; }
+.cell-image { color: var(--brand-500); }
 .cell-empty { color: var(--text-4); }
 </style>

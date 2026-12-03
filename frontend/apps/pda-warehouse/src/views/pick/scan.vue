@@ -249,7 +249,7 @@ const handleBack = () => {
       width: 250px;
       height: 250px;
       border: 2px solid var(--success-500);
-      border-radius: 8px;
+      border-radius: var(--radius-control);
       position: relative;
 
       &::before,

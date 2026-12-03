@@ -61,7 +61,7 @@ defineProps<{
 .task-status {
   font-size: 12px;
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .task-status.pending {

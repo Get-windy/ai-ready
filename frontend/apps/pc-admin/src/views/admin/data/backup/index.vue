@@ -784,5 +784,5 @@ onMounted(() => {
 .honesty-alert { flex-shrink: 0; margin-bottom: 8px; }
 .honesty-list { margin: 0; padding-left: 18px; font-size: 12px; line-height: 20px; }
 .cell-empty { color: var(--text-3); }
-.btn-add { background: #fa8c16; border-color: #fa8c16; }
+.btn-add { background: var(--accent-orange-700); border-color: var(--warning-600); }
 </style>

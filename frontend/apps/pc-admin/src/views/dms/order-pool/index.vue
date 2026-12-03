@@ -1206,8 +1206,8 @@ onMounted(() => {
 .search-action-group { display: flex; flex-wrap: nowrap; align-items: center; }
 .search-action-group .search-field-item { width: auto; flex: 0 0 auto; margin-right: 8px; }
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-.currency-value { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-variant-numeric: tabular-nums; }
-.remain-warn { color: #fa8c16; font-weight: 600; }
+.currency-value { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.remain-warn { color: var(--warning-600); font-weight: 600; }
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),
 :deep(.ant-select-single.ant-select-sm .ant-select-selector),

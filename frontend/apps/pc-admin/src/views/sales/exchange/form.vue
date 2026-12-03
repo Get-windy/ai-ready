@@ -1523,7 +1523,7 @@ onMounted(async () => {
   min-height: 0;
   margin-bottom: 8px;
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface);
 }
 

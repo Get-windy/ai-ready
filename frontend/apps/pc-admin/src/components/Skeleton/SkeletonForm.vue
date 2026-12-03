@@ -65,7 +65,7 @@ withDefaults(defineProps<Props>(), {
   gap: 12px;
   margin-top: 32px;
   padding-top: 20px;
-  border-top: 1px solid var(--color-border-light, var(--border-subtle));
+  border-top: 1px solid var(--border-subtle);
 }
 
 .skeleton-form__btn {
@@ -75,12 +75,12 @@ withDefaults(defineProps<Props>(), {
 
 /* 骨架条基础样式 + 微光动画 */
 .skeleton-bar {
-  border-radius: var(--border-radius-base, 4px);
+  border-radius: var(--radius-sm);
   background: linear-gradient(
     90deg,
-    var(--color-bg-layout) 25%,
-    var(--color-border-light) 37%,
-    var(--color-bg-layout) 63%
+    var(--surface-sunken) 25%,
+    var(--border-subtle) 37%,
+    var(--surface-sunken) 63%
   );
   background-size: 400% 100%;
   animation: shimmer 1.4s ease infinite;

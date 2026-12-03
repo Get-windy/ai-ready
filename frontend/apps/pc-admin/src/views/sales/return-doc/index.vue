@@ -676,7 +676,7 @@ function handleSaveQueryScheme() {
   Modal.confirm({
     title: '另存为查询方案',
     content: h('div', [
-      h('div', { style: 'margin-bottom:8px;font-size:12px;color:#8c8c8c' }, '保存当前搜索区全部查询条件，便于下次一键调用'),
+      h('div', { style: 'margin-bottom:8px;font-size:12px;color:#5b6a80' }, '保存当前搜索区全部查询条件，便于下次一键调用'),
       h('input', {
         id: 'sale-return-doc-scheme-name',
         class: 'ant-input',
@@ -1106,8 +1106,8 @@ onMounted(() => {
 }
 .quick-dates :deep(.ant-btn-primary) {
   color: #fff;
-  background: #ff7a45;
-  border-color: #ff7a45;
+  background: var(--accent-orange-700);
+  border-color: var(--accent-orange-700);
 }
 
 .search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
@@ -1120,9 +1120,9 @@ onMounted(() => {
 .search-field-item :deep(.ant-select) { width: 100%; }
 .search-field-item :deep(.ant-select .ant-select-selector) { font-size: 13px; }
 .search-field-item :deep(.ant-picker) { width: 100%; }
-.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default); border-radius: 4px; background: var(--surface); }
-.search-select-wrap:hover { border-color: #4096ff; }
-.search-select-label { font-size: 13px; color: rgba(0,0,0,0.65); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
+.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default); border-radius: var(--radius-xs); background: var(--surface); }
+.search-select-wrap:hover { border-color: #6d8eff; }
+.search-select-label { font-size: 13px; color: var(--text-2); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
 .search-select-wrap :deep(.ant-select) { flex: 1; min-width: 0; }
 .search-select-wrap :deep(.ant-select .ant-select-selector) { border: none !important; border-radius: 0 !important; box-shadow: none !important; padding-top: 0 !important; padding-bottom: 0 !important; display: flex; align-items: center; }
 .search-action-group {
@@ -1133,7 +1133,7 @@ onMounted(() => {
 }
 .search-red-flush {
   font-size: 13px;
-  color: rgba(0,0,0,0.65);
+  color: var(--text-2);
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
@@ -1151,7 +1151,7 @@ onMounted(() => {
   content: '';
   flex: 1;
   height: 1px;
-  background: #e8e8e8;
+  background: #e2e8f0;
 }
 .search-more-toggle :deep(.ant-btn) {
   font-size: 13px;

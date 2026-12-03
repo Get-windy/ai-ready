@@ -40,7 +40,7 @@ const listLoading = ref(false)
 
 /** 店铺名与主题色（后台「商城设置 → 店铺设置」下发；见设计文档 §五 5.1） */
 const shopName = computed(() => shop.config?.shopName || '企智连商城')
-const themeColor = computed(() => shop.config?.themeColor || 'var(--mall-primary, #1988fa)')
+const themeColor = computed(() => shop.config?.themeColor || 'var(--mall-primary, var(--brand-500))')
 
 /** 搜索栏占位：取公告之外的"热词"——一期先用店铺名兜底，待 F-15 接关键词库 */
 const searchPlaceholder = computed(() => '搜索商品')
@@ -174,10 +174,12 @@ const goLogin = () => router.push({ path: '/login', query: { redirect: '/' } })
 
     <!-- ⑥ 商品分类宫格（= 商品分类一级，用户 2026-09-26 口径：分组即分类） -->
     <div v-if="topCategories.length" class="category-grid">
-      <div
+      <button
         v-for="c in topCategories"
         :key="c.id ?? c.categoryId"
+        type="button"
         class="category-grid__item"
+        :aria-label="`查看分类 ${catName(c)}`"
         @click="goCategory(c)"
       >
         <img
@@ -188,7 +190,7 @@ const goLogin = () => router.push({ path: '/login', query: { redirect: '/' } })
         />
         <div v-else class="category-icon category-icon--text">{{ catName(c).slice(0, 2) }}</div>
         <div class="category-name">{{ catName(c) }}</div>
-      </div>
+      </button>
     </div>
 
     <!-- ⑦ 双列瀑布流 -->
@@ -231,7 +233,7 @@ const goLogin = () => router.push({ path: '/login', query: { redirect: '/' } })
   min-height: 100vh;
   min-height: 100dvh;
   background: var(--surface-sunken);
-  padding-bottom: 60px;
+  padding-bottom: calc(var(--van-tabbar-height, 54px) + var(--safe-area-bottom, 0px) + 8px);
 }
 
 .shop-header {
@@ -241,7 +243,7 @@ const goLogin = () => router.push({ path: '/login', query: { redirect: '/' } })
   padding: 10px 16px 4px;
   color: #fff;
 
-  .shop-logo { width: 24px; height: 24px; border-radius: 4px; object-fit: cover; }
+  .shop-logo { width: 24px; height: 24px; border-radius: var(--radius-xs); object-fit: cover; }
   .shop-name { font-size: 17px; font-weight: 600; }
 }
 
@@ -252,8 +254,8 @@ const goLogin = () => router.push({ path: '/login', query: { redirect: '/' } })
   margin: 8px 12px 0;
   padding: 8px 12px;
   background: var(--warning-50);
-  border: 1px solid var(--warning-500);
-  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--warning-500) 32%, transparent);
+  border-radius: var(--radius-md);
 
   .notice-text {
     flex: 1;
@@ -270,15 +272,27 @@ const goLogin = () => router.push({ path: '/login', query: { redirect: '/' } })
   grid-template-columns: repeat(5, 1fr);
   gap: 12px 4px;
   margin: 12px;
-  padding: 12px 8px;
+  padding: 14px 8px;
   background: var(--surface);
-  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
 
   &__item {
     display: flex;
     flex-direction: column;
     align-items: center;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    background: none;
+    border: 0;
+    border-radius: var(--radius-md);
     cursor: pointer;
+
+    &:active {
+      background: var(--surface-hover);
+    }
   }
 
   .category-icon {
@@ -332,7 +346,8 @@ const goLogin = () => router.push({ path: '/login', query: { redirect: '/' } })
 .product-skeleton {
   padding: 10px;
   background: var(--surface);
-  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
 }
 
 /* 底部固定价格提示条：位于底部 Tab 栏之上 */
@@ -340,14 +355,16 @@ const goLogin = () => router.push({ path: '/login', query: { redirect: '/' } })
   position: fixed;
   left: 0;
   right: 0;
-  bottom: 50px;
+  /* 贴在底部 Tab 栏之上，并把 iPhone 安全区算进去，避免遮住导航 */
+  bottom: calc(var(--van-tabbar-height, 54px) + var(--safe-area-bottom, 0px));
   z-index: 100;
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 10px 16px;
-  background: rgba(0, 0, 0, 0.82);
+  background: rgb(15 23 42 / 0.88);
   color: #fff;
+  backdrop-filter: blur(12px);
 
   &__text { flex: 1; font-size: 13px; }
   &__btn { flex: 0 0 auto; }

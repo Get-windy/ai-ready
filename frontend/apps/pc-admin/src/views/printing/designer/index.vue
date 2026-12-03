@@ -3938,7 +3938,7 @@ function getComponentStyle(comp: DesignerComponent): any {
       ? (comp.textAlign === 'center' ? 'center' : comp.textAlign === 'right' ? 'flex-end' : 'flex-start')
       : undefined,
     // 超出纸张的组件用红色内描边提示，避免打印时才发现被裁掉
-    boxShadow: isOutOfPage(comp) ? 'inset 0 0 0 1px #ff4d4f' : undefined,
+    boxShadow: isOutOfPage(comp) ? 'inset 0 0 0 1px #d93a3f' : undefined,
     cursor: 'move',
   }
 }
@@ -4590,7 +4590,7 @@ async function handlePreview() {
 function previewErrorDoc(text: string): string {
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
     body { font-family: 'Microsoft YaHei', sans-serif; padding: 40px; color: var(--text-1); }
-    .preview-error { border: 1px solid #ffccc7; background: #fff2f0; border-radius: 4px;
+    .preview-error { border: 1px solid color-mix(in srgb, var(--danger-500) 28%, transparent); background: #fff2f0; border-radius: var(--radius-xs);
                      padding: 16px 20px; font-size: 14px; line-height: 1.8; }
   </style></head><body><div class="preview-error">${text}</div></body></html>`
 }
@@ -4888,7 +4888,7 @@ function cancelNameModal() {
 .section-summary {
   margin-top: 8px;
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .section-summary-item {
   display: flex;
@@ -4896,7 +4896,7 @@ function cancelNameModal() {
   justify-content: space-between;
   padding: 4px 8px;
   font-size: 12px;
-  border-bottom: 1px solid #f5f5f5;
+  border-bottom: 1px solid #eef2f7;
 }
 .section-summary-item:last-child {
   border-bottom: none;
@@ -4952,7 +4952,7 @@ function cancelNameModal() {
   margin-bottom: 12px;
   padding: 8px 10px;
   background: #f8fafc;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--text-2);
   font-size: 13px;
 }
@@ -4983,7 +4983,7 @@ function cancelNameModal() {
 }
 .preview-print-tip {
   margin-top: 6px;
-  color: #b45309;
+  color: var(--warning-600);
   line-height: 1.6;
 }
 
@@ -5027,7 +5027,7 @@ function cancelNameModal() {
   padding: 6px 8px;
   margin-bottom: 4px;
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   cursor: grab;
   transition: all 0.2s;
   user-select: none;
@@ -5059,7 +5059,7 @@ function cancelNameModal() {
   padding: 24px;
   display: flex;
   justify-content: center;
-  background: #e8e8e8;
+  background: #e2e8f0;
 }
 
 .canvas-area.label-area {
@@ -5077,13 +5077,13 @@ function cancelNameModal() {
   justify-content: center;
 }
 .preview-frame-wrap.label-preview {
-  background: #e8e8e8;
+  background: #e2e8f0;
 }
 
 .designer-canvas {
   position: relative;
   background: var(--surface);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--shadow-card);
   flex-shrink: 0;
 }
 
@@ -5197,7 +5197,7 @@ function cancelNameModal() {
   margin-top: 8px;
   padding: 8px;
   background: var(--surface-sunken);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .column-item {

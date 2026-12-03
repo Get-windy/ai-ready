@@ -376,7 +376,7 @@ onMounted(() => {
   justify-content: space-between;
 }
 .page-header__breadcrumb {
-  color: rgba(0,0,0,.45);
+  color: var(--text-3);
   font-size: 12px;
 }
 .page-header__title {

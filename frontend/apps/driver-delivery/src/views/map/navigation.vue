@@ -190,7 +190,7 @@ const handleCallCustomer = () => {
   .info-card {
     padding: 12px;
     background: var(--surface-sunken);
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     
     .info-title {
       font-size: 14px;

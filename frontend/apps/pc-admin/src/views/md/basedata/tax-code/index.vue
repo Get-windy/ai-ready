@@ -519,11 +519,11 @@ onMounted(fetchData)
 }
 .btn-add {
   background: var(--accent-orange) !important;
-  border-color: #ff6b35 !important;
+  border-color: var(--accent-orange-700) !important;
   color: #fff !important;
 }
 .btn-add:hover {
   background: var(--accent-orange-600) !important;
-  border-color: #e55a2b !important;
+  border-color: var(--accent-orange-600) !important;
 }
 </style>

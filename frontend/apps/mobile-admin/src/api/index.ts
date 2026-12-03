@@ -225,7 +225,7 @@ export const api = {
 
   /**
    * 打印（与 PC 端同一套模板/打印链/任务接口）。
-   * 手机端只做「选模板 + 远程打印」，不提供模板编辑。
+   * 手机端做「本地预览 + 远程打印」，不提供模板编辑。
    */
   print: {
     /** 该页面已发布模板：GET /v2/print/documents/{pageCode}/templates */
@@ -241,7 +241,8 @@ export const api = {
       request.post(
         `/v2/print/documents/${encodeURIComponent(pageCode)}/${encodeURIComponent(documentId)}/render`,
         null,
-        { params: templateId ? { templateId } : {} }
+        // 首次渲染可能触发模板按需补种，默认 10s 容易把预览误判为失败
+        { params: templateId ? { templateId } : {}, timeout: 30000 }
       ),
     /** 执行打印链：POST /v2/print/tasks/by-chain（需 userId 请求头） */
     executeChain: (data: any, userId: string, tenantId: string) =>

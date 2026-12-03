@@ -232,7 +232,7 @@ const goBack = () => {
 .section {
   margin-bottom: 16px;
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   padding: 12px;
   
   .section-title {
@@ -275,7 +275,7 @@ const goBack = () => {
   }
   
   &.total {
-    background: linear-gradient(135deg, var(--warning-500), #ffb6c1);
+    background: var(--gradient-warning-solid);
     
     .section-title {
       color: #fff;

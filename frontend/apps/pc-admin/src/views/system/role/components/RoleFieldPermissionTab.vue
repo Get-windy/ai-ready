@@ -518,7 +518,7 @@ watch(() => props.roleId, () => { void load() }, { immediate: true })
 }
 
 .tab-toolbar__dirty {
-  color: #d48806;
+  color: var(--warning-600);
 }
 
 .preview {

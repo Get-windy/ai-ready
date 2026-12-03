@@ -534,7 +534,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', handleKeydown))
 <style scoped>
 .form-page-wrapper { display: flex; flex-direction: column; height: 100%; overflow: hidden; background: var(--surface-sunken); }
 .page-header { padding: 10px 16px; flex-shrink: 0; background: var(--surface); border-bottom: 1px solid var(--border-subtle); }
-.page-title { font-size: 15px; font-weight: 600; color: #262626; }
+.page-title { font-size: 15px; font-weight: 600; color: var(--text-1); }
 
 .form-scroll-area { flex: 1; overflow-y: auto; padding: 12px 16px; min-height: 0; }
 

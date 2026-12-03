@@ -896,7 +896,7 @@ onMounted(() => {
 <style scoped>
 .query-scheme-wrap { display: flex; align-items: center; gap: 2px; }
 .quick-dates :deep(.ant-btn) { font-size: 13px; padding: 2px 8px; }
-.quick-dates :deep(.ant-btn-primary) { color: #fff; background: #ff7a45; border-color: #ff7a45; }
+.quick-dates :deep(.ant-btn-primary) { color: #fff; background: var(--accent-orange-700); border-color: var(--accent-orange-700); }
 .search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-container > .search-grid { max-height: 90px; overflow: hidden; }
 .search-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; align-items: center; }
@@ -906,9 +906,9 @@ onMounted(() => {
 .search-field-item :deep(.ant-select) { width: 100%; }
 .search-field-item :deep(.ant-select .ant-select-selector) { font-size: 13px; }
 .search-field-item :deep(.ant-picker) { width: 100%; }
-.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default); border-radius: 4px; background: var(--surface); }
-.search-select-wrap:hover { border-color: #4096ff; }
-.search-select-label { font-size: 13px; color: rgba(0,0,0,0.65); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
+.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default); border-radius: var(--radius-xs); background: var(--surface); }
+.search-select-wrap:hover { border-color: #6d8eff; }
+.search-select-label { font-size: 13px; color: var(--text-2); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
 .search-select-wrap :deep(.ant-select) { flex: 1; min-width: 0; }
 .search-select-wrap :deep(.ant-select .ant-select-selector) { border: none !important; border-radius: 0 !important; box-shadow: none !important; padding-top: 0 !important; padding-bottom: 0 !important; display: flex; align-items: center; }
 .search-action-item { flex-shrink: 0; }
@@ -916,7 +916,7 @@ onMounted(() => {
 .search-action-group .search-field-item { width: auto; flex: 0 0 auto; margin-right: 4px; }
 .search-action-group .search-field-item:last-child { margin-right: 0; }
 .table-area { flex: 1; min-height: 0; overflow: hidden; }
-.currency-value { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-variant-numeric: tabular-nums; }
+.currency-value { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),
 :deep(.ant-select-single.ant-select-sm .ant-select-selector),

@@ -447,19 +447,19 @@ onMounted(() => { if (props.open) loadConfig() })
 .config-tabs :deep(.ant-tabs-ink-bar) { display: none; }
 .config-tabs :deep(.ant-tabs-nav::before) { border-bottom: none; }
 
-.tab-tip { font-size: 12px; color: #fa8c16; margin-bottom: 12px; }
+.tab-tip { font-size: 12px; color: var(--warning-600); margin-bottom: 12px; }
 
-.page-config-table-wrap { max-height: 420px; overflow-y: auto; border: 1px solid var(--border-subtle); border-radius: 4px; }
+.page-config-table-wrap { max-height: 420px; overflow-y: auto; border: 1px solid var(--border-subtle); border-radius: var(--radius-xs); }
 .page-config-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .page-config-table thead { position: sticky; top: 0; z-index: 1; background: var(--surface-sunken); }
-.page-config-table th { padding: 8px 12px; text-align: left; font-weight: 600; color: #262626; border-bottom: 1px solid var(--border-subtle); }
+.page-config-table th { padding: 8px 12px; text-align: left; font-weight: 600; color: var(--text-1); border-bottom: 1px solid var(--border-subtle); }
 .page-config-table td { padding: 6px 12px; border-bottom: 1px solid var(--border-subtle); vertical-align: middle; }
 .page-config-table tbody tr { transition: background 0.15s; }
 .page-config-table tbody tr:hover { background: var(--brand-50); }
 .page-config-table tbody tr.row-highlight { background: #fffbe6; }
 
 .row-index { text-align: center; color: var(--text-3); }
-.field-name { font-weight: 500; color: #262626; }
+.field-name { font-weight: 500; color: var(--text-1); }
 .cell-center { text-align: center; }
 
 .tab-footer { display: flex; justify-content: flex-end; align-items: center; padding: 12px 0 0; gap: 8px; }

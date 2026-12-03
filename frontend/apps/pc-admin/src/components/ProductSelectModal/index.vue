@@ -344,7 +344,7 @@ watch(visible, (val) => {
 .search-filter-area {
   padding: 12px 16px;
   background: var(--surface-sunken);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   margin-bottom: 12px;
 }
 
@@ -375,6 +375,6 @@ watch(visible, (val) => {
 }
 
 .currency-value {
-  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-family: var(--font-mono);
 }
 </style>

@@ -12,17 +12,17 @@ import { defineComponent, h } from 'vue'
 const DESIGN_TOKENS = {
   // 颜色系统
   colors: {
-    primary: '#1890ff',
-    primaryHover: '#40a9ff',
-    primaryActive: '#096dd9',
-    success: '#52c41a',
-    warning: '#faad14',
-    danger: '#ff4d4f',
-    info: '#909399',
-    textPrimary: 'rgba(0, 0, 0, 0.85)',
-    textSecondary: 'rgba(0, 0, 0, 0.65)',
-    borderBase: '#d9d9d9',
-    bgLayout: '#f5f5f5',
+    primary: '#2f6bff',
+    primaryHover: '#6d8eff',
+    primaryActive: '#1f55e0',
+    success: '#12823c',
+    warning: '#b45309',
+    danger: '#d93a3f',
+    info: '#64748b',
+    textPrimary: '#0f172a',
+    textSecondary: '#475569',
+    borderBase: '#e2e8f0',
+    bgLayout: '#eef2f7',
   },
   // 间距系统
   spacing: {
@@ -44,10 +44,11 @@ const DESIGN_TOKENS = {
   },
   // 圆角系统
   borderRadius: {
-    sm: 2,
-    base: 4,
-    lg: 8,
-    xl: 12,
+    /* 与 tokens.css 对齐：radius-sm 6 / control 8 / lg 14 / xl 18 */
+    sm: 6,
+    base: 8,
+    lg: 14,
+    xl: 18,
   },
 }
 
@@ -146,11 +147,11 @@ describe('UI一致性测试', () => {
 
     it('颜色变量应正确定义', () => {
       // 验证颜色token完整性
-      expect(DESIGN_TOKENS.colors.primary).toBe('#1890ff')
-      expect(DESIGN_TOKENS.colors.success).toBe('#52c41a')
-      expect(DESIGN_TOKENS.colors.warning).toBe('#faad14')
-      expect(DESIGN_TOKENS.colors.danger).toBe('#ff4d4f')
-      expect(DESIGN_TOKENS.colors.info).toBe('#909399')
+      expect(DESIGN_TOKENS.colors.primary).toBe('#2f6bff')
+      expect(DESIGN_TOKENS.colors.success).toBe('#12823c')
+      expect(DESIGN_TOKENS.colors.warning).toBe('#b45309')
+      expect(DESIGN_TOKENS.colors.danger).toBe('#d93a3f')
+      expect(DESIGN_TOKENS.colors.info).toBe('#64748b')
     })
 
     it('文字颜色层级应正确', () => {
@@ -162,7 +163,7 @@ describe('UI一致性测试', () => {
       // 验证所有文字颜色已定义
       textColors.forEach(color => {
         expect(color).toBeTruthy()
-        expect(color).toMatch(/rgba?\(/)
+        expect(color).toMatch(/^(#|rgba?\()/)
       })
     })
   })
@@ -222,10 +223,10 @@ describe('UI一致性测试', () => {
 
   describe('圆角系统一致性', () => {
     it('圆角token应符合设计规范', () => {
-      expect(DESIGN_TOKENS.borderRadius.sm).toBe(2)
-      expect(DESIGN_TOKENS.borderRadius.base).toBe(4)
-      expect(DESIGN_TOKENS.borderRadius.lg).toBe(8)
-      expect(DESIGN_TOKENS.borderRadius.xl).toBe(12)
+      expect(DESIGN_TOKENS.borderRadius.sm).toBe(6)
+      expect(DESIGN_TOKENS.borderRadius.base).toBe(8)
+      expect(DESIGN_TOKENS.borderRadius.lg).toBe(14)
+      expect(DESIGN_TOKENS.borderRadius.xl).toBe(18)
     })
 
     it('圆角应有正确的层级关系', () => {
@@ -283,7 +284,7 @@ describe('UI一致性测试', () => {
 
       expect(button).toBeTruthy()
       // jsdom将hex颜色转换为rgb格式，需要比较rgb值
-      expect(button.style.backgroundColor).toBe('rgb(24, 144, 255)')
+      expect(button.style.backgroundColor).toBe('rgb(47, 107, 255)')
     })
 
     it('卡片组件应使用设计系统间距', () => {

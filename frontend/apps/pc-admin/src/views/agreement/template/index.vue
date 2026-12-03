@@ -1207,9 +1207,9 @@ onMounted(() => {
 .search-field-item :deep(.ant-input-wrapper),
 .search-field-item :deep(.ant-input-affix-wrapper) { width: 100%; font-size: 13px; }
 .search-field-item :deep(.ant-select) { width: 100%; }
-.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default); border-radius: 4px; background: var(--surface); }
-.search-select-wrap:hover { border-color: #4096ff; }
-.search-select-label { font-size: 13px; color: rgba(0, 0, 0, 0.65); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
+.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default); border-radius: var(--radius-xs); background: var(--surface); }
+.search-select-wrap:hover { border-color: #6d8eff; }
+.search-select-label { font-size: 13px; color: var(--text-2); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
 .search-select-wrap :deep(.ant-select) { flex: 1; min-width: 0; }
 .search-select-wrap :deep(.ant-select .ant-select-selector) {
   border: none !important; border-radius: 0 !important; box-shadow: none !important;
@@ -1222,14 +1222,14 @@ onMounted(() => {
 
 /* 列表 */
 .tpl-desc { font-size: 12px; color: var(--text-3); line-height: 1.5; }
-.tpl-hint { font-size: 12px; color: #d46b08; line-height: 1.5; }
+.tpl-hint { font-size: 12px; color: var(--warning-600); line-height: 1.5; }
 .tpl-count { display: inline-block; font-size: 12px; color: var(--text-2); margin-right: 8px; }
 
 /* 详情 */
 .tpl-alert { margin-bottom: 10px; }
 .tpl-desc-block { margin-bottom: 10px; }
 .tpl-list { display: flex; flex-direction: column; gap: 8px; max-height: 380px; overflow-y: auto; }
-.tpl-item { border: 1px solid var(--border-subtle); border-radius: 4px; padding: 8px 10px; }
+.tpl-item { border: 1px solid var(--border-subtle); border-radius: var(--radius-xs); padding: 8px 10px; }
 .tpl-item-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
 .tpl-item-name { font-size: 13px; font-weight: 600; color: var(--text-1); }
 .tpl-item-value { font-size: 13px; color: var(--brand-500); }

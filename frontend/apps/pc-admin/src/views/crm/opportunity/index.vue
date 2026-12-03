@@ -390,7 +390,7 @@
                   v-if="!record.__ghost"
                   :percent="Number(record.probability) || 0"
                   size="small"
-                  :stroke-color="Number(record.probability) >= 70 ? '#52c41a' : '#1890ff'"
+                  :stroke-color="Number(record.probability) >= 70 ? '#12823c' : '#2f6bff'"
                 />
               </template>
 
@@ -423,7 +423,7 @@
                     <div class="stat-card stat-card-blue">
                       <div
                         class="stat-icon"
-                        style="background: linear-gradient(135deg, #1890ff 0%, #096dd9 100%);"
+                        style="background: var(--gradient-brand-solid);"
                       >
                         <FundOutlined />
                       </div>
@@ -444,7 +444,7 @@
                     <div class="stat-card stat-card-orange">
                       <div
                         class="stat-icon"
-                        style="background: linear-gradient(135deg, #faad14 0%, #d48806 100%);"
+                        style="background: linear-gradient(135deg, #f59e0b 0%, #b45309 100%);"
                       >
                         <DollarOutlined />
                       </div>
@@ -465,7 +465,7 @@
                     <div class="stat-card stat-card-green">
                       <div
                         class="stat-icon"
-                        style="background: linear-gradient(135deg, #52c41a 0%, #389e0d 100%);"
+                        style="background: var(--gradient-success-solid);"
                       >
                         <CheckCircleOutlined />
                       </div>
@@ -486,7 +486,7 @@
                     <div class="stat-card stat-card-purple">
                       <div
                         class="stat-icon"
-                        style="background: linear-gradient(135deg, #722ed1 0%, #531dab 100%);"
+                        style="background: var(--gradient-violet-solid);"
                       >
                         <FundOutlined />
                       </div>
@@ -796,7 +796,7 @@
             <div class="table-empty">
               <WarningOutlined
                 class="table-empty-icon"
-                style="color: #faad14"
+                style="color: var(--warning-600)"
               />
               <p class="table-empty-text">
                 详情数据加载失败
@@ -1122,7 +1122,7 @@ const userStore = useUserStore()
 // 说明：终态「赢单/输单」不进阶段枚举，由 status 表达（1 跟进中 / 2 赢单 / 3 输单）
 const STAGE_TEXT: Record<number, string> = { 1: '初步接触', 2: '需求确认', 3: '方案报价', 4: '商务谈判', 5: '成交' }
 const STAGE_COLOR: Record<number, string> = { 1: 'default', 2: 'orange', 3: 'blue', 4: 'purple', 5: 'green' }
-const STAGE_HEX: Record<number, string> = { 1: '#969799', 2: '#faad14', 3: '#1890ff', 4: '#722ed1', 5: '#52c41a' }
+const STAGE_HEX: Record<number, string> = { 1: '#94a3b8', 2: '#b45309', 3: '#2f6bff', 4: '#5b4ce0', 5: '#12823c' }
 const STAGE_OPTIONS = [1, 2, 3, 4, 5].map(v => ({ label: STAGE_TEXT[v], value: v }))
 
 const STATUS_TEXT: Record<number, string> = { 1: '跟进中', 2: '赢单', 3: '输单' }
@@ -1484,8 +1484,8 @@ function initTrendChart() {
     xAxis: { type: 'category', data: months },
     yAxis: { type: 'value', name: '金额(万)', axisLabel: { formatter: (v: number) => `${v / 10000}` } },
     series: [
-      { name: '预计金额', type: 'line', data: months.map(m => estMap.get(m) || 0), smooth: true, itemStyle: { color: '#1890ff' } },
-      { name: '成交金额', type: 'line', data: months.map(m => actMap.get(m) || 0), smooth: true, itemStyle: { color: '#52c41a' } },
+      { name: '预计金额', type: 'line', data: months.map(m => estMap.get(m) || 0), smooth: true, itemStyle: { color: '#2f6bff' } },
+      { name: '成交金额', type: 'line', data: months.map(m => actMap.get(m) || 0), smooth: true, itemStyle: { color: '#12823c' } },
     ],
   })
 }
@@ -2032,19 +2032,19 @@ defineExpose({ handleQuery: fetchData })
 .update-time { font-size: 12px; color: var(--text-3); }
 .auto-refresh-badge {
   display: inline-flex; align-items: center; gap: 4px;
-  font-size: 12px; color: var(--text-3); padding: 2px 8px; border-radius: 4px;
+  font-size: 12px; color: var(--text-3); padding: 2px 8px; border-radius: var(--radius-xs);
   background: var(--surface-sunken); user-select: none;
 }
 
 /* 橙色新增按钮（CRM 模块统一） */
-.btn-add { background: #ff6b35 !important; border-color: #ff6b35 !important; }
-.btn-add:hover { background: #e55a2b !important; border-color: #e55a2b !important; }
+.btn-add { background: var(--accent-orange-700) !important; border-color: var(--accent-orange-700) !important; }
+.btn-add:hover { background: var(--accent-orange-800) !important; border-color: var(--accent-orange-600) !important; }
 
 /* ── 管道看板 ── */
 .pipeline-container { flex: 1; min-height: 0; display: flex; gap: 16px; overflow-x: auto; padding: 16px; background: var(--surface-sunken); }
 .pipeline-stage {
   min-width: 280px; width: 280px; display: flex; flex-direction: column;
-  background: var(--surface); border-radius: 8px; padding: 12px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  background: var(--surface); border-radius: var(--radius-lg); padding: 12px; box-shadow: var(--shadow-xs);
 }
 .stage-header {
   display: flex; justify-content: space-between; align-items: center;
@@ -2054,16 +2054,16 @@ defineExpose({ handleQuery: fetchData })
 .stage-amount { font-size: 12px; color: var(--brand-500); font-weight: 500; }
 .stage-cards { flex: 1; min-height: 0; overflow-y: auto; }
 .opportunity-card {
-  background: var(--surface-sunken); border-radius: 6px; padding: 12px; margin-bottom: 12px;
+  background: var(--surface-sunken); border-radius: var(--radius-sm); padding: 12px; margin-bottom: 12px;
   cursor: pointer; border: 1px solid var(--border-subtle); transition: all 0.2s;
 }
-.opportunity-card:hover { border-color: var(--brand-500); box-shadow: 0 2px 8px rgba(24, 144, 255, 0.2); background: var(--surface); }
+.opportunity-card:hover { border-color: var(--brand-500); box-shadow: 0 8px 20px color-mix(in srgb, var(--brand-500) 22%, transparent); background: var(--surface); }
 .card-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .card-title { font-size: 14px; font-weight: 500; color: var(--text-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-body { margin-top: 8px; }
 .card-row { display: flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 12px; }
 .card-row .label { color: var(--text-3); display: flex; align-items: center; gap: 4px; }
-.card-row .value { color: #606266; }
+.card-row .value { color: var(--text-2); }
 .card-row .amount { color: var(--danger-500); font-weight: 500; }
 .card-footer {
   display: flex; justify-content: space-between; align-items: center;
@@ -2079,22 +2079,22 @@ defineExpose({ handleQuery: fetchData })
 .stats-cards { margin-bottom: 16px; }
 .stat-card {
   display: flex; align-items: center; padding: 16px; background: var(--surface);
-  border-radius: 8px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08); transition: all 0.3s;
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-card); transition: all 0.3s;
 }
-.stat-card:hover { box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12); transform: translateY(-2px); }
-.stat-card.stat-card-blue { background: linear-gradient(135deg, #e6f7ff 0%, #bae7ff 100%); border: 1px solid #91d5ff; }
-.stat-card.stat-card-green { background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%); border: 1px solid #b7eb8f; }
-.stat-card.stat-card-orange { background: linear-gradient(135deg, #fff7e6 0%, #ffe7ba 100%); border: 1px solid #ffd591; }
-.stat-card.stat-card-purple { background: linear-gradient(135deg, #f9f0ff 0%, #efdbff 100%); border: 1px solid #d3adf7; }
+.stat-card:hover { box-shadow: var(--shadow-popover); transform: translateY(-2px); }
+.stat-card.stat-card-blue { background: var(--gradient-brand-soft); border: 1px solid color-mix(in srgb, var(--brand-500) 28%, transparent); }
+.stat-card.stat-card-green { background: var(--gradient-success-soft); border: 1px solid color-mix(in srgb, var(--success-500) 32%, transparent); }
+.stat-card.stat-card-orange { background: var(--gradient-warning-soft); border: 1px solid color-mix(in srgb, var(--warning-500) 35%, transparent); }
+.stat-card.stat-card-purple { background: var(--gradient-violet-soft); border: 1px solid color-mix(in srgb, var(--accent-violet) 30%, transparent); }
 .stat-icon {
-  width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center;
+  width: 48px; height: 48px; border-radius: var(--radius-lg); display: flex; align-items: center;
   justify-content: center; color: #fff; font-size: 24px; margin-right: 16px; flex-shrink: 0;
 }
 .stat-content { flex: 1; min-width: 0; }
 .stat-title { font-size: 14px; color: var(--text-2); margin-bottom: 4px; }
 .stat-value {
   font-size: 24px; font-weight: 600; color: var(--text-1);
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
+  font-family: var(--font-mono);
 }
 .stat-desc { font-size: 12px; color: var(--text-3); margin-top: 4px; }
 .stat-desc.positive { color: var(--success-500); }
@@ -2105,15 +2105,15 @@ defineExpose({ handleQuery: fetchData })
 /* ── 详情抽屉 ── */
 .opp-name { font-weight: 500; }
 .amount-cell {
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums; color: var(--danger-500); font-weight: 500;
 }
 .timeline-content .timeline-title { font-size: 14px; font-weight: 500; color: var(--text-1); }
-.timeline-content .timeline-desc { font-size: 12px; color: #606266; margin-top: 4px; }
+.timeline-content .timeline-desc { font-size: 12px; color: var(--text-2); margin-top: 4px; }
 .timeline-content .timeline-time { font-size: 12px; color: var(--text-3); margin-top: 4px; }
 
 .table-empty { display: flex; flex-direction: column; align-items: center; padding: 48px 0; }
-.table-empty-icon { font-size: 48px; color: #d9d9d9; }
+.table-empty-icon { font-size: 48px; color: var(--border-strong); }
 .table-empty-text { color: var(--text-3); margin-top: 12px; }
 
 .action-more-btn { padding: 0 4px; }

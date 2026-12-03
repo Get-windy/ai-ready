@@ -1174,5 +1174,5 @@ watch(() => route.query.id, (val) => {
 .sd-label { color: var(--text-1); font-weight: 600; flex-shrink: 0; }
 .sd-select { min-width: 320px; }
 .sd-hint { color: var(--text-3); }
-.sd-hint-warn { color: #d46b08; }
+.sd-hint-warn { color: var(--warning-600); }
 </style>

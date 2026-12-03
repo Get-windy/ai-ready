@@ -45,7 +45,7 @@ interface Product {
 }
 
 const props = defineProps<{ product: Product }>()
-defineEmits<{ click: [] }>()
+const emit = defineEmits<{ click: [] }>()
 
 const shop = useShopStore()
 
@@ -100,7 +100,12 @@ const tags = computed(() => (props.product.tagNames || []).slice(0, 2))
     v-if="!(outOfStock && hideWhenOutOfStock)"
     class="product-card"
     :class="{ 'is-out-of-stock': outOfStock }"
-    @click="$emit('click')"
+    role="button"
+    tabindex="0"
+    :aria-label="`查看商品 ${product.name || ''}`"
+    @click="emit('click')"
+    @keydown.enter.prevent="emit('click')"
+    @keydown.space.prevent="emit('click')"
   >
     <div class="product-image">
       <VanImage :src="displayImage" fit="cover" lazy-load class="product-img">
@@ -156,12 +161,15 @@ const tags = computed(() => (props.product.tagNames || []).slice(0, 2))
 <style lang="scss" scoped>
 .product-card {
   background: var(--surface);
-  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
   overflow: hidden;
   cursor: pointer;
-  transition: transform 0.15s ease;
+  transition: transform var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
 
-  &:active { transform: scale(0.98); }
+  &:active { transform: scale(0.985); }
   &.is-out-of-stock { opacity: 0.6; }
 }
 
@@ -223,7 +231,7 @@ const tags = computed(() => (props.product.tagNames || []).slice(0, 2))
     color: #fff;
     font-size: 12px;
     padding: 2px 10px;
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
   }
 }
 
@@ -267,7 +275,8 @@ const tags = computed(() => (props.product.tagNames || []).slice(0, 2))
 .product-price {
   color: var(--danger-500);
   font-size: 17px;
-  font-weight: 600;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
   .price-symbol { font-size: 12px; }
 }
 

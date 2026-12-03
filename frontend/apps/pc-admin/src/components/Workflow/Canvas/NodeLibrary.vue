@@ -332,12 +332,12 @@ function handleDragEnd() {
   }
 
   &::-webkit-scrollbar-thumb {
-    background: #d9d9d9;
+    background: #cbd5e1;
     border-radius: 3px;
   }
 
   &::-webkit-scrollbar-thumb:hover {
-    background: #bfbfbf;
+    background: #cbd5e1;
   }
 }
 
@@ -347,7 +347,7 @@ function handleDragEnd() {
   padding: 10px 12px;
   margin: 4px 12px;
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface-sunken);
   cursor: grab;
   transition: all 0.2s;
@@ -355,7 +355,7 @@ function handleDragEnd() {
   &:hover {
     border-color: var(--brand-500);
     background: var(--brand-50);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    box-shadow: var(--shadow-card);
   }
 
   &:active {
@@ -373,7 +373,7 @@ function handleDragEnd() {
   font-size: 20px;
   background: var(--surface);
   border: 1px solid var(--border-default);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .library-node-info {

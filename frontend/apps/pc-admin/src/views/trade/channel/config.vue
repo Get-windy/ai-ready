@@ -785,22 +785,22 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 
 .channel-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 16px 0; }
 .stat-row { flex-shrink: 0; margin-bottom: 12px; }
-.stat-card { padding: 12px 16px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06); }
-.stat-card.stat-card-blue { background: linear-gradient(135deg, #e6f7ff 0%, #bae7ff 100%); border: 1px solid #91d5ff; }
-.stat-card.stat-card-green { background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%); border: 1px solid #b7eb8f; }
-.stat-card.stat-card-purple { background: linear-gradient(135deg, #f9f0ff 0%, #efdbff 100%); border: 1px solid #d3adf7; }
-.stat-card.stat-card-red { background: linear-gradient(135deg, #fff2f0 0%, #ffd8d2 100%); border: 1px solid #ffbcb3; }
-.stat-card.stat-card-orange { background: linear-gradient(135deg, #fff7e6 0%, #ffe7ba 100%); border: 1px solid #ffd591; }
+.stat-card { padding: 12px 16px; border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
+.stat-card.stat-card-blue { background: var(--gradient-brand-soft); border: 1px solid color-mix(in srgb, var(--brand-500) 28%, transparent); }
+.stat-card.stat-card-green { background: var(--gradient-success-soft); border: 1px solid color-mix(in srgb, var(--success-500) 32%, transparent); }
+.stat-card.stat-card-purple { background: var(--gradient-violet-soft); border: 1px solid color-mix(in srgb, var(--accent-violet) 30%, transparent); }
+.stat-card.stat-card-red { background: var(--gradient-danger-soft); border: 1px solid color-mix(in srgb, var(--danger-500) 30%, transparent); }
+.stat-card.stat-card-orange { background: var(--gradient-warning-soft); border: 1px solid color-mix(in srgb, var(--warning-500) 35%, transparent); }
 .stat-title { font-size: 13px; color: var(--text-2); }
-.stat-value { font-size: 22px; font-weight: 600; color: var(--text-1); font-family: 'SFMono-Regular', Consolas, monospace; }
+.stat-value { font-size: 22px; font-weight: 600; color: var(--text-1); font-family: var(--font-mono); }
 .stat-desc { font-size: 12px; color: var(--text-3); }
 
 /* ⚠️ 必须是 flex 纵向容器：BillDetailTable 根元素为 flex:1，父级非 flex 时表格高度会塌陷为 0 */
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 
 /* 橙色新增按钮（交易模块统一） */
-.btn-add { background: #ff6b35 !important; border-color: #ff6b35 !important; }
-.btn-add:hover { background: #e55a2b !important; border-color: #e55a2b !important; }
+.btn-add { background: var(--accent-orange-700) !important; border-color: var(--accent-orange-700) !important; }
+.btn-add:hover { background: var(--accent-orange-800) !important; border-color: var(--accent-orange-600) !important; }
 
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),

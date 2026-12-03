@@ -284,7 +284,7 @@
                 :title="record.attachmentCount ? `查看附件（${record.attachmentCount}）` : '暂无附件'"
                 @click="showAttachments(record)"
               >
-                <PaperClipOutlined :style="{ color: record.attachmentCount ? '#faad14' : '#d9d9d9' }" />
+                <PaperClipOutlined :style="{ color: record.attachmentCount ? '#b45309' : '#cbd5e1' }" />
               </a-button>
             </template>
           </BillDetailTable>

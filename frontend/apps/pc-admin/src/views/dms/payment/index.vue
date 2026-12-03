@@ -452,7 +452,7 @@
                     title="已上交合计"
                     :value="fmtMoney(handover.handoverTotal)"
                     prefix="¥"
-                    :value-style="{ color: '#3f8600' }"
+                    :value-style="{ color: '#12823c' }"
                   />
                 </a-col>
                 <a-col :span="6">
@@ -460,14 +460,14 @@
                     title="未上交合计"
                     :value="fmtMoney(handover.unhandoverTotal)"
                     prefix="¥"
-                    :value-style="{ color: Number(handover.unhandoverTotal) > 0 ? '#cf1322' : undefined }"
+                    :value-style="{ color: Number(handover.unhandoverTotal) > 0 ? '#b3262b' : undefined }"
                   />
                 </a-col>
                 <a-col :span="6">
                   <a-statistic
                     title="超时限未交笔数"
                     :value="handover.overdueCount || 0"
-                    :value-style="{ color: Number(handover.overdueCount) > 0 ? '#cf1322' : undefined }"
+                    :value-style="{ color: Number(handover.overdueCount) > 0 ? '#b3262b' : undefined }"
                     :suffix="`笔（时限 ${handover.deadlineHours || 0}h）`"
                   />
                 </a-col>
@@ -486,7 +486,7 @@
                  :scroll="{ x: 'max-content' }">
                   <template #bodyCell="{ column, record }">
                     <template v-if="['dueAmount', 'handoverAmount', 'diffAmount'].includes(String(column.key))">
-                      <span :style="{ color: column.key === 'diffAmount' && Number(record.diffAmount) > 0 ? '#cf1322' : undefined }">
+                      <span :style="{ color: column.key === 'diffAmount' && Number(record.diffAmount) > 0 ? '#b3262b' : undefined }">
                         ¥{{ fmtMoney(record[column.dataIndex as string]) }}
                       </span>
                     </template>
@@ -547,7 +547,7 @@
                   <a-statistic
                     title="已匹配"
                     :value="flowStatData.matched || 0"
-                    :value-style="{ color: '#3f8600' }"
+                    :value-style="{ color: '#12823c' }"
                     :suffix="`笔 / ¥${fmtMoney(flowStatData.matchedAmount)}`"
                   />
                 </a-col>
@@ -555,14 +555,14 @@
                   <a-statistic
                     title="未匹配"
                     :value="flowStatData.unmatched || 0"
-                    :value-style="{ color: Number(flowStatData.unmatched) > 0 ? '#fa8c16' : undefined }"
+                    :value-style="{ color: Number(flowStatData.unmatched) > 0 ? '#c2410c' : undefined }"
                   />
                 </a-col>
                 <a-col :span="6">
                   <a-statistic
                     title="差异"
                     :value="flowStatData.diff || 0"
-                    :value-style="{ color: Number(flowStatData.diff) > 0 ? '#cf1322' : undefined }"
+                    :value-style="{ color: Number(flowStatData.diff) > 0 ? '#b3262b' : undefined }"
                     :suffix="`笔 / ¥${fmtMoney(flowStatData.diffAmount)}`"
                   />
                 </a-col>
@@ -652,10 +652,10 @@
                 <span>代收货款: ¥{{ fmtMoney(ledgerStat.codAmount) }}</span>
                 <span>配送费: ¥{{ fmtMoney(ledgerStat.deliveryFeeAmount) }}</span>
                 <span>未付(挂账): ¥{{ fmtMoney(ledgerStat.unpaidAmount) }}（{{ ledgerStat.unpaidCount || 0 }} 笔）</span>
-                <span :style="{ color: Number(ledgerStat.unhandoverAmount) > 0 ? '#cf1322' : undefined }">
+                <span :style="{ color: Number(ledgerStat.unhandoverAmount) > 0 ? '#b3262b' : undefined }">
                   待上交: ¥{{ fmtMoney(ledgerStat.unhandoverAmount) }}
                 </span>
-                <span :style="{ color: Number(ledgerStat.overdueCount) > 0 ? '#cf1322' : undefined }">
+                <span :style="{ color: Number(ledgerStat.overdueCount) > 0 ? '#b3262b' : undefined }">
                   超时未交: {{ ledgerStat.overdueCount || 0 }} 笔 / ¥{{ fmtMoney(ledgerStat.overdueAmount) }}
                 </span>
               </div>
@@ -1111,28 +1111,28 @@
             <a-statistic
               title="已匹配"
               :value="reconcileResult.matched || 0"
-              :value-style="{ color: '#3f8600' }"
+              :value-style="{ color: '#12823c' }"
             />
           </a-col>
           <a-col :span="4">
             <a-statistic
               title="系统无此笔"
               :value="reconcileResult.flowOnly || 0"
-              :value-style="{ color: Number(reconcileResult.flowOnly) > 0 ? '#cf1322' : undefined }"
+              :value-style="{ color: Number(reconcileResult.flowOnly) > 0 ? '#b3262b' : undefined }"
             />
           </a-col>
           <a-col :span="4">
             <a-statistic
               title="金额不符"
               :value="reconcileResult.amountMismatch || 0"
-              :value-style="{ color: Number(reconcileResult.amountMismatch) > 0 ? '#cf1322' : undefined }"
+              :value-style="{ color: Number(reconcileResult.amountMismatch) > 0 ? '#b3262b' : undefined }"
             />
           </a-col>
           <a-col :span="4">
             <a-statistic
               title="掉单"
               :value="reconcileResult.systemOnly || 0"
-              :value-style="{ color: Number(reconcileResult.systemOnly) > 0 ? '#cf1322' : undefined }"
+              :value-style="{ color: Number(reconcileResult.systemOnly) > 0 ? '#b3262b' : undefined }"
             />
           </a-col>
           <a-col :span="4">
@@ -2160,7 +2160,7 @@ onMounted(() => {
 .report-wrap { padding: 12px 16px; }
 .report-section { margin-top: 18px; }
 .report-title { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
-.danger-text { color: #cf1322; }
+.danger-text { color: var(--danger-600); }
 .qrcode-box { text-align: center; }
 .qrcode-img { max-width: 240px; }
 .qrcode-link { font-size: 12px; color: var(--text-3); word-break: break-all; margin-top: 8px; }

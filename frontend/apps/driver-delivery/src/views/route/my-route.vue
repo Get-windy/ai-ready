@@ -349,7 +349,7 @@ onMounted(loadAll)
 .my-route-page { min-height: 100vh; /* 100dvh 跟随真实视口，避免底部操作区被地址栏顶出屏幕 */ min-height: 100dvh; background: var(--surface-sunken); padding-bottom: 60px; }
 .content { padding: 10px 0; }
 .block { margin: 10px; }
-.card { background: var(--surface); border-radius: 8px; padding: 10px 0 6px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04); }
+.card { background: var(--surface); border-radius: var(--radius-control); padding: 10px 0 6px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04); }
 .card-title { font-size: 14px; font-weight: 600; color: var(--text-1); padding: 0 12px 8px; }
 .route-head { display: flex; align-items: center; gap: 8px; }
 .actions { display: flex; gap: 8px; padding: 10px 12px 4px; flex-wrap: wrap; }

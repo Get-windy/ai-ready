@@ -437,7 +437,7 @@ const goToLogin = () => {
   left: 0;
   width: 100%;
   height: 100%;
-  background: linear-gradient(135deg, var(--brand-500) 0%, var(--brand-600) 100%);
+  background: var(--brand-gradient);
   z-index: 0;
 }
 
@@ -493,8 +493,8 @@ const goToLogin = () => {
 }
 
 .register-card {
-  border-radius: 12px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-float);
 }
 
 .register-header {
@@ -505,7 +505,7 @@ const goToLogin = () => {
 .register-header h2 {
   margin: 0 0 4px;
   font-size: 24px;
-  background: linear-gradient(135deg, var(--brand-500) 0%, var(--brand-600) 100%);
+  background: var(--brand-gradient);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -556,7 +556,7 @@ const goToLogin = () => {
   align-items: center;
   gap: 2px;
   padding: 1px 4px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   background: var(--surface-sunken);
 }
 .shortcut-hint kbd {
@@ -566,13 +566,13 @@ const goToLogin = () => {
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
-  border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  border-radius: var(--radius-xs);
+  box-shadow: var(--shadow-xs);
   line-height: 18px;
 }
 

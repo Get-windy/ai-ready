@@ -788,9 +788,9 @@ onBeforeUnmount(() => {
 .search-field-item :deep(.ant-picker) { width: 220px; }
 .search-field-item :deep(.ant-select) { width: 120px; }
 .search-field-item :deep(.ant-tree-select) { width: 170px; }
-.search-select-wrap { display: flex; align-items: center; border: 1px solid var(--border-default); border-radius: 4px; background: var(--surface); }
-.search-select-wrap:hover { border-color: #4096ff; }
-.search-select-label { font-size: 13px; color: rgba(0, 0, 0, 0.65); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
+.search-select-wrap { display: flex; align-items: center; border: 1px solid var(--border-default); border-radius: var(--radius-xs); background: var(--surface); }
+.search-select-wrap:hover { border-color: #6d8eff; }
+.search-select-label { font-size: 13px; color: var(--text-2); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
 .search-select-wrap :deep(.ant-select) { flex: 1; min-width: 90px; }
 .search-select-wrap :deep(.ant-select .ant-select-selector) {
   border: none !important;
@@ -803,7 +803,7 @@ onBeforeUnmount(() => {
 .search-checkbox-item { padding: 0 4px; }
 .search-action-item { flex-shrink: 0; }
 .table-area { flex: 1; min-height: 0; overflow: hidden; }
-.num-value { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-variant-numeric: tabular-nums; }
+.num-value { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .opening-row-text { font-weight: 600; color: #1f2d3d; }
 .recon-flag { font-size: 12px; }
 .recon-yes { color: var(--success-500); }

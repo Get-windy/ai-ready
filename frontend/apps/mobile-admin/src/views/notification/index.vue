@@ -114,6 +114,6 @@ reload()
 }
 
 :deep(.unread) {
-  background: #f4f8ff;
+  background: var(--brand-50);
 }
 </style>

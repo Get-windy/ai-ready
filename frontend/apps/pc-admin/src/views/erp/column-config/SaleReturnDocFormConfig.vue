@@ -389,7 +389,7 @@ defineExpose({
 }
 .page-config-table td {
   padding: 6px 8px;
-  border-bottom: 1px solid #f5f5f5;
+  border-bottom: 1px solid #eef2f7;
 }
 .page-config-table .row-index {
   text-align: center;
@@ -428,7 +428,7 @@ defineExpose({
   align-items: center;
   gap: 8px;
   padding: 6px 0;
-  border-bottom: 1px solid #f5f5f5;
+  border-bottom: 1px solid #eef2f7;
 }
 .default-field-label {
   font-size: 13px;

@@ -389,16 +389,16 @@ onMounted(() => { if (props.open) loadConfig() })
 
 <style scoped>
 .config-tabs :deep(.ant-tabs-nav) { padding: 0 16px; margin-bottom: 0; }
-.config-tabs :deep(.ant-tabs-content-holder) { border: 1px solid var(--border-default); border-top: none; border-radius: 0 0 4px 4px; }
+.config-tabs :deep(.ant-tabs-content-holder) { border: 1px solid var(--border-default); border-top: none; border-radius: 0 0 var(--radius-xs) var(--radius-xs); }
 .config-tabs :deep(.ant-tabs-content) { padding: 0 16px 16px; }
 .config-tabs :deep(.ant-tabs-ink-bar) { display: none; }
 .config-tabs :deep(.ant-tabs-nav::before) { border-bottom: none; }
 
-.tab-tip { font-size: 12px; color: #fa8c16; margin-bottom: 12px; }
-.config-table-wrap { max-height: 420px; overflow-y: auto; border: 1px solid var(--border-subtle); border-radius: 4px; }
+.tab-tip { font-size: 12px; color: var(--warning-600); margin-bottom: 12px; }
+.config-table-wrap { max-height: 420px; overflow-y: auto; border: 1px solid var(--border-subtle); border-radius: var(--radius-xs); }
 .config-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .config-table thead { position: sticky; top: 0; z-index: 1; background: var(--surface-sunken); }
-.config-table th { padding: 8px 12px; text-align: left; font-weight: 600; color: #262626; border-bottom: 1px solid var(--border-subtle); }
+.config-table th { padding: 8px 12px; text-align: left; font-weight: 600; color: var(--text-1); border-bottom: 1px solid var(--border-subtle); }
 .config-table td { padding: 6px 12px; border-bottom: 1px solid var(--border-subtle); vertical-align: middle; }
 .config-table tbody tr { transition: background 0.15s; }
 .config-table tbody tr:hover { background: var(--brand-50); }

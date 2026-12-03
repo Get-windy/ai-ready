@@ -990,23 +990,23 @@ defineExpose({ refreshAll })
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   min-width: 0;
 }
-.stat-total { background: linear-gradient(135deg, #e6f7ff 0%, #bae7ff 100%); }
-.stat-running { background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%); }
-.stat-completed { background: linear-gradient(135deg, #f9f0ff 0%, #efdbff 100%); }
-.stat-terminated { background: linear-gradient(135deg, #fff7e6 0%, #ffe7ba 100%); }
+.stat-total { background: var(--gradient-brand-soft); }
+.stat-running { background: var(--gradient-success-soft); }
+.stat-completed { background: var(--gradient-violet-soft); }
+.stat-terminated { background: var(--gradient-warning-soft); }
 /* 已挂起：黄色系（与「已终止」的橙色区分开，语义上对应状态 tag 的 warning） */
-.stat-suspended { background: linear-gradient(135deg, #feffe6 0%, #ffffb8 100%); }
+.stat-suspended { background: var(--gradient-warning-soft); }
 .stat-card-value {
   font-size: 20px;
   font-weight: 600;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   color: var(--text-1);
 }
 .stat-card-label { font-size: 12px; color: var(--text-2); margin-top: 4px; }
-.stat-card-icon { font-size: 28px; color: rgba(0, 0, 0, 0.15); }
+.stat-card-icon { font-size: 28px; color: color-mix(in srgb, var(--text-1) 15%, transparent); }
 
 /* ⚠️ 必须是 flex 纵向容器：BillTableList 根元素为 flex:1，父级非 flex 时表格高度会塌陷 */
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
@@ -1019,7 +1019,7 @@ defineExpose({ refreshAll })
   font-size: 12px;
   color: var(--text-3);
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface-sunken);
   user-select: none;
 }
@@ -1030,23 +1030,23 @@ defineExpose({ refreshAll })
 .detail-block-title { font-size: 14px; font-weight: 600; color: var(--text-1); margin-bottom: 12px; }
 .record-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .record-node { font-weight: 600; color: var(--text-1); }
-.record-approver { color: #606266; }
+.record-approver { color: var(--text-2); }
 .record-time { color: var(--text-3); font-size: 12px; }
-.record-comment { color: #606266; margin-top: 4px; word-break: break-all; }
+.record-comment { color: var(--text-2); margin-top: 4px; word-break: break-all; }
 .business-data {
   background: var(--surface-sunken);
   padding: 10px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   font-size: 12px;
   max-height: 240px;
   overflow: auto;
   white-space: pre-wrap;
   word-break: break-all;
 }
-.intervene-action { font-weight: 600; color: #fa8c16; }
+.intervene-action { font-weight: 600; color: var(--warning-600); }
 
 /* ── 流程图 ── */
-.flow-chart-container { min-height: 200px; display: flex; align-items: center; justify-content: center; background: var(--surface-sunken); border-radius: 4px; }
+.flow-chart-container { min-height: 200px; display: flex; align-items: center; justify-content: center; background: var(--surface-sunken); border-radius: var(--radius-xs); }
 .flow-chart-image { max-width: 100%; max-height: 520px; }
 
 /* ── 紧凑尺寸覆盖：28px 输入框 ── */

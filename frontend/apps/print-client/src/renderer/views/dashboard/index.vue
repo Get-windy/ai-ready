@@ -187,7 +187,7 @@ const handleViewLogs = () => {
     background: var(--brand-500);
     color: #fff;
     border: none;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     cursor: pointer;
     
     &:hover {
@@ -203,7 +203,7 @@ const handleViewLogs = () => {
     display: inline-flex;
     align-items: center;
     padding: 8px 16px;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     font-size: 14px;
     
     &.connected {

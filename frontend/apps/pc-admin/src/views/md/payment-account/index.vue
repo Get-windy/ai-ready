@@ -992,15 +992,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
   align-items: center;
   width: 100%;
   border: 1px solid var(--border-default);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface);
 }
 .search-select-wrap:hover {
-  border-color: #4096ff;
+  border-color: #6d8eff;
 }
 .search-select-label {
   font-size: 13px;
-  color: rgba(0, 0, 0, 0.65);
+  color: var(--text-2);
   white-space: nowrap;
   flex-shrink: 0;
   padding-left: 8px;
@@ -1056,11 +1056,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 /* 橙色新增按钮（资料模块统一） */
 .btn-add {
   background: var(--accent-orange) !important;
-  border-color: #ff6b35 !important;
+  border-color: var(--accent-orange-700) !important;
 }
 .btn-add:hover {
   background: var(--accent-orange-600) !important;
-  border-color: #e55a2b !important;
+  border-color: var(--accent-orange-600) !important;
 }
 
 .balance-desc {

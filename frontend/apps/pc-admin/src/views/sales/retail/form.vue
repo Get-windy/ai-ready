@@ -402,7 +402,7 @@
             </a-form-item>
             <a-form-item label="积分规则">
               <a-input-number v-model:value="retailSettings.pointPerYuan" :min="0" :precision="2" size="small" @change="saveFormConfig" />
-              <span style="margin-left:8px;color:#8c8c8c">每消费 1 元产生的积分数</span>
+              <span style="margin-left:8px;color:#5b6a80">每消费 1 元产生的积分数</span>
             </a-form-item>
             <a-form-item label="收款方式">
               <a-checkbox-group
@@ -884,7 +884,7 @@
             @click="handleViewHistoryOrder(item)"
           >
             <span class="pos-history-col" style="width:160px">{{ item.retailNo || item.orderNo || '-' }}</span>
-            <span class="pos-history-col" style="width:80px;color:#ff7a45">
+            <span class="pos-history-col" style="width:80px;color:var(--warning-600)">
               {{ (item.payableAmount || item.totalAmount || 0).toFixed(2) }}
             </span>
             <span class="pos-history-col" style="width:80px">
@@ -1005,8 +1005,8 @@ const PAY_METHODS = [
   { value: 'CARD', label: '银行卡', icon: CreditCardOutlined, color: 'var(--warning-600)' },
   { value: 'PREPAID', label: '预收款', icon: PayCircleOutlined, color: 'var(--brand-500)' },
   { value: 'TRANSFER', label: '转账', icon: SwapOutlined, color: 'var(--success-500)' },
-  { value: 'ALIPAY', label: '支付宝', icon: AlipayCircleOutlined, color: '#1677ff' },
-  { value: 'WECHAT', label: '微信', icon: WechatOutlined, color: '#07c160' },
+  { value: 'ALIPAY', label: '支付宝', icon: AlipayCircleOutlined, color: 'var(--brand-500)' },
+  { value: 'WECHAT', label: '微信', icon: WechatOutlined, color: 'var(--success-600)' },
   { value: 'AGGREGATE', label: '聚合支付', icon: ApiOutlined, color: 'var(--accent-violet)' },
   { value: 'ABC', label: '中国农业银行', icon: BankOutlined, color: '#13a8a8' },
   { value: 'CCB', label: '中国建设银行', icon: BankOutlined, color: '#2f54eb' },
@@ -2467,7 +2467,7 @@ onUnmounted(() => {
   flex-shrink: 0;
   background: #fafbfc;
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 12px;
 }
 
@@ -2523,14 +2523,14 @@ onUnmounted(() => {
 }
 .promo-picker-item {
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 8px 10px;
   margin-bottom: 8px;
   cursor: pointer;
   transition: border-color 0.2s, background 0.2s;
 }
 .promo-picker-item:hover {
-  border-color: #91caff;
+  border-color: #c2d3ff;
 }
 .promo-picker-item--selected {
   border-color: var(--success-500);
@@ -2614,7 +2614,7 @@ onUnmounted(() => {
   width: 72px;
   height: 52px;
   border: 2px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   font-size: 12px;
   font-weight: 500;
@@ -2624,10 +2624,10 @@ onUnmounted(() => {
 }
 .pay-btn:hover {
   transform: translateY(-1px);
-  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  box-shadow: var(--shadow-card);
 }
 .pay-btn.active {
-  border-color: #262626;
+  border-color: var(--text-1);
   box-shadow: 0 0 0 2px rgba(0,0,0,0.1);
 }
 .pay-btn-icon {
@@ -2721,8 +2721,8 @@ onUnmounted(() => {
 }
 
 :deep(.bill-header .header-right .ant-btn:first-child:hover) {
-  background: #ff7875 !important;
-  border-color: #ff7875 !important;
+  background: var(--danger-500) !important;
+  border-color: var(--danger-500) !important;
   color: #fff !important;
 }
 
@@ -2739,7 +2739,7 @@ onUnmounted(() => {
   background: #1a1a1a;
   display: flex;
   flex-direction: column;
-  color: #e0e0e0;
+  color: #e2e8f0;
   font-size: 14px;
 }
 
@@ -2761,7 +2761,7 @@ onUnmounted(() => {
   background: var(--danger-500);
   color: #fff;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 6px 14px;
   font-size: 13px;
   cursor: pointer;
@@ -2769,7 +2769,7 @@ onUnmounted(() => {
 }
 
 .pos-exit-btn:hover {
-  background: #ff7875;
+  background: var(--danger-500);
 }
 
 .pos-exit-icon {
@@ -2792,7 +2792,7 @@ onUnmounted(() => {
 
 .pos-shortcut-btn {
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 6px 14px;
   font-size: 13px;
   cursor: pointer;
@@ -2955,7 +2955,7 @@ onUnmounted(() => {
 }
 
 .pos-product-name {
-  color: #e0e0e0;
+  color: #e2e8f0;
 }
 
 .pos-empty-cell {
@@ -2972,7 +2972,7 @@ onUnmounted(() => {
   width: 60px;
   background: #3a3a3a;
   border: 1px solid #555;
-  color: #e0e0e0;
+  color: #e2e8f0;
   border-radius: 3px;
   padding: 2px 6px;
   font-size: 13px;
@@ -2980,7 +2980,7 @@ onUnmounted(() => {
 }
 
 .pos-input:focus {
-  border-color: #ff7a45;
+  border-color: var(--accent-orange-700);
   outline: none;
 }
 
@@ -3002,11 +3002,11 @@ onUnmounted(() => {
 
 .pos-tr-total .pos-td {
   font-weight: 600;
-  color: #e0e0e0;
+  color: #e2e8f0;
 }
 
 .pos-td-footer-label {
-  color: #e0e0e0;
+  color: #e2e8f0;
   font-weight: 700;
 }
 
@@ -3053,7 +3053,7 @@ onUnmounted(() => {
 }
 
 .pos-info-value {
-  color: #e0e0e0;
+  color: #e2e8f0;
   font-weight: 500;
 }
 
@@ -3118,7 +3118,7 @@ onUnmounted(() => {
 }
 
 .pos-btn-settle {
-  background: #ff7a45;
+  background: var(--accent-orange-700);
   color: #fff;
 }
 
@@ -3131,7 +3131,7 @@ onUnmounted(() => {
 .pos-total-display {
   display: flex;
   align-items: baseline;
-  background: #ff7a45;
+  background: var(--accent-orange-700);
   color: #fff;
   padding: 0 24px;
   height: 70px;
@@ -3156,8 +3156,8 @@ onUnmounted(() => {
   align-items: center;
   padding: 12px 16px;
   background: var(--warning-50);
-  border: 1px solid #ffe58f;
-  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--warning-500) 35%, transparent);
+  border-radius: var(--radius-sm);
   width: 100%;
 }
 .simple-amount-label {
@@ -3186,7 +3186,7 @@ onUnmounted(() => {
   gap: 16px;
   padding: 8px 12px;
   background: var(--surface-sunken);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   transition: background 0.2s;
 }
 .pos-shortcut-item:hover {
@@ -3196,9 +3196,9 @@ onUnmounted(() => {
   display: inline-block;
   min-width: 90px;
   padding: 2px 10px;
-  background: #262626;
+  background: #1e293b;
   color: #fff;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   font-size: 12px;
   font-weight: 600;
   text-align: center;
@@ -3213,7 +3213,7 @@ onUnmounted(() => {
   border-bottom: 1px solid #444;
 }
 :deep(.pos-shortcut-modal .ant-modal-title) {
-  color: #e0e0e0;
+  color: #e2e8f0;
 }
 :deep(.pos-shortcut-modal .ant-modal-content) {
   background: #1a1a1a;
@@ -3228,7 +3228,7 @@ onUnmounted(() => {
   border-bottom: 1px solid #444;
 }
 :deep(.pos-history-modal .ant-modal-title) {
-  color: #e0e0e0;
+  color: #e2e8f0;
 }
 :deep(.pos-history-modal .ant-modal-content) {
   background: #1a1a1a;

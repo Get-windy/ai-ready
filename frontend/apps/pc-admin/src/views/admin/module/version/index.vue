@@ -504,5 +504,5 @@ onMounted(() => {
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .cell-ellipsis { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .changelog-block { white-space: pre-wrap; word-break: break-word; }
-.btn-add { background: #fa8c16; border-color: #fa8c16; }
+.btn-add { background: var(--accent-orange-700); border-color: var(--warning-600); }
 </style>

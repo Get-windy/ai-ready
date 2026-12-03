@@ -1225,7 +1225,7 @@ onMounted(async () => {
 .cell-muted { color: var(--text-4); }
 /* 异步通知 URL 过长时省略（DetailColumnConfig 无 ellipsis 字段，用 className 实现） */
 :deep(.cell-ellipsis) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.drawer-tip { color: #fa8c16; font-size: 12px; line-height: 1.6; margin-bottom: 12px; }
+.drawer-tip { color: var(--warning-600); font-size: 12px; line-height: 1.6; margin-bottom: 12px; }
 
 /* 在线退款的两段说明文案（逐字对标 ql361，后端下发） */
 .refund-notes { flex-shrink: 0; padding: 10px 12px; border-top: 1px solid var(--border-subtle); background: var(--surface); }

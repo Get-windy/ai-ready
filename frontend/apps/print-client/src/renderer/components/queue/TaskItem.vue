@@ -129,7 +129,7 @@ const statusMap: Record<string, { label: string; color: string }> = {
   align-items: center;
   justify-content: center;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   transition: all 0.15s;
 }

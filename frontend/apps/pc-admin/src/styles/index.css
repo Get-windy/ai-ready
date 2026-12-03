@@ -413,11 +413,11 @@ html, body {
 }
 
 .rounded {
-  border-radius: var(--border-radius-base) !important;
+  border-radius: var(--radius-control) !important;
 }
 
 .rounded-lg {
-  border-radius: var(--border-radius-lg) !important;
+  border-radius: var(--radius-lg) !important;
 }
 
 .rounded-full {
@@ -688,7 +688,7 @@ html {
   bottom: 0 !important;
   left: 0 !important;
   z-index: 1000 !important;
-  background-color: rgba(0, 0, 0, 0.45) !important;
+  background-color: var(--text-3) !important;
 }
 
 .ant-modal-centered {
@@ -731,6 +731,6 @@ html {
   bottom: 0 !important;
   left: 0 !important;
   z-index: 1000 !important;
-  background-color: rgba(0, 0, 0, 0.45) !important;
+  background-color: var(--text-3) !important;
   pointer-events: auto !important;
 }

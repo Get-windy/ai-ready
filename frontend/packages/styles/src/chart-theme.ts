@@ -9,13 +9,14 @@ export const CHART_COLORS = {
   brandLight: '#6d8eff',
   success: '#16a34a',
   warning: '#f59e0b',
-  danger: '#e5484d',
-  info: '#64748b',
-  purple: '#722ed1',
-  cyan: '#13a8a8',
+  danger: '#d93a3f',
+  info: '#5b6a80',
+  purple: '#6d5ef8',
+  cyan: '#14b8a6',
   orange: '#ff6b35',
-  axis: '#e8e8e8',
-  label: '#999999',
+  /* 坐标轴/刻度：与 --border-default、--text-3 同值，白底小字仍可读 */
+  axis: '#e2e8f0',
+  label: '#5b6a80',
   white: '#ffffff',
   text: '#0f172a'
 } as const

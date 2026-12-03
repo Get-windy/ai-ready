@@ -1,6 +1,7 @@
 <template>
   <div
     class="bill-form-page"
+    :class="{ 'bill-form-page--view': isViewMode }"
     @table-expand-change="onTableExpandChange"
   >
     <!-- ═══ Zone 1: 头部操作栏 ═══ -->
@@ -186,71 +187,65 @@
                 >
                   <label>{{ tf.label }}</label>
                   <div class="tab-field-input">
-                    <!-- 查看模式 -->
-                    <template v-if="isViewMode">
-                      <span class="field-view-text">{{ getTabFieldDisplayValue(tf) }}</span>
-                    </template>
-                    <!-- 编辑模式 -->
-                    <template v-else>
-                      <a-select
-                        v-if="tf.type === 'select'"
-                        :value="(modelValue as any)[tf.key]"
-                        :placeholder="tf.placeholder"
-                        :disabled="tf.disabled"
-                        show-search
-                        size="small"
-                        style="flex:1"
-                        @update:value="(val: any) => emit('update:modelValue', { ...modelValue, [tf.key]: val })"
+                    <!-- 查看态同样渲染控件，只是不可输入：空值留空白只读框，不塌成「—」文本 -->
+                    <a-select
+                      v-if="tf.type === 'select'"
+                      :value="(modelValue as any)[tf.key]"
+                      :placeholder="isViewMode ? '' : tf.placeholder"
+                      :disabled="tf.disabled || isViewMode"
+                      show-search
+                      size="small"
+                      style="flex:1"
+                      @update:value="(val: any) => emit('update:modelValue', { ...modelValue, [tf.key]: val })"
+                    >
+                      <a-select-option
+                        v-for="opt in resolveFieldOptions(tf)"
+                        :key="opt.value"
+                        :value="opt.value"
                       >
-                        <a-select-option
-                          v-for="opt in tf.options"
-                          :key="opt.value"
-                          :value="opt.value"
-                        >
-                          {{ opt.label }}
-                        </a-select-option>
-                      </a-select>
-                      <a-input-number
-                        v-else-if="tf.type === 'number'"
-                        :value="(modelValue as any)[tf.key]"
-                        :placeholder="tf.placeholder"
-                        :disabled="tf.disabled"
-                        :precision="tf.precision"
-                        :min="tf.min"
-                        :max="tf.max"
-                        size="small"
-                        style="flex:1"
-                        @update:value="(val: any) => emit('update:modelValue', { ...modelValue, [tf.key]: val })"
-                      />
-                      <a-date-picker
-                        v-else-if="tf.type === 'date'"
-                        :value="(modelValue as any)[tf.key]"
-                        :placeholder="tf.placeholder || '请选择日期'"
-                        :disabled="tf.disabled"
-                        size="small"
-                        style="flex:1"
-                        value-format="YYYY-MM-DD"
-                        @update:value="(val: any) => emit('update:modelValue', { ...modelValue, [tf.key]: val })"
-                      />
-                      <a-input
-                        v-else
-                        :value="(modelValue as any)[tf.key]"
-                        :placeholder="tf.placeholder"
-                        :disabled="tf.disabled"
-                        size="small"
-                        style="flex:1"
-                        @update:value="(val: any) => emit('update:modelValue', { ...modelValue, [tf.key]: val })"
-                      />
-                      <a-button
-                        v-if="tf.suffixBtn"
-                        type="link"
-                        size="small"
-                        :class="{ 'btn-clear': tf.suffixBtnDanger }"
-                        @click="emit('tabSuffixBtn', tf.key, tf.suffixBtn)"
-                      >
-                        {{ tf.suffixBtn }}
-                      </a-button>
-                    </template>
+                        {{ opt.label }}
+                      </a-select-option>
+                    </a-select>
+                    <a-input-number
+                      v-else-if="tf.type === 'number'"
+                      :value="(modelValue as any)[tf.key]"
+                      :placeholder="isViewMode ? '' : tf.placeholder"
+                      :disabled="tf.disabled || isViewMode"
+                      :precision="tf.precision"
+                      :min="tf.min"
+                      :max="tf.max"
+                      size="small"
+                      style="flex:1"
+                      @update:value="(val: any) => emit('update:modelValue', { ...modelValue, [tf.key]: val })"
+                    />
+                    <a-date-picker
+                      v-else-if="tf.type === 'date'"
+                      :value="(modelValue as any)[tf.key]"
+                      :placeholder="isViewMode ? '' : (tf.placeholder || '请选择日期')"
+                      :disabled="tf.disabled || isViewMode"
+                      size="small"
+                      style="flex:1"
+                      value-format="YYYY-MM-DD"
+                      @update:value="(val: any) => emit('update:modelValue', { ...modelValue, [tf.key]: val })"
+                    />
+                    <a-input
+                      v-else
+                      :value="(modelValue as any)[tf.key]"
+                      :placeholder="isViewMode ? '' : tf.placeholder"
+                      :disabled="tf.disabled || isViewMode"
+                      size="small"
+                      style="flex:1"
+                      @update:value="(val: any) => emit('update:modelValue', { ...modelValue, [tf.key]: val })"
+                    />
+                    <a-button
+                      v-if="tf.suffixBtn && !isViewMode"
+                      type="link"
+                      size="small"
+                      :class="{ 'btn-clear': tf.suffixBtnDanger }"
+                      @click="emit('tabSuffixBtn', tf.key, tf.suffixBtn)"
+                    >
+                      {{ tf.suffixBtn }}
+                    </a-button>
                   </div>
                 </div>
               </div>
@@ -496,14 +491,18 @@ function handlePickerSelect(record: any) {
  * 单据里已存的 customerId/supplierId 若不在下拉选项池内（池按分页上限加载、数据量大时取不全），
  * `<a-select>` 找不到匹配项就会直接显示原始雪花 ID。这里按 `xxxId → xxxName` 或字段声明的
  * `nameKey` 从表单数据里取出名称，补一条仅用于显示/回显的选项 —— 显示从此与选项池规模无关。
+ *
+ * 头部字段与底部标签页字段共用：查看态也渲染 a-select，同样需要这条兜底，
+ * 否则选项池里缺该条时只读框会显示雪花 ID。
  */
-function resolveFieldOptions(field: BasicInfoField): BasicInfoFieldOption[] {
+function resolveFieldOptions(field: BasicInfoField | TabField): BasicInfoFieldOption[] {
   const opts = field.options || []
   const md = (props.modelValue as Record<string, any>) || {}
   const id = md?.[field.key]
   if (id === undefined || id === null || id === '') return opts
   const key = String(field.key)
-  const nameKey = field.nameKey || (key.endsWith('Id') ? key.slice(0, -2) + 'Name' : '')
+  const declaredNameKey = 'nameKey' in field ? field.nameKey : ''
+  const nameKey = declaredNameKey || (key.endsWith('Id') ? key.slice(0, -2) + 'Name' : '')
   const name = nameKey ? md?.[nameKey] : ''
   if (name === undefined || name === null || name === '') return opts
   if (opts.some((o: any) => String(o.value) === String(id))) return opts
@@ -552,40 +551,6 @@ const filterOption = (input: string, option: any) => {
   return text.toString().toLowerCase().includes(input.toLowerCase())
 }
 
-/**
- * 只读展示的兜底取值：值在选项里找不到 label 时，按 `xxxId → xxxName` 从表单数据取名称，
- * 取不到才退回原始值。避免只读态出现雪花 ID。
- */
-function fallbackDisplayName(key: string, raw: any, nameKey?: string): string {
-  const md = (props.modelValue as Record<string, any>) || {}
-  const k = String(key)
-  const nk = nameKey || (k.endsWith('Id') ? k.slice(0, -2) + 'Name' : '')
-  const name = nk ? md[nk] : undefined
-  if (name !== undefined && name !== null && name !== '') return String(name)
-  return String(raw)
-}
-
-/** 获取基本信息字段的显示值（查看模式） */
-function getFieldDisplayValue(field: BasicInfoField): string {
-  const raw = (props.modelValue as any)?.[field.key]
-  if (raw === undefined || raw === null || raw === '') return '—'
-  if (field.type === 'select' && field.options) {
-    const opt = field.options.find(o => o.value === raw)
-    return opt?.label || fallbackDisplayName(field.key, raw, field.nameKey)
-  }
-  return String(raw)
-}
-
-/** 获取标签页字段的显示值（查看模式） */
-function getTabFieldDisplayValue(tf: TabField): string {
-  const raw = (props.modelValue as any)?.[tf.key]
-  if (raw === undefined || raw === null || raw === '') return '—'
-  if (tf.type === 'select' && tf.options) {
-    const opt = tf.options.find(o => o.value === raw)
-    return opt?.label || fallbackDisplayName(tf.key, raw)
-  }
-  return String(raw)
-}
 </script>
 
 <style scoped>
@@ -694,12 +659,6 @@ function getTabFieldDisplayValue(tf: TabField): string {
   align-items: center;
 }
 
-.field-view-text {
-  font-size: 13px;
-  color: var(--text-1);
-  line-height: 26px;
-  padding: 0 4px;
-}
 
 /* ═══ Zone 3: 明细表格 ═══ */
 .bill-table-section {
@@ -783,7 +742,7 @@ function getTabFieldDisplayValue(tf: TabField): string {
   position: relative;
   width: 220px;
   background: #fff0f0;
-  border-left: 1px solid #ffccc7;
+  border-left: 1px solid color-mix(in srgb, var(--danger-500) 28%, transparent);
   padding: 28px 12px 12px;
   flex-shrink: 0;
   display: flex;
@@ -880,8 +839,8 @@ function getTabFieldDisplayValue(tf: TabField): string {
 }
 
 .btn-submit:hover {
-  background: #ff7875;
-  border-color: #ff7875;
+  background: var(--danger-500);
+  border-color: var(--danger-500);
 }
 
 .btn-audit {
@@ -949,5 +908,19 @@ function getTabFieldDisplayValue(tf: TabField): string {
 :deep(.ant-tag) {
   font-size: 11px;
   line-height: 18px;
+}
+
+/* ═══ 查看态（已过账/已审核）：只读框保留控件形态，但值要看得清 ═══
+   antd 默认把 disabled 文字压到 25% 黑，而单据查看态恰恰是主要阅读面。
+   这里把值恢复正常对比度，背景仍是禁用灰 —— 形态上依旧「不可输入」。 */
+.bill-form-page--view :deep(.ant-input[disabled]),
+.bill-form-page--view :deep(.ant-input-number-disabled),
+.bill-form-page--view :deep(.ant-input-number-disabled input),
+.bill-form-page--view :deep(.ant-select-disabled .ant-select-selector),
+.bill-form-page--view :deep(.ant-select-disabled .ant-select-selection-item),
+.bill-form-page--view :deep(.ant-picker-disabled),
+.bill-form-page--view :deep(.ant-picker-disabled input) {
+  color: var(--text-1);
+  cursor: default;
 }
 </style>

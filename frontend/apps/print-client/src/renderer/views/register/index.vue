@@ -59,8 +59,8 @@ const handleSkip = () => {
         <div class="info-section">
           <div class="info-icon">
             <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
-              <rect width="40" height="40" rx="8" fill="var(--brand-50)"/>
-              <path d="M20 12v8m0 4v.01" stroke="var(--brand-500)" stroke-width="3" stroke-linecap="round"/>
+              <rect width="40" height="40" rx="8" style="fill: var(--brand-50)"/>
+              <path d="M20 12v8m0 4v.01" style="stroke: var(--brand-500)" stroke-width="3" stroke-linecap="round"/>
             </svg>
           </div>
           <p class="info-text">
@@ -99,8 +99,13 @@ const handleSkip = () => {
       </div>
 
       <div class="register-footer">
-        <span class="success-tip" v-if="step === 'done'">
-          ✅ 注册成功，即将跳转首页...
+        <span
+          v-if="step === 'done'"
+          class="success-tip"
+          role="status"
+          aria-live="polite"
+        >
+          注册成功，即将跳转首页...
         </span>
       </div>
     </div>
@@ -122,8 +127,9 @@ const handleSkip = () => {
   width: 420px;
   padding: 40px;
   background: var(--surface);
-  border-radius: 16px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-card);
 }
 
 .register-header {
@@ -156,7 +162,7 @@ const handleSkip = () => {
   gap: 12px;
   padding: 16px;
   background: var(--surface-hover);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 
 .info-icon {
@@ -186,15 +192,17 @@ const handleSkip = () => {
   height: 42px;
   padding: 0 12px;
   border: 1px solid var(--border-default);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   font-size: 14px;
   color: var(--text-1);
   outline: none;
-  transition: border-color 0.2s;
+  transition: border-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
 }
 
 .form-input:focus {
   border-color: var(--brand-500);
+  box-shadow: var(--focus-ring);
 }
 
 .form-hint {
@@ -208,11 +216,17 @@ const handleSkip = () => {
   background: linear-gradient(135deg, var(--success-500), var(--success-600));
   color: #fff;
   border: none;
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   font-size: 16px;
   font-weight: 600;
   cursor: pointer;
-  transition: opacity 0.2s;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+
+.register-button:focus-visible,
+.skip-button:focus-visible {
+  outline: 2px solid var(--brand-500);
+  outline-offset: 2px;
 }
 
 .register-button:hover {

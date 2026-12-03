@@ -109,7 +109,7 @@ onMounted(() => {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: linear-gradient(150deg, #2f6bff, #6d5ef8);
+    background: var(--brand-gradient);
     box-shadow: 0 10px 24px rgba(47, 107, 255, 0.35);
   }
 
@@ -127,7 +127,7 @@ onMounted(() => {
 
 .card {
   background: var(--surface);
-  border-radius: 16px;
+  border-radius: var(--radius-xl);
   padding: 18px 16px 16px;
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.25);
 

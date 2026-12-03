@@ -211,7 +211,7 @@
                 <template v-if="hasError">
                   <WarningOutlined
                     class="table-empty-icon"
-                    style="color: #faad14"
+                    style="color: var(--warning-600)"
                   />
                   <p class="table-empty-text">
                     加载失败
@@ -465,15 +465,15 @@ const periodTypeLabel = (type: number) => periodTypeOptions.find(p => p.value ==
 const formatScore = (score: number) => score?.toFixed(1) || '0.0'
 
 const getScoreColor = (score: number) => {
-  if (score >= 90) return '#52c41a'
-  if (score >= 80) return '#1890ff'
-  if (score >= 70) return '#faad14'
-  return '#ff4d4f'
+  if (score >= 90) return 'var(--success-600)'
+  if (score >= 80) return 'var(--brand-500)'
+  if (score >= 70) return 'var(--warning-600)'
+  return '#d93a3f'
 }
 
 const getLevelColor = (level: string) => {
-  const colors: Record<string, string> = { A: '#52c41a', B: '#1890ff', C: '#faad14', D: '#ff4d4f', E: '#969799' }
-  return colors[level] || '#969799'
+  const colors: Record<string, string> = { A: 'var(--success-600)', B: 'var(--brand-500)', C: 'var(--warning-600)', D: '#d93a3f', E: '#94a3b8' }
+  return colors[level] || '#94a3b8'
 }
 
 function handleKeydown(e: KeyboardEvent) {
@@ -619,7 +619,7 @@ const handleBack = () => {
 
 .table-empty-icon {
   font-size: 48px;
-  color: #d9d9d9;
+  color: var(--border-strong);
 }
 
 .table-empty-text {
@@ -704,15 +704,15 @@ const handleBack = () => {
   justify-content: space-between;
   align-items: center;
   padding: 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 
-.stat-quality { background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%); }
-.stat-delivery { background: linear-gradient(135deg, #e6f7ff 0%, #bae7ff 100%); }
-.stat-price { background: linear-gradient(135deg, #fff7e6 0%, #ffe7ba 100%); }
-.stat-service { background: linear-gradient(135deg, #f9f0ff 0%, #efdbff 100%); }
+.stat-quality { background: var(--gradient-success-soft); }
+.stat-delivery { background: var(--gradient-brand-soft); }
+.stat-price { background: var(--gradient-warning-soft); }
+.stat-service { background: var(--gradient-violet-soft); }
 .stat-comprehensive {
-  background: linear-gradient(135deg, var(--brand-500) 0%, #096dd9 100%);
+  background: linear-gradient(135deg, var(--brand-500) 0%, #1f55e0 100%);
 }
 .stat-comprehensive .stat-card-value,
 .stat-comprehensive .stat-card-label {
@@ -725,7 +725,7 @@ const handleBack = () => {
 .stat-card-value {
   font-size: 20px;
   font-weight: 600;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   color: var(--text-1);
 }
 
@@ -737,12 +737,12 @@ const handleBack = () => {
 
 .stat-card-icon {
   font-size: 28px;
-  color: rgba(0, 0, 0, 0.15);
+  color: color-mix(in srgb, var(--text-1) 15%, transparent);
 }
 
 .table-card {
   flex: 1;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 
 /* 空行占位符 */
@@ -785,13 +785,13 @@ const handleBack = () => {
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
   border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  box-shadow: 0 1px 0 #cbd5e1;
   line-height: 18px;
 }
 

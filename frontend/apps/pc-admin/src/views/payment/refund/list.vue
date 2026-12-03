@@ -129,7 +129,7 @@
             <a-row :gutter="12" class="stat-row">
               <a-col :span="6">
                 <div class="stat-card stat-card-orange">
-                  <div class="stat-icon" style="background: linear-gradient(135deg, #faad14 0%, #d48806 100%);"><ClockCircleOutlined /></div>
+                  <div class="stat-icon" style="background: linear-gradient(135deg, #f59e0b 0%, #b45309 100%);"><ClockCircleOutlined /></div>
                   <div class="stat-content">
                     <div class="stat-title">待审批</div>
                     <div class="stat-value">{{ stats.pendingCount }}</div>
@@ -139,7 +139,7 @@
               </a-col>
               <a-col :span="6">
                 <div class="stat-card stat-card-green">
-                  <div class="stat-icon" style="background: linear-gradient(135deg, #52c41a 0%, #389e0d 100%);"><CheckCircleOutlined /></div>
+                  <div class="stat-icon" style="background: var(--gradient-success-solid);"><CheckCircleOutlined /></div>
                   <div class="stat-content">
                     <div class="stat-title">已批准</div>
                     <div class="stat-value">{{ stats.approvedCount }}</div>
@@ -149,7 +149,7 @@
               </a-col>
               <a-col :span="6">
                 <div class="stat-card stat-card-red">
-                  <div class="stat-icon" style="background: linear-gradient(135deg, #ff4d4f 0%, #cf1322 100%);"><CloseCircleOutlined /></div>
+                  <div class="stat-icon" style="background: var(--gradient-danger-solid);"><CloseCircleOutlined /></div>
                   <div class="stat-content">
                     <div class="stat-title">已拒绝</div>
                     <div class="stat-value">{{ stats.rejectedCount }}</div>
@@ -159,7 +159,7 @@
               </a-col>
               <a-col :span="6">
                 <div class="stat-card stat-card-purple">
-                  <div class="stat-icon" style="background: linear-gradient(135deg, #722ed1 0%, #531dab 100%);"><DollarOutlined /></div>
+                  <div class="stat-icon" style="background: var(--gradient-violet-solid);"><DollarOutlined /></div>
                   <div class="stat-content">
                     <div class="stat-title">退款金额</div>
                     <div class="stat-value">¥{{ formatAmount(stats.totalAmount) }}</div>
@@ -774,24 +774,24 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 
 .refund-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 16px 0; }
 .stat-row { flex-shrink: 0; margin-bottom: 12px; }
-.stat-card { display: flex; align-items: center; padding: 12px 16px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06); }
-.stat-card.stat-card-green { background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%); border: 1px solid #b7eb8f; }
-.stat-card.stat-card-red { background: linear-gradient(135deg, #fff2f0 0%, #ffd8d2 100%); border: 1px solid #ffbcb3; }
-.stat-card.stat-card-orange { background: linear-gradient(135deg, #fff7e6 0%, #ffe7ba 100%); border: 1px solid #ffd591; }
-.stat-card.stat-card-purple { background: linear-gradient(135deg, #f9f0ff 0%, #efdbff 100%); border: 1px solid #d3adf7; }
-.stat-icon { width: 42px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 20px; margin-right: 12px; flex-shrink: 0; }
+.stat-card { display: flex; align-items: center; padding: 12px 16px; border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
+.stat-card.stat-card-green { background: var(--gradient-success-soft); border: 1px solid color-mix(in srgb, var(--success-500) 32%, transparent); }
+.stat-card.stat-card-red { background: var(--gradient-danger-soft); border: 1px solid color-mix(in srgb, var(--danger-500) 30%, transparent); }
+.stat-card.stat-card-orange { background: var(--gradient-warning-soft); border: 1px solid color-mix(in srgb, var(--warning-500) 35%, transparent); }
+.stat-card.stat-card-purple { background: var(--gradient-violet-soft); border: 1px solid color-mix(in srgb, var(--accent-violet) 30%, transparent); }
+.stat-icon { width: 42px; height: 42px; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; color: #fff; font-size: 20px; margin-right: 12px; flex-shrink: 0; }
 .stat-content { flex: 1; min-width: 0; }
 .stat-title { font-size: 13px; color: var(--text-2); }
-.stat-value { font-size: 22px; font-weight: 600; color: var(--text-1); font-family: 'SFMono-Regular', Consolas, monospace; }
+.stat-value { font-size: 22px; font-weight: 600; color: var(--text-1); font-family: var(--font-mono); }
 .stat-desc { font-size: 12px; color: var(--text-3); }
 
 /* ⚠️ 必须是 flex 纵向容器：BillDetailTable 根元素为 flex:1，父级非 flex 时表格高度会塌陷为 0 */
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 
-.amount-danger { color: var(--danger-500); font-weight: 600; font-family: 'SFMono-Regular', Consolas, monospace; }
+.amount-danger { color: var(--danger-500); font-weight: 600; font-family: var(--font-mono); }
 .json-view {
   margin: 0; padding: 10px; max-height: 400px; overflow: auto;
-  background: #f6f8fa; border: 1px solid var(--border-subtle); border-radius: 4px;
+  background: #f6f8fa; border: 1px solid var(--border-subtle); border-radius: var(--radius-xs);
   font-size: 12px; line-height: 1.6; white-space: pre-wrap; word-break: break-all;
 }
 

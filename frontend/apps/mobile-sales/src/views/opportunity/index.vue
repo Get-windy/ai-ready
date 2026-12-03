@@ -214,7 +214,7 @@ watch(
 .stat {
   flex: 1;
   background: var(--surface);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   padding: 12px 10px;
   display: flex;
   flex-direction: column;
@@ -242,7 +242,7 @@ watch(
 
 .card {
   background: var(--surface);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   padding: 14px;
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
 

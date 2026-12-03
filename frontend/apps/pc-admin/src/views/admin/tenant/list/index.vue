@@ -543,5 +543,5 @@ onMounted(fetchData)
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .cell-link { color: var(--brand-500); cursor: pointer; }
 .cell-link:hover { text-decoration: underline; }
-.btn-add { background: #fa8c16; border-color: #fa8c16; }
+.btn-add { background: var(--accent-orange-700); border-color: var(--warning-600); }
 </style>

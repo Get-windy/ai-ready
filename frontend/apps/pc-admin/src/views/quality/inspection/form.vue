@@ -450,8 +450,8 @@ onMounted(async () => {
 .remark-section { display: flex; padding: 4px 0; }
 .config-hint { color: var(--text-3); font-size: 12px; margin-bottom: 12px; }
 .remark-row { display: flex; align-items: center; flex: 1; }
-.remark-label { color: rgba(0,0,0,0.65); font-size: 13px; margin-right: 12px; white-space: nowrap; }
+.remark-label { color: var(--text-2); font-size: 13px; margin-right: 12px; white-space: nowrap; }
 .remark-input { flex: 1; }
 .doc-info-row { display: flex; align-items: center; gap: 16px; padding-top: 8px; flex-wrap: wrap; }
-.doc-info-item { font-size: 13px; color: rgba(0,0,0,0.65); }
+.doc-info-item { font-size: 13px; color: var(--text-2); }
 </style>

@@ -321,5 +321,5 @@ function handleClose() {
   border-bottom: 1px solid var(--border-subtle);
 }
 .ro-label { color: var(--text-3); font-size: 13px; }
-.ro-val { color: #262626; font-size: 13px; font-weight: 500; }
+.ro-val { color: var(--text-1); font-size: 13px; font-weight: 500; }
 </style>

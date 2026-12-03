@@ -151,10 +151,10 @@ describe('用户管理模块UI组件测试', () => {
     it('应该有足够的颜色对比度', () => {
       // 验证状态标签颜色符合 WCAG 标准
       const statusColors = {
-        success: '#52c41a',
-        error: '#ff4d4f',
-        warning: '#faad14',
-        info: '#1890ff'
+        success: '#12823c',
+        error: '#d93a3f',
+        warning: '#b45309',
+        info: '#2f6bff'
       }
       
       expect(statusColors.success).toBeDefined()

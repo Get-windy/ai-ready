@@ -186,7 +186,7 @@
                   <div class="stat-card stat-card-blue">
                     <div
                       class="stat-icon"
-                      style="background: linear-gradient(135deg, #1890ff 0%, #096dd9 100%);"
+                      style="background: var(--gradient-brand-solid);"
                     >
                       <FileTextOutlined />
                     </div>
@@ -207,7 +207,7 @@
                   <div class="stat-card stat-card-purple">
                     <div
                       class="stat-icon"
-                      style="background: linear-gradient(135deg, #722ed1 0%, #531dab 100%);"
+                      style="background: var(--gradient-violet-solid);"
                     >
                       <DollarOutlined />
                     </div>
@@ -228,7 +228,7 @@
                   <div class="stat-card stat-card-green">
                     <div
                       class="stat-icon"
-                      style="background: linear-gradient(135deg, #52c41a 0%, #389e0d 100%);"
+                      style="background: var(--gradient-success-solid);"
                     >
                       <CheckCircleOutlined />
                     </div>
@@ -249,7 +249,7 @@
                   <div class="stat-card stat-card-orange">
                     <div
                       class="stat-icon"
-                      style="background: linear-gradient(135deg, #faad14 0%, #d48806 100%);"
+                      style="background: linear-gradient(135deg, #f59e0b 0%, #b45309 100%);"
                     >
                       <WarningOutlined />
                     </div>
@@ -1345,7 +1345,7 @@ defineExpose({ handleQuery: fetchList })
 .modal-tip { margin-bottom: 12px; color: var(--text-2); }
 
 .mono {
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 .amount-red { color: var(--danger-500); font-weight: 500; }
@@ -1356,19 +1356,19 @@ defineExpose({ handleQuery: fetchList })
   align-items: center;
   padding: 12px 16px;
   background: var(--surface);
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
   transition: all 0.3s;
 }
-.stat-card:hover { box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12); transform: translateY(-2px); }
-.stat-card.stat-card-blue { background: linear-gradient(135deg, #e6f7ff 0%, #bae7ff 100%); border: 1px solid #91d5ff; }
-.stat-card.stat-card-green { background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%); border: 1px solid #b7eb8f; }
-.stat-card.stat-card-orange { background: linear-gradient(135deg, #fff7e6 0%, #ffe7ba 100%); border: 1px solid #ffd591; }
-.stat-card.stat-card-purple { background: linear-gradient(135deg, #f9f0ff 0%, #efdbff 100%); border: 1px solid #d3adf7; }
+.stat-card:hover { box-shadow: var(--shadow-popover); transform: translateY(-2px); }
+.stat-card.stat-card-blue { background: var(--gradient-brand-soft); border: 1px solid color-mix(in srgb, var(--brand-500) 28%, transparent); }
+.stat-card.stat-card-green { background: var(--gradient-success-soft); border: 1px solid color-mix(in srgb, var(--success-500) 32%, transparent); }
+.stat-card.stat-card-orange { background: var(--gradient-warning-soft); border: 1px solid color-mix(in srgb, var(--warning-500) 35%, transparent); }
+.stat-card.stat-card-purple { background: var(--gradient-violet-soft); border: 1px solid color-mix(in srgb, var(--accent-violet) 30%, transparent); }
 .stat-icon {
   width: 40px;
   height: 40px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1382,14 +1382,14 @@ defineExpose({ handleQuery: fetchList })
   font-size: 20px;
   font-weight: 600;
   color: var(--text-1);
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
+  font-family: var(--font-mono);
 }
 .stat-desc { font-size: 12px; color: var(--text-3); }
 .stat-desc.positive { color: var(--success-500); }
 
 /* 橙色新增按钮（CRM 模块统一） */
-.btn-add { background: #ff6b35 !important; border-color: #ff6b35 !important; }
-.btn-add:hover { background: #e55a2b !important; border-color: #e55a2b !important; }
+.btn-add { background: var(--accent-orange-700) !important; border-color: var(--accent-orange-700) !important; }
+.btn-add:hover { background: var(--accent-orange-800) !important; border-color: var(--accent-orange-600) !important; }
 
 /* ── 紧凑尺寸覆盖：28px 输入框 ── */
 :deep(.ant-input-sm),

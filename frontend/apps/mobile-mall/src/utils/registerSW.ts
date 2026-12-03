@@ -116,7 +116,7 @@ function showUpdateNotification(registration: ServiceWorkerRegistration): void {
     left: '0',
     right: '0',
     zIndex: '99999',
-    background: '#1988fa',
+    background: '#2f6bff',
     color: '#fff',
     padding: '12px 16px',
     display: 'flex',

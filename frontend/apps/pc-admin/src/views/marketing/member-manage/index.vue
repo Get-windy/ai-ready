@@ -1311,18 +1311,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 .cell-link:hover { text-decoration: underline; }
 .btn-add {
   background: var(--accent-orange) !important;
-  border-color: #ff6b35 !important;
+  border-color: var(--accent-orange-700) !important;
 }
 .btn-add:hover {
   background: var(--accent-orange-600) !important;
-  border-color: #e55a2b !important;
+  border-color: var(--accent-orange-600) !important;
 }
 .modal-footer-tip { margin-top: 8px; font-size: 12px; color: var(--text-3); }
 .sms-preview {
   min-height: 48px;
   padding: 8px 10px;
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface-sunken);
   font-size: 13px;
   color: var(--text-1);

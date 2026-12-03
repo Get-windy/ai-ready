@@ -1985,11 +1985,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 
 .assign-task-info { margin-bottom: 10px; color: var(--text-2); font-size: 13px; }
 .assign-toolbar { margin-bottom: 10px; }
-.assign-footer-tip { margin-top: 10px; font-size: 12px; color: #fa8c16; line-height: 1.6; }
+.assign-footer-tip { margin-top: 10px; font-size: 12px; color: var(--warning-600); line-height: 1.6; }
 .assign-reason { margin-top: 10px; display: flex; align-items: center; gap: 8px; }
-.reason-text { font-size: 12px; color: #d46b08; }
+.reason-text { font-size: 12px; color: var(--warning-600); }
 
-.modal-tip { font-size: 12px; color: #fa8c16; line-height: 1.6; padding-left: 4px; }
+.modal-tip { font-size: 12px; color: var(--warning-600); line-height: 1.6; padding-left: 4px; }
 .report-summary { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 
 .map-toolbar-line { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
@@ -2004,11 +2004,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 /* 橙色主按钮（配送模块统一新增/主操作色） */
 .btn-add {
   background: var(--accent-orange) !important;
-  border-color: #ff6b35 !important;
+  border-color: var(--accent-orange-700) !important;
 }
 .btn-add:hover {
   background: var(--accent-orange-600) !important;
-  border-color: #e55a2b !important;
+  border-color: var(--accent-orange-600) !important;
 }
 
 :deep(.ant-input-sm),

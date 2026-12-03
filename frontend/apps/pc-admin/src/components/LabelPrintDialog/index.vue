@@ -1163,7 +1163,7 @@ defineExpose({ open })
   display: inline-block;
   margin: 1px 2px;
   padding: 0 4px;
-  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface-sunken);
@@ -1192,8 +1192,8 @@ defineExpose({ open })
   padding: 6px 8px;
   color: #ad6800;
   background: var(--warning-50);
-  border: 1px solid #ffe58f;
-  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--warning-500) 35%, transparent);
+  border-radius: var(--radius-xs);
 }
 
 .lp-actions {
@@ -1235,7 +1235,7 @@ defineExpose({ open })
 
 .lp-chain {
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 8px 10px;
   background: var(--surface-sunken);
 }
@@ -1272,7 +1272,7 @@ defineExpose({ open })
   display: inline-block;
   min-width: 22px;
   color: var(--brand-500);
-  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-family: var(--font-mono);
 }
 
 .lp-node-printer {
@@ -1292,14 +1292,14 @@ defineExpose({ open })
   color: var(--text-2);
   background: #f0f7ff;
   border: 1px solid #bae0ff;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .lp-preview {
   flex: 1;
   min-width: 0;
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--surface-sunken);
   display: flex;
   flex-direction: column;
@@ -1370,7 +1370,7 @@ defineExpose({ open })
 
 .lp-empty-meta code {
   padding: 1px 4px;
-  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-family: var(--font-mono);
   background: var(--surface-sunken);
   border-radius: 3px;
 }

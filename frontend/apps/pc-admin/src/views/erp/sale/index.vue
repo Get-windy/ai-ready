@@ -697,44 +697,44 @@ const searchCheckboxConfig: SearchCheckboxConfigMap = {
 // 统计卡片配置（按子Tab分组）
 const statCardConfig: StatCardConfigMap = {
   'all.byDoc': [
-    { label: '订单总数', valueKey: 'totalOrders', color: '#1890ff' },
-    { label: '待出库', valueKey: 'pendingOutbound', color: '#fa8c16' },
-    { label: '待发货', valueKey: 'pendingShip', color: '#faad14' },
-    { label: '已出库', valueKey: 'outboundCount', color: '#52c41a' },
-    { label: '发货完成', valueKey: 'shippedCount', color: '#13c2c2' },
-    { label: '交易完成', valueKey: 'completedCount', color: '#722ed1' },
+    { label: '订单总数', valueKey: 'totalOrders', color: '#2f6bff' },
+    { label: '待出库', valueKey: 'pendingOutbound', color: '#c2410c' },
+    { label: '待发货', valueKey: 'pendingShip', color: '#b45309' },
+    { label: '已出库', valueKey: 'outboundCount', color: '#12823c' },
+    { label: '发货完成', valueKey: 'shippedCount', color: '#0f766e' },
+    { label: '交易完成', valueKey: 'completedCount', color: '#5b4ce0' },
   ],
   'all.byTime': [
-    { label: '订单总数', valueKey: 'totalOrders', color: '#1890ff' },
-    { label: '待出库', valueKey: 'pendingOutbound', color: '#fa8c16' },
-    { label: '待发货', valueKey: 'pendingShip', color: '#faad14' },
-    { label: '已出库', valueKey: 'outboundCount', color: '#52c41a' },
-    { label: '发货完成', valueKey: 'shippedCount', color: '#13c2c2' },
-    { label: '交易完成', valueKey: 'completedCount', color: '#722ed1' },
+    { label: '订单总数', valueKey: 'totalOrders', color: '#2f6bff' },
+    { label: '待出库', valueKey: 'pendingOutbound', color: '#c2410c' },
+    { label: '待发货', valueKey: 'pendingShip', color: '#b45309' },
+    { label: '已出库', valueKey: 'outboundCount', color: '#12823c' },
+    { label: '发货完成', valueKey: 'shippedCount', color: '#0f766e' },
+    { label: '交易完成', valueKey: 'completedCount', color: '#5b4ce0' },
   ],
   'all.byRoute': [
-    { label: '订单总数', valueKey: 'totalOrders', color: '#1890ff' },
-    { label: '待出库', valueKey: 'pendingOutbound', color: '#fa8c16' },
-    { label: '待发货', valueKey: 'pendingShip', color: '#faad14' },
-    { label: '已出库', valueKey: 'outboundCount', color: '#52c41a' },
-    { label: '发货完成', valueKey: 'shippedCount', color: '#13c2c2' },
-    { label: '交易完成', valueKey: 'completedCount', color: '#722ed1' },
+    { label: '订单总数', valueKey: 'totalOrders', color: '#2f6bff' },
+    { label: '待出库', valueKey: 'pendingOutbound', color: '#c2410c' },
+    { label: '待发货', valueKey: 'pendingShip', color: '#b45309' },
+    { label: '已出库', valueKey: 'outboundCount', color: '#12823c' },
+    { label: '发货完成', valueKey: 'shippedCount', color: '#0f766e' },
+    { label: '交易完成', valueKey: 'completedCount', color: '#5b4ce0' },
   ],
   'all.byCustomer': [
-    { label: '订单总数', valueKey: 'totalOrders', color: '#1890ff' },
-    { label: '待出库', valueKey: 'pendingOutbound', color: '#fa8c16' },
-    { label: '待发货', valueKey: 'pendingShip', color: '#faad14' },
-    { label: '已出库', valueKey: 'outboundCount', color: '#52c41a' },
-    { label: '发货完成', valueKey: 'shippedCount', color: '#13c2c2' },
-    { label: '交易完成', valueKey: 'completedCount', color: '#722ed1' },
+    { label: '订单总数', valueKey: 'totalOrders', color: '#2f6bff' },
+    { label: '待出库', valueKey: 'pendingOutbound', color: '#c2410c' },
+    { label: '待发货', valueKey: 'pendingShip', color: '#b45309' },
+    { label: '已出库', valueKey: 'outboundCount', color: '#12823c' },
+    { label: '发货完成', valueKey: 'shippedCount', color: '#0f766e' },
+    { label: '交易完成', valueKey: 'completedCount', color: '#5b4ce0' },
   ],
   'all.fulfillment': [
-    { label: '订单总数', valueKey: 'totalOrders', color: '#1890ff' },
-    { label: '待出库', valueKey: 'pendingOutbound', color: '#fa8c16' },
-    { label: '待发货', valueKey: 'pendingShip', color: '#faad14' },
-    { label: '已出库', valueKey: 'outboundCount', color: '#52c41a' },
-    { label: '发货完成', valueKey: 'shippedCount', color: '#13c2c2' },
-    { label: '交易完成', valueKey: 'completedCount', color: '#722ed1' },
+    { label: '订单总数', valueKey: 'totalOrders', color: '#2f6bff' },
+    { label: '待出库', valueKey: 'pendingOutbound', color: '#c2410c' },
+    { label: '待发货', valueKey: 'pendingShip', color: '#b45309' },
+    { label: '已出库', valueKey: 'outboundCount', color: '#12823c' },
+    { label: '发货完成', valueKey: 'shippedCount', color: '#0f766e' },
+    { label: '交易完成', valueKey: 'completedCount', color: '#5b4ce0' },
   ],
 }
 
@@ -831,9 +831,9 @@ const chartConfig = computed<ChartConfig>(() => ({
   showTimeToggle: subTab.value === 'byTime',
   legend: subTab.value === 'byRoute'
     ? [
-        { label: '待处理单数', color: '#ff4d4f' },
-        { label: '待出库单数', color: '#fa8c16' },
-        { label: '已出库单数', color: '#52c41a' },
+        { label: '待处理单数', color: '#d93a3f' },
+        { label: '待出库单数', color: '#c2410c' },
+        { label: '已出库单数', color: '#12823c' },
       ]
     : undefined,
 }))
@@ -1346,7 +1346,7 @@ function handleProductSummary() {
   let html = '<table style="width:100%;border-collapse:collapse;font-size:13px">'
   html += '<thead><tr style="background:#fafafa"><th style="padding:8px 12px;border:1px solid var(--border-subtle);text-align:left">商品</th><th style="padding:8px 12px;border:1px solid var(--border-subtle);text-align:right">数量</th><th style="padding:8px 12px;border:1px solid var(--border-subtle);text-align:right">金额</th></tr></thead><tbody>'
   for (const p of productMap.values()) {
-    html += `<tr><td style="padding:6px 12px;border:1px solid #f0f0f0">${p.name}</td><td style="padding:6px 12px;border:1px solid #f0f0f0;text-align:right">${p.quantity}</td><td style="padding:6px 12px;border:1px solid #f0f0f0;text-align:right">${formatMoney(p.amount)}</td></tr>`
+    html += `<tr><td style="padding:6px 12px;border:1px solid #eef2f7">${p.name}</td><td style="padding:6px 12px;border:1px solid #eef2f7;text-align:right">${p.quantity}</td><td style="padding:6px 12px;border:1px solid #eef2f7;text-align:right">${formatMoney(p.amount)}</td></tr>`
   }
   html += '</tbody></table>'
   Modal.info({
@@ -1710,12 +1710,12 @@ function renderChart() {
       xAxis: { type: 'category', data: data.map(d => d.orderDay), axisLabel: { fontSize: 10 } },
       yAxis: { type: 'value', axisLabel: { fontSize: 10 } },
       series: [
-        { name: '待审核', type: 'bar', stack: 'total', data: data.map(d => Number(d.pendingReviewCount || 0)), itemStyle: { color: '#fa8c16' } },
-        { name: '待出库', type: 'bar', stack: 'total', data: data.map(d => Number(d.pendingOutboundCount || 0)), itemStyle: { color: '#faad14' } },
+        { name: '待审核', type: 'bar', stack: 'total', data: data.map(d => Number(d.pendingReviewCount || 0)), itemStyle: { color: '#c2410c' } },
+        { name: '待出库', type: 'bar', stack: 'total', data: data.map(d => Number(d.pendingOutboundCount || 0)), itemStyle: { color: '#b45309' } },
         { name: '待发货', type: 'bar', stack: 'total', data: data.map(d => Math.max(0, Number(d.pendingShipCount || 0) - Number(d.pendingOutboundCount || 0))), itemStyle: { color: '#ffc53d' } },
-        { name: '已出库', type: 'bar', stack: 'total', data: data.map(d => Number(d.outboundCount || 0)), itemStyle: { color: '#52c41a' } },
-        { name: '发货完成', type: 'bar', stack: 'total', data: data.map(d => Number(d.shippedCount || 0)), itemStyle: { color: '#13c2c2' } },
-        { name: '交易完成', type: 'bar', stack: 'total', data: data.map(d => Number(d.completedCount || 0)), itemStyle: { color: '#722ed1' } },
+        { name: '已出库', type: 'bar', stack: 'total', data: data.map(d => Number(d.outboundCount || 0)), itemStyle: { color: '#12823c' } },
+        { name: '发货完成', type: 'bar', stack: 'total', data: data.map(d => Number(d.shippedCount || 0)), itemStyle: { color: '#0f766e' } },
+        { name: '交易完成', type: 'bar', stack: 'total', data: data.map(d => Number(d.completedCount || 0)), itemStyle: { color: '#5b4ce0' } },
       ],
     }
   } else if (subTab.value === 'byRoute' && routeGroupData.value.length > 0) {
@@ -1727,13 +1727,13 @@ function renderChart() {
       yAxis: { type: 'category', data: data.map(d => d.deliveryRoute), axisLabel: { fontSize: 10 } },
       xAxis: { type: 'value', axisLabel: { fontSize: 10 } },
       series: [
-        { name: '待处理', type: 'bar', stack: 'total', data: data.map(d => Number(d.pendingReviewCount || 0) + Number(d.pendingOutboundCount || 0)), itemStyle: { color: '#ff4d4f' } },
-        { name: '待出库', type: 'bar', stack: 'total', data: data.map(d => Number(d.pendingShipCount || 0)), itemStyle: { color: '#fa8c16' } },
-        { name: '已出库', type: 'bar', stack: 'total', data: data.map(d => Number(d.outboundCount || 0)), itemStyle: { color: '#52c41a' } },
+        { name: '待处理', type: 'bar', stack: 'total', data: data.map(d => Number(d.pendingReviewCount || 0) + Number(d.pendingOutboundCount || 0)), itemStyle: { color: '#d93a3f' } },
+        { name: '待出库', type: 'bar', stack: 'total', data: data.map(d => Number(d.pendingShipCount || 0)), itemStyle: { color: '#c2410c' } },
+        { name: '已出库', type: 'bar', stack: 'total', data: data.map(d => Number(d.outboundCount || 0)), itemStyle: { color: '#12823c' } },
       ],
     }
   } else {
-    option = { title: { text: '暂无数据', left: 'center', top: 'center', textStyle: { color: '#999', fontSize: 14 } } }
+    option = { title: { text: '暂无数据', left: 'center', top: 'center', textStyle: { color: '#5b6a80', fontSize: 14 } } }
   }
 
   chartInstance.setOption(option, true)

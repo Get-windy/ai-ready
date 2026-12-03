@@ -430,10 +430,12 @@
 /* ==================== 测试环境管理组件样式 ==================== */
 
 .test-environment-card {
-  background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
-  border: 1px solid var(--color-border-light);
-  border-radius: var(--border-radius-lg);
-  transition: all var(--duration-base) var(--ease-in-out);
+  background: linear-gradient(135deg, var(--surface) 0%, var(--surface-sunken) 100%);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  transition: box-shadow var(--motion-base) var(--ease-standard),
+    transform var(--motion-base) var(--ease-standard),
+    border-color var(--motion-base) var(--ease-standard);
 }
 
 .test-environment-card:hover {
@@ -447,8 +449,8 @@
   justify-content: space-between;
   align-items: center;
   padding: var(--spacing-lg);
-  border-bottom: 1px solid var(--color-border-light);
-  background-color: rgba(255, 255, 255, 0.8);
+  border-bottom: 1px solid var(--border-subtle);
+  background-color: var(--surface-glass);
 }
 
 .test-environment-card-body {
@@ -467,21 +469,21 @@
 }
 
 .test-environment-status-healthy {
-  background-color: rgba(82, 196, 26, 0.1);
-  color: var(--color-success);
-  border: 1px solid rgba(82, 196, 26, 0.2);
+  background-color: var(--success-50);
+  color: var(--success-600);
+  border: 1px solid color-mix(in srgb, var(--success-500) 24%, transparent);
 }
 
 .test-environment-status-degraded {
-  background-color: rgba(250, 140, 22, 0.1);
-  color: var(--color-warning);
-  border: 1px solid rgba(250, 140, 22, 0.2);
+  background-color: var(--warning-50);
+  color: var(--warning-600);
+  border: 1px solid color-mix(in srgb, var(--warning-500) 24%, transparent);
 }
 
 .test-environment-status-unhealthy {
-  background-color: rgba(245, 34, 45, 0.1);
-  color: var(--color-danger);
-  border: 1px solid rgba(245, 34, 45, 0.2);
+  background-color: var(--danger-50);
+  color: var(--danger-600);
+  border: 1px solid color-mix(in srgb, var(--danger-500) 24%, transparent);
 }
 
 .test-environment-metric-card {
@@ -558,7 +560,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: var(--color-bg-light);
+  background-color: var(--surface-page);
   border-radius: 50%;
   margin-bottom: var(--spacing-sm);
 }

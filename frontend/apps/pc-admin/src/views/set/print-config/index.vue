@@ -546,7 +546,7 @@ onMounted(async () => {
 .param-card {
   background: var(--surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   margin-bottom: 12px;
 }
 
@@ -567,7 +567,7 @@ onMounted(async () => {
 
 .param-card__body {
   padding: 4px 16px 12px;
-  border-top: 1px solid #f5f5f5;
+  border-top: 1px solid #eef2f7;
 }
 
 /* 配置行：横向排列，窄屏自动换行（本页字段少，按对标把首行 4 项并排） */
@@ -630,7 +630,7 @@ onMounted(async () => {
   margin-top: 8px;
   padding: 6px 10px;
   background: var(--surface-sunken);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   font-size: 12px;
   color: var(--text-3);
   line-height: 1.7;

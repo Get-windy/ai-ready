@@ -73,10 +73,10 @@ function toggleCollapsed() {
 <style scoped>
 .form-section {
   background: var(--surface);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 16px 24px 4px;
   margin-bottom: 12px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+  box-shadow: var(--shadow-xs);
 }
 
 .form-section__head {

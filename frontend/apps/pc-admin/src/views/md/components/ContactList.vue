@@ -21,7 +21,7 @@
         <template v-if="showMallAccount">
           <a-checkbox
             :checked="!!firstRow.openMallAccount"
-            style="margin-left: 12px; font-size: 13px; font-weight: 400; color: #8c8c8c"
+            style="margin-left: 12px; font-size: 13px; font-weight: 400; color: var(--text-3)"
             @update:checked="(checked) => firstRow.openMallAccount = checked ? 1 : 0"
           >
             开通商城帐号
@@ -118,7 +118,7 @@
         <template v-if="showMallAccount">
           <a-checkbox
             :checked="!!row.openMallAccount"
-            style="margin-left: 12px; font-size: 13px; font-weight: 400; color: #8c8c8c"
+            style="margin-left: 12px; font-size: 13px; font-weight: 400; color: var(--text-3)"
             @update:checked="(checked) => row.openMallAccount = checked ? 1 : 0"
           >
             开通商城帐号
@@ -127,7 +127,7 @@
         <a-button
           size="small"
           type="link"
-          :style="{ padding: '0 0 0 8px', color: row.isDefault ? '#ff4d4f' : '#595959', fontWeight: row.isDefault ? 600 : 400 }"
+          :style="{ padding: '0 0 0 8px', color: row.isDefault ? '#d93a3f' : '#595959', fontWeight: row.isDefault ? 600 : 400 }"
           @click="setDefault(row)"
         >
           设为常用联系人
@@ -439,11 +439,11 @@ defineExpose({
 <style scoped>
 .contact-section { }
 .contact-header-row { margin-bottom: 12px; }
-.contact-title { font-size: 14px; font-weight: 600; color: #262626; }
+.contact-title { font-size: 14px; font-weight: 600; color: var(--text-1); }
 
 .contact-block { margin-bottom: 12px; }
 .contact-block-label {
-  font-size: 13px; color: #262626; margin-bottom: 6px; font-weight: 500;
+  font-size: 13px; color: var(--text-1); margin-bottom: 6px; font-weight: 500;
   display: flex; align-items: center;
 }
 .contact-label-text { font-weight: 600; }
@@ -453,8 +453,8 @@ defineExpose({
 }
 .c-input {
   height: 32px; padding: 4px 10px;
-  border: 1px solid var(--border-default); border-radius: 4px;
-  font-size: 13px; color: #262626; outline: none;
+  border: 1px solid var(--border-default); border-radius: var(--radius-xs);
+  font-size: 13px; color: var(--text-1); outline: none;
   transition: border-color 0.2s; background: var(--surface);
   min-width: 100px;
 }
@@ -465,11 +465,11 @@ defineExpose({
 .c-region { min-width: 170px; flex: 0.55; }
 .c-locate-btn { flex-shrink: 0; }
 .c-del-icon { font-size: 18px; color: var(--danger-500); cursor: pointer; flex-shrink: 0; margin-left: 4px; }
-.c-del-icon:hover { color: #ff7875; }
+.c-del-icon:hover { color: var(--danger-500); }
 
 .add-contact-btn {
   margin-top: 4px;
   background: var(--danger-500); color: #fff; border-color: var(--danger-500);
 }
-.add-contact-btn:hover { background: #ff7875; border-color: #ff7875; color: #fff; }
+.add-contact-btn:hover { background: var(--danger-500); border-color: var(--danger-500); color: #fff; }
 </style>

@@ -571,23 +571,23 @@ watch(() => props.versions, () => {
 .aneg-muted { font-size: 12px; color: var(--text-3); line-height: 1.6; }
 
 /* 时间线节点 */
-.aneg-node { border: 1px solid var(--border-subtle); border-radius: 6px; padding: 8px 10px; cursor: pointer; transition: all 0.2s; }
-.aneg-node:hover { border-color: #91caff; }
-.aneg-node.active { border-color: var(--brand-500); background: #f0f7ff; box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.12); }
+.aneg-node { border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 8px 10px; cursor: pointer; transition: all 0.2s; }
+.aneg-node:hover { border-color: #c2d3ff; }
+.aneg-node.active { border-color: var(--brand-500); background: #f0f7ff; box-shadow: var(--focus-ring); }
 .aneg-node-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
 .aneg-node-title { font-size: 13px; font-weight: 600; color: var(--text-1); }
 .aneg-node-line { font-size: 12px; color: var(--text-2); line-height: 1.6; }
 .aneg-node-note { font-size: 12px; color: #0958d9; line-height: 1.6; margin-top: 2px; }
 .aneg-node-meta { font-size: 12px; color: var(--text-2); line-height: 1.7; display: flex; gap: 10px; flex-wrap: wrap; margin-top: 2px; }
-.aneg-ok { color: #389e0d; }
-.aneg-wait { color: #fa8c16; }
-.aneg-no-retro { font-size: 12px; color: #8c4a1f; background: #fff7e6; border-radius: 4px; padding: 4px 6px; margin-top: 4px; }
+.aneg-ok { color: var(--success-600); }
+.aneg-wait { color: var(--warning-600); }
+.aneg-no-retro { font-size: 12px; color: #8c4a1f; background: #fff7e6; border-radius: var(--radius-xs); padding: 4px 6px; margin-top: 4px; }
 
 .aneg-summary { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
 .aneg-actions { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
 .aneg-block {
-  font-size: 12px; color: #d46b08; background: #fff7e6; border: 1px solid #ffd591;
-  border-radius: 4px; padding: 6px 8px; line-height: 1.6;
+  font-size: 12px; color: var(--warning-600); background: #fff7e6; border: 1px solid color-mix(in srgb, var(--warning-500) 35%, transparent);
+  border-radius: var(--radius-xs); padding: 6px 8px; line-height: 1.6;
 }
 .aneg-form :deep(.ant-form-item) { margin-bottom: 12px; }
 </style>

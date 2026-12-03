@@ -761,7 +761,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   font-size: 12px;
   color: var(--text-3);
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface-sunken);
   user-select: none;
 }
@@ -785,7 +785,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   gap: 16px;
   padding: 16px;
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   margin-bottom: 12px;
 }
 
@@ -795,13 +795,13 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   justify-content: space-between;
   align-items: center;
   padding: 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 
-.stat-draft { background: linear-gradient(135deg, #fff7e6 0%, #ffe7ba 100%); }
-.stat-approved { background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%); }
-.stat-completed { background: linear-gradient(135deg, #e6f7ff 0%, #bae7ff 100%); }
-.stat-count { background: linear-gradient(135deg, #f9f0ff 0%, #efdbff 100%); }
+.stat-draft { background: var(--gradient-warning-soft); }
+.stat-approved { background: var(--gradient-success-soft); }
+.stat-completed { background: var(--gradient-brand-soft); }
+.stat-count { background: var(--gradient-violet-soft); }
 
 .stat-card-value {
   font-size: 20px;
@@ -817,7 +817,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 
 .stat-card-icon {
   font-size: 28px;
-  color: rgba(0, 0, 0, 0.15);
+  color: color-mix(in srgb, var(--text-1) 15%, transparent);
 }
 
 /* 空状态 */
@@ -830,7 +830,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 
 .table-empty-icon {
   font-size: 48px;
-  color: #d9d9d9;
+  color: var(--border-strong);
 }
 
 .table-empty-text {
@@ -847,7 +847,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 }
 
 .transfer-no {
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-weight: 500;
 }
 
@@ -908,13 +908,13 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
   border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  box-shadow: 0 1px 0 #cbd5e1;
   line-height: 18px;
 }
 

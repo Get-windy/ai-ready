@@ -330,7 +330,7 @@
                     title="API状态"
                     :value="0"
                     :formatter="() => healthStatus"
-                    :value-style="{ color: healthStatus === 'UP' ? '#3f8600' : '#cf1322' }"
+                    :value-style="{ color: healthStatus === 'UP' ? '#12823c' : '#b3262b' }"
                   >
                     <template #suffix>
                       <a-tag :color="healthStatus === 'UP' ? 'success' : 'error'">
@@ -423,7 +423,7 @@
                     title="今日失败次数"
                     :value="0"
                     :formatter="() => cardText.failCount"
-                    :value-style="{ color: Number(stats.todayFailCount) > 0 ? '#cf1322' : undefined }"
+                    :value-style="{ color: Number(stats.todayFailCount) > 0 ? '#b3262b' : undefined }"
                   />
                 </a-card>
               </a-col>
@@ -457,7 +457,7 @@
                   <a-statistic
                     title="库存同步失败数"
                     :value="Number(stats.syncFailedCount) || 0"
-                    :value-style="{ color: Number(stats.syncFailedCount) > 0 ? '#cf1322' : undefined }"
+                    :value-style="{ color: Number(stats.syncFailedCount) > 0 ? '#b3262b' : undefined }"
                   >
                     <template #suffix>
                       <span
@@ -922,7 +922,7 @@ let autoTimer: any = null
 const successColor = computed(() => {
   const v = stats.value.successRate
   if (v === null || v === undefined) return undefined
-  return Number(v) >= 99 ? '#3f8600' : Number(v) >= 90 ? '#d46b08' : '#cf1322'
+  return Number(v) >= 99 ? '#12823c' : Number(v) >= 90 ? '#b45309' : '#b3262b'
 })
 
 /**
@@ -1487,10 +1487,10 @@ onBeforeUnmount(() => {
 .search-item { display: flex; align-items: center; gap: 6px; }
 .search-label { font-size: 13px; color: var(--text-2); white-space: nowrap; }
 .toolbar-tip { font-size: 12px; color: var(--text-3); }
-.required-mark { color: #cf1322; margin-left: 2px; }
+.required-mark { color: var(--danger-600); margin-left: 2px; }
 
 .monitor-body { padding: 12px 16px 16px; }
-.kpi-card { background: var(--surface-sunken); border-radius: 6px; }
+.kpi-card { background: var(--surface-sunken); border-radius: var(--radius-sm); }
 .kpi-help { color: var(--text-3); font-size: 12px; cursor: help; }
 .kpi-help-text { font-size: 12px; color: var(--text-3); }
 .kpi-link { position: absolute; top: 6px; right: 8px; padding: 0; }
@@ -1501,10 +1501,10 @@ onBeforeUnmount(() => {
 .dep-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .dep-item {
   display: flex; align-items: center; gap: 6px;
-  padding: 4px 10px; border-radius: 4px; border: 1px solid var(--border-subtle); background: var(--surface-sunken);
+  padding: 4px 10px; border-radius: var(--radius-xs); border: 1px solid var(--border-subtle); background: var(--surface-sunken);
 }
-.dep-up { border-color: #d9f7be; }
-.dep-down { border-color: #ffccc7; background: #fff1f0; }
+.dep-up { border-color: color-mix(in srgb, var(--success-500) 30%, transparent); }
+.dep-down { border-color: color-mix(in srgb, var(--danger-500) 28%, transparent); background: #fff1f0; }
 .dep-unknown { border-color: var(--border-subtle); color: var(--text-3); }
 .dep-name { font-size: 13px; }
 .dep-tag { margin: 0; }
@@ -1514,10 +1514,10 @@ onBeforeUnmount(() => {
 .sandbox-field { display: flex; align-items: center; gap: 6px; }
 .param-in { font-size: 12px; color: var(--text-4); }
 .sandbox-result { margin-top: 12px; }
-.sandbox-error { margin-top: 8px; color: #cf1322; font-size: 13px; }
+.sandbox-error { margin-top: 8px; color: var(--danger-600); font-size: 13px; }
 .json-view {
   margin-top: 8px; padding: 10px; max-height: 240px; overflow: auto;
-  background: #f6f8fa; border: 1px solid var(--border-subtle); border-radius: 4px;
+  background: #f6f8fa; border: 1px solid var(--border-subtle); border-radius: var(--radius-xs);
   font-size: 12px; line-height: 1.6; white-space: pre-wrap; word-break: break-all;
 }
 .mono { font-family: 'Consolas', 'Monaco', monospace; font-size: 12px; }
@@ -1528,7 +1528,7 @@ onBeforeUnmount(() => {
 .table-area { margin-top: 12px; min-height: 380px; }
 .cell-strong { font-size: 13px; }
 .sub-text { font-size: 12px; color: var(--text-3); }
-.cost-slow { color: #cf1322; font-weight: 600; }
+.cost-slow { color: var(--danger-600); font-weight: 600; }
 
 :deep(.ant-statistic-title) { font-size: 12px; }
 :deep(.ant-statistic-content) { font-size: 18px; }

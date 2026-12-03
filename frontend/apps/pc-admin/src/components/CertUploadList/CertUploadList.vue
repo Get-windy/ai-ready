@@ -329,7 +329,7 @@ defineExpose({ sync, load, getRows: () => rows.value })
   width: 120px;
   height: 90px;
   border: 1px dashed var(--border-default);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -347,6 +347,6 @@ defineExpose({ sync, load, getRows: () => rows.value })
   color: var(--text-4);
   font-size: 12px;
 }
-.cert-label { font-size: 13px; color: #262626; }
+.cert-label { font-size: 13px; color: var(--text-1); }
 .cert-type-select { width: 160px; }
 </style>

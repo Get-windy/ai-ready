@@ -282,10 +282,11 @@ const handleClearAll = () => {
 
 <style scoped>
 .search-bar-container {
-  padding: 10px 12px;
-  background: var(--surface-sunken);
-  border-radius: 4px;
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface);
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-xs);
 }
 
 .search-bar-container :deep(.ant-form-item) {

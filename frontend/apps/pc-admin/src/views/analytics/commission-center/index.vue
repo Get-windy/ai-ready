@@ -845,7 +845,7 @@ onBeforeUnmount(() => {
 .quick-dates { margin-left: 8px; }
 .search-tip {
   margin-top: 6px; padding: 2px 8px; display: inline-block;
-  background: var(--warning-50); border: 1px solid #ffe58f; border-radius: 2px;
+  background: var(--warning-50); border: 1px solid color-mix(in srgb, var(--warning-500) 35%, transparent); border-radius: 2px;
   color: #ad6800; font-size: 12px;
 }
 .hint-text { margin-top: 6px; color: var(--text-3); font-size: 12px; }

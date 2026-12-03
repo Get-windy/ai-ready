@@ -275,7 +275,7 @@ const formatDate = (date: string): string => {
           >
             <div class="type-radio">
               <svg v-if="checkForm.checkType === option.value" viewBox="0 0 24 24" width="16" height="16">
-                <path fill="var(--brand-500)" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+                <path style="fill: var(--brand-500)" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
               </svg>
             </div>
             <div class="type-content">
@@ -358,7 +358,7 @@ const formatDate = (date: string): string => {
           </div>
           <button class="add-photo-btn" @click="handleTakePhoto">
             <svg viewBox="0 0 24 24" width="24" height="24">
-              <path fill="var(--text-3)" d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/>
+              <path style="fill: var(--text-3)" d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/>
             </svg>
             <span>拍照</span>
           </button>
@@ -440,7 +440,7 @@ const formatDate = (date: string): string => {
 
 .batch-summary {
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   padding: 16px;
   margin-bottom: 16px;
   
@@ -472,7 +472,7 @@ const formatDate = (date: string): string => {
 
 .check-type-section {
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   padding: 16px;
   margin-bottom: 16px;
   
@@ -494,12 +494,12 @@ const formatDate = (date: string): string => {
       gap: 12px;
       padding: 12px;
       border: 1px solid var(--border-default);
-      border-radius: 8px;
+      border-radius: var(--radius-control);
       cursor: pointer;
       
       &.active {
         border-color: var(--brand-500);
-        background: #e8f4ff;
+        background: var(--brand-50);
       }
       
       .type-radio {
@@ -535,7 +535,7 @@ const formatDate = (date: string): string => {
 
 .check-items-section {
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   padding: 16px;
   margin-bottom: 16px;
   
@@ -554,7 +554,7 @@ const formatDate = (date: string): string => {
     .stat-item {
       flex: 1;
       padding: 12px;
-      border-radius: 8px;
+      border-radius: var(--radius-control);
       text-align: center;
       
       .stat-value {
@@ -578,7 +578,7 @@ const formatDate = (date: string): string => {
       }
       
       &.pending {
-        background: #e8f4ff;
+        background: var(--brand-50);
         .stat-value { color: var(--brand-500); }
       }
     }
@@ -617,7 +617,7 @@ const formatDate = (date: string): string => {
           flex: 1;
           padding: 8px;
           border: 1px solid var(--border-default);
-          border-radius: 4px;
+          border-radius: var(--radius-xs);
           background: var(--surface);
           cursor: pointer;
           display: flex;
@@ -650,7 +650,7 @@ const formatDate = (date: string): string => {
           width: 100%;
           padding: 8px;
           border: 1px solid var(--border-default);
-          border-radius: 4px;
+          border-radius: var(--radius-xs);
           font-size: 12px;
         }
       }
@@ -660,7 +660,7 @@ const formatDate = (date: string): string => {
 
 .photo-section {
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   padding: 16px;
   margin-bottom: 16px;
   
@@ -678,7 +678,7 @@ const formatDate = (date: string): string => {
     .photo-item {
       width: 80px;
       height: 80px;
-      border-radius: 8px;
+      border-radius: var(--radius-control);
       overflow: hidden;
       position: relative;
       
@@ -706,7 +706,7 @@ const formatDate = (date: string): string => {
       width: 80px;
       height: 80px;
       border: 1px dashed var(--border-default);
-      border-radius: 8px;
+      border-radius: var(--radius-control);
       background: var(--surface-sunken);
       display: flex;
       flex-direction: column;
@@ -725,7 +725,7 @@ const formatDate = (date: string): string => {
 
 .remark-section {
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   padding: 16px;
   margin-bottom: 16px;
   
@@ -740,7 +740,7 @@ const formatDate = (date: string): string => {
     width: 100%;
     padding: 12px;
     border: 1px solid var(--border-default);
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     font-size: 14px;
     resize: none;
   }
@@ -748,7 +748,7 @@ const formatDate = (date: string): string => {
 
 .result-summary {
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   padding: 16px;
   margin-bottom: 16px;
   
@@ -780,7 +780,7 @@ const formatDate = (date: string): string => {
     background: var(--brand-500);
     color: #fff;
     border: none;
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     font-size: 16px;
     cursor: pointer;
     
@@ -822,7 +822,7 @@ const formatDate = (date: string): string => {
     background: var(--brand-500);
     color: #fff;
     border: none;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     font-size: 14px;
     cursor: pointer;
   }

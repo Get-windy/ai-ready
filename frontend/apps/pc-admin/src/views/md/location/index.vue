@@ -216,7 +216,7 @@
                 <a-image
                   v-if="record.imageUrl"
                   :src="record.imageUrl"
-                  style="width: 36px; height: 36px; border-radius: 4px; object-fit: cover;"
+                  style="width: 36px; height: 36px; border-radius: var(--radius-xs); object-fit: cover;"
                   :preview="({ mask: false } as any)"
                   fallback="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
                 />
@@ -1067,7 +1067,7 @@ onUnmounted(() => {
   font-weight: 600;
 }
 .shelf-off {
-  color: #d9d9d9;
+  color: var(--border-strong);
 }
 .unset-location {
   color: var(--text-4);
@@ -1106,7 +1106,7 @@ onUnmounted(() => {
   max-height: 420px;
   overflow-y: auto;
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 8px;
 }
 .barcode-label {
@@ -1115,7 +1115,7 @@ onUnmounted(() => {
   margin: 6px;
   padding: 8px;
   border: 1px dashed var(--border-default);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   text-align: center;
   vertical-align: top;
 }
@@ -1137,6 +1137,6 @@ onUnmounted(() => {
 }
 .barcode-unsupported {
   font-size: 12px;
-  color: #d46b08;
+  color: var(--warning-600);
 }
 </style>

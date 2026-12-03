@@ -314,7 +314,7 @@
               <template v-if="hasError">
                 <WarningOutlined
                   class="table-empty-icon"
-                  style="color: #faad14"
+                  style="color: var(--warning-600)"
                 />
                 <p class="table-empty-text">
                   加载失败
@@ -554,7 +554,7 @@
 
     <div
       v-if="uploadFile"
-      style="margin-top: 12px; padding: 8px 12px; background: #f6ffed; border: 1px solid #b7eb8f; border-radius: 4px;"
+      style="margin-top: 12px; padding: 8px 12px; background: #f6ffed; border: 1px solid color-mix(in srgb, var(--success-500) 32%, transparent); border-radius: var(--radius-xs);"
     >
       已选择文件：{{ uploadFile.name }}
     </div>
@@ -1019,8 +1019,8 @@ const handleExport = () => {
 
 // ── 辅助函数 ──
 const getLevelColor = (level: string) => {
-  const colors: Record<string, string> = { A: '#07c160', B: '#1890ff', C: '#faad14', D: '#ff4d4f', E: '#999' }
-  return colors[level] || '#999'
+  const colors: Record<string, string> = { A: 'var(--success-600)', B: 'var(--brand-500)', C: 'var(--warning-600)', D: '#d93a3f', E: 'var(--text-3)' }
+  return colors[level] || 'var(--text-3)'
 }
 const getStatusColor = (status: number) => {
   const colors: Record<number, string> = { 1: 'green', 2: 'orange', 3: 'red', 4: 'default' }
@@ -1096,7 +1096,7 @@ defineExpose({ handleQuery: fetchData })
 
 .table-empty-icon {
   font-size: 48px;
-  color: #d9d9d9;
+  color: var(--border-strong);
 }
 
 .table-empty-text {
@@ -1109,7 +1109,7 @@ defineExpose({ handleQuery: fetchData })
   display: flex;
   align-items: center;
   padding: 16px 20px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   transition: all 0.3s ease;
   cursor: default;
   height: 100%;
@@ -1117,13 +1117,13 @@ defineExpose({ handleQuery: fetchData })
 
 .stat-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--shadow-popover);
 }
 
 .stat-card-icon {
   width: 40px;
   height: 40px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1141,7 +1141,7 @@ defineExpose({ handleQuery: fetchData })
 }
 
 .stat-card-value {
-  font-family: 'SFMono-Regular', 'SF Mono', 'Fira Code', 'Monaco', 'Menlo', 'Consolas', monospace;
+  font-family: var(--font-mono);
   font-size: 22px;
   font-weight: 600;
   line-height: 1.2;
@@ -1149,32 +1149,32 @@ defineExpose({ handleQuery: fetchData })
 
 /* 渐变背景 */
 .stat-card--blue {
-  background: linear-gradient(135deg, #e6f7ff 0%, #bae7ff 100%);
+  background: var(--gradient-brand-soft);
 }
 .stat-card--blue .stat-card-icon { background: rgba(24, 144, 255, 0.2); color: var(--brand-500); }
 .stat-card--blue .stat-card-title { color: rgba(24, 144, 255, 0.85); }
 .stat-card--blue .stat-card-value { color: var(--brand-500); }
 
 .stat-card--green {
-  background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%);
+  background: var(--gradient-success-soft);
 }
 .stat-card--green .stat-card-icon { background: rgba(82, 196, 26, 0.2); color: var(--success-500); }
-.stat-card--green .stat-card-title { color: rgba(82, 196, 26, 0.85); }
+.stat-card--green .stat-card-title { color: var(--success-600); }
 .stat-card--green .stat-card-value { color: var(--success-500); }
 
 .stat-card--orange {
-  background: linear-gradient(135deg, #fff7e6 0%, #ffe7ba 100%);
+  background: var(--gradient-warning-soft);
 }
 .stat-card--orange .stat-card-icon { background: rgba(250, 173, 20, 0.2); color: var(--warning-500); }
 .stat-card--orange .stat-card-title { color: rgba(250, 173, 20, 0.85); }
 .stat-card--orange .stat-card-value { color: var(--warning-500); }
 
 .stat-card--purple {
-  background: linear-gradient(135deg, #f9f0ff 0%, #efdbff 100%);
+  background: var(--gradient-violet-soft);
 }
-.stat-card--purple .stat-card-icon { background: rgba(114, 46, 209, 0.2); color: #722ed1; }
+.stat-card--purple .stat-card-icon { background: rgba(114, 46, 209, 0.2); color: #6d5ef8; }
 .stat-card--purple .stat-card-title { color: rgba(114, 46, 209, 0.85); }
-.stat-card--purple .stat-card-value { color: #722ed1; }
+.stat-card--purple .stat-card-value { color: #6d5ef8; }
 
 .action-more-btn { padding: 0 4px; font-size: 16px; vertical-align: middle; }
 
@@ -1227,7 +1227,7 @@ defineExpose({ handleQuery: fetchData })
   display: inline-block;
   width: 60px;
   height: 22px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: linear-gradient(90deg, rgba(255,255,255,0.3) 25%, rgba(255,255,255,0.6) 50%, rgba(255,255,255,0.3) 75%);
   background-size: 200% 100%;
   animation: skeleton-pulse 1.5s ease-in-out infinite;
@@ -1274,13 +1274,13 @@ defineExpose({ handleQuery: fetchData })
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
   border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  box-shadow: 0 1px 0 #cbd5e1;
   line-height: 18px;
 }
 

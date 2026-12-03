@@ -28,7 +28,7 @@
                   v-if="currentStatus === 2"
                   type="primary"
                   size="small"
-                  style="background:#52c41a;border-color:#52c41a;"
+                  style="background:#16a34a;border-color:var(--success-600);"
                   @click="handleComplete"
                 >
                   <template #icon><CheckCircleOutlined /></template>

@@ -22,29 +22,29 @@
       </div>
 
       <div class="hero-stats">
-        <div class="stat" @click="router.push('/customer')">
-          <span class="num">{{ stats.customerTotal }}</span>
+        <button type="button" class="stat" aria-label="查看客户总数" @click="router.push('/customer')">
+          <span class="num ar-num">{{ stats.customerTotal }}</span>
           <span class="label">客户总数</span>
-        </div>
-        <div class="stat" @click="router.push('/opportunity')">
-          <span class="num">{{ stats.opportunityTotal }}</span>
+        </button>
+        <button type="button" class="stat" aria-label="查看在谈商机" @click="router.push('/opportunity')">
+          <span class="num ar-num">{{ stats.opportunityTotal }}</span>
           <span class="label">在谈商机</span>
-        </div>
-        <div class="stat" @click="router.push('/quotation')">
-          <span class="num">{{ stats.quotationTotal }}</span>
+        </button>
+        <button type="button" class="stat" aria-label="查看报价单" @click="router.push('/quotation')">
+          <span class="num ar-num">{{ stats.quotationTotal }}</span>
           <span class="label">报价单</span>
-        </div>
-        <div class="stat" @click="router.push('/visit')">
-          <span class="num">{{ stats.todayVisitCount }}</span>
+        </button>
+        <button type="button" class="stat" aria-label="查看今日拜访" @click="router.push('/visit')">
+          <span class="num ar-num">{{ stats.todayVisitCount }}</span>
           <span class="label">今日拜访</span>
-        </div>
+        </button>
       </div>
     </div>
 
     <div class="section">
       <div class="section-head">
         <h3>今日拜访计划</h3>
-        <span class="more" @click="router.push('/visit')">全部</span>
+        <button type="button" class="more" @click="router.push('/visit')">全部</button>
       </div>
       <van-cell-group v-if="todayPlans.length" inset>
         <van-cell
@@ -66,7 +66,7 @@
     <div class="section">
       <div class="section-head">
         <h3>最近订单</h3>
-        <span class="more" @click="router.push('/order')">全部</span>
+        <button type="button" class="more" @click="router.push('/order')">全部</button>
       </div>
       <van-cell-group v-if="recentOrders.length" inset>
         <van-cell
@@ -88,6 +88,12 @@
     <div class="section quick">
       <div class="section-head"><h3>常用功能</h3></div>
       <van-grid :column-num="4" :border="false" inset>
+        <van-grid-item
+          v-if="canCreateOrder"
+          icon="add-o"
+          text="开单"
+          @click="router.push('/order/create')"
+        />
         <van-grid-item icon="chart-trending-o" text="商机" @click="router.push('/opportunity')" />
         <van-grid-item icon="bill-o" text="报价" @click="router.push('/quotation')" />
         <van-grid-item icon="description" text="合同" @click="router.push('/contract')" />
@@ -102,7 +108,7 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref, onMounted, onActivated, watch } from 'vue'
+import { computed, reactive, ref, onMounted, onActivated, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import dayjs from 'dayjs'
 import { useUserStore } from '@/stores/user'
@@ -110,6 +116,9 @@ import { api, pageRecords, pageTotal } from '@/api'
 
 const router = useRouter()
 const userStore = useUserStore()
+
+/** 开单入口：与订单列表一致，按 sale:order:create 显示 */
+const canCreateOrder = computed(() => userStore.hasPermission('sale:order:create'))
 
 const todayText = ref(dayjs().format('M月D日 dddd'))
 const unread = ref(0)
@@ -192,13 +201,14 @@ watch(
   min-height: 100vh;
   min-height: 100dvh;
   background: var(--surface-sunken);
-  padding-bottom: 16px;
+  padding-bottom: calc(var(--van-tabbar-height, 54px) + var(--safe-area-bottom, 0px) + 8px);
 }
 
 .hero {
-  background: linear-gradient(150deg, #2f6bff 0%, #4b7dff 45%, #6d5ef8 100%);
+  background: var(--brand-gradient);
   padding: calc(20px + var(--safe-area-top, 0px)) 20px 24px;
-  border-radius: 0 0 24px 24px;
+  border-radius: 0 0 var(--radius-2xl) var(--radius-2xl);
+  /* 品牌渐变是固定亮色，文字必须固定白色；不要用 --text-inverse（暗色主题下会反转成深色） */
   color: #fff;
 }
 
@@ -224,8 +234,9 @@ watch(
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   margin-top: 22px;
-  background: rgba(255, 255, 255, 0.14);
-  border-radius: 14px;
+  background: rgb(255 255 255 / 0.14);
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: var(--radius-lg);
   padding: 14px 6px;
 
   .stat {
@@ -233,12 +244,23 @@ watch(
     flex-direction: column;
     align-items: center;
     gap: 4px;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    background: none;
+    border: 0;
+    border-radius: var(--radius-md);
     cursor: pointer;
+    transition: background var(--motion-fast) var(--ease-standard);
+
+    &:active {
+      background: rgb(255 255 255 / 0.12);
+    }
   }
 
   .num {
     font-size: 20px;
-    font-weight: 600;
+    font-weight: 650;
   }
 
   .label {
@@ -258,13 +280,20 @@ watch(
 
     h3 {
       margin: 0;
-      font-size: 16px;
+      font-size: 15px;
+      font-weight: 650;
+      letter-spacing: var(--letter-spacing-tight);
       color: var(--text-1);
     }
 
     .more {
+      padding: 4px 6px;
       font-size: 13px;
       color: var(--brand-500);
+      background: none;
+      border: 0;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
     }
   }
 }

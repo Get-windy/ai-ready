@@ -12,13 +12,20 @@
       <div
         v-if="tabs.length > 1"
         class="tab-bar"
+        role="tablist"
+        aria-label="往来单位分组"
       >
         <div class="tab-items">
           <div
             v-for="tab in tabs"
             :key="tab.key"
             :class="['tab-item', { active: currentTab === tab.key }]"
+            role="tab"
+            :aria-selected="currentTab === tab.key"
+            :tabindex="currentTab === tab.key ? 0 : -1"
             @click="switchTab(tab.key)"
+            @keydown.enter.prevent="switchTab(tab.key)"
+            @keydown.space.prevent="switchTab(tab.key)"
           >
             {{ tab.label }}
           </div>
@@ -302,11 +309,11 @@
                 <template #icon="{ expanded }">
                   <FolderOpenOutlined
                     v-if="expanded"
-                    style="color: #faad14"
+                    style="color: var(--warning-600)"
                   />
                   <FolderOutlined
                     v-else
-                    style="color: #faad14"
+                    style="color: var(--warning-600)"
                   />
                 </template>
               </a-tree>
@@ -1495,47 +1502,50 @@ onUnmounted(() => {
   background: var(--surface);
 }
 
-/* ── Tab标签栏 ── */
+/* ── Tab 标签栏：浅色胶囊，与其他列表页一致 ── */
 .tab-bar {
-  background: #4a4a4a;
-  padding: 0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 6px var(--space-4);
   flex-shrink: 0;
   position: relative;
   z-index: 3;
 }
 .tab-items {
   display: flex;
-  justify-content: center;
-  align-items: flex-end;
-  gap: 4px;
-  height: 38px;
-  padding: 0 20px;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0;
 }
 .tab-item {
-  padding: 6px 22px;
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.7);
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
   cursor: pointer;
-  transition: color 0.2s;
   user-select: none;
   white-space: nowrap;
-  position: relative;
-  border-radius: 6px 6px 0 0;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-bottom: none;
+  transition: color var(--motion-fast) var(--ease-standard),
+    background var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard);
 }
 .tab-item:hover:not(.active) {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-1);
+  background: var(--surface-hover);
 }
 .tab-item.active {
-  color: var(--text-1);
-  background: var(--surface);
-  font-weight: 500;
-  border-color: #fff;
-  padding-bottom: 8px;
-  margin-bottom: -1px;
-  z-index: 2;
+  color: var(--brand-600);
+  background: var(--brand-50);
+  border-color: var(--brand-100);
+  font-weight: 600;
 }
 
 /* ── 工具栏 ── */
@@ -1559,11 +1569,11 @@ onUnmounted(() => {
 /* ── 橙色新增按钮 ── */
 .btn-add {
   background: var(--accent-orange) !important;
-  border-color: #ff6b35 !important;
+  border-color: var(--accent-orange-700) !important;
 }
 .btn-add:hover {
   background: var(--accent-orange-600) !important;
-  border-color: #e55a2b !important;
+  border-color: var(--accent-orange-600) !important;
 }
 
 /* ─ 搜索栏 ── */
@@ -1657,7 +1667,7 @@ onUnmounted(() => {
 /* 根节点整行浅色底 + 加粗：与一级、二级拉开第一层区分 */
 :deep(.ant-tree-treenode:first-child) > .ant-tree-node-content-wrapper {
   background: #fff8e6;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   font-weight: 600;
 }
 :deep(.ant-tree-treenode:first-child) > .ant-tree-node-content-wrapper:hover {
@@ -1722,14 +1732,14 @@ onUnmounted(() => {
   color: #fff;
   text-align: center;
   background: var(--brand-500);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .tree-node-lv0 {
   font-weight: 600;
   font-size: 14px;
   color: var(--text-1);
   background: #fff8e6;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 0 4px;
 }
 /* 一级：加粗，与根同为深色但无底色 */
@@ -1788,7 +1798,7 @@ onUnmounted(() => {
 }
 .category-empty-icon {
   font-size: 36px;
-  color: #d9d9d9;
+  color: var(--border-strong);
   margin-bottom: 8px;
 }
 .category-empty-text {

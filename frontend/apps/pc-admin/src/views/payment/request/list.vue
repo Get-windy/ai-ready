@@ -132,7 +132,7 @@
             <a-row :gutter="12" class="stat-row">
               <a-col :span="6">
                 <div class="stat-card stat-card-blue">
-                  <div class="stat-icon" style="background: linear-gradient(135deg, #1890ff 0%, #096dd9 100%);"><DollarOutlined /></div>
+                  <div class="stat-icon" style="background: var(--gradient-brand-solid);"><DollarOutlined /></div>
                   <div class="stat-content">
                     <div class="stat-title">待支付</div>
                     <div class="stat-value">{{ stats.pendingCount }}</div>
@@ -142,7 +142,7 @@
               </a-col>
               <a-col :span="6">
                 <div class="stat-card stat-card-green">
-                  <div class="stat-icon" style="background: linear-gradient(135deg, #52c41a 0%, #389e0d 100%);"><CheckCircleOutlined /></div>
+                  <div class="stat-icon" style="background: var(--gradient-success-solid);"><CheckCircleOutlined /></div>
                   <div class="stat-content">
                     <div class="stat-title">已支付</div>
                     <div class="stat-value">{{ stats.successCount }}</div>
@@ -152,7 +152,7 @@
               </a-col>
               <a-col :span="6">
                 <div class="stat-card stat-card-red">
-                  <div class="stat-icon" style="background: linear-gradient(135deg, #ff4d4f 0%, #cf1322 100%);"><CloseCircleOutlined /></div>
+                  <div class="stat-icon" style="background: var(--gradient-danger-solid);"><CloseCircleOutlined /></div>
                   <div class="stat-content">
                     <div class="stat-title">已取消/失败</div>
                     <div class="stat-value">{{ stats.failedCount }}</div>
@@ -162,7 +162,7 @@
               </a-col>
               <a-col :span="6">
                 <div class="stat-card stat-card-purple">
-                  <div class="stat-icon" style="background: linear-gradient(135deg, #722ed1 0%, #531dab 100%);"><BarChartOutlined /></div>
+                  <div class="stat-icon" style="background: var(--gradient-violet-solid);"><BarChartOutlined /></div>
                   <div class="stat-content">
                     <div class="stat-title">累计金额</div>
                     <div class="stat-value">¥{{ formatAmount(stats.totalAmount) }}</div>
@@ -656,15 +656,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 
 .request-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 16px 0; }
 .stat-row { flex-shrink: 0; margin-bottom: 12px; }
-.stat-card { display: flex; align-items: center; padding: 12px 16px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06); }
-.stat-card.stat-card-blue { background: linear-gradient(135deg, #e6f7ff 0%, #bae7ff 100%); border: 1px solid #91d5ff; }
-.stat-card.stat-card-green { background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%); border: 1px solid #b7eb8f; }
-.stat-card.stat-card-red { background: linear-gradient(135deg, #fff2f0 0%, #ffd8d2 100%); border: 1px solid #ffbcb3; }
-.stat-card.stat-card-purple { background: linear-gradient(135deg, #f9f0ff 0%, #efdbff 100%); border: 1px solid #d3adf7; }
-.stat-icon { width: 42px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 20px; margin-right: 12px; flex-shrink: 0; }
+.stat-card { display: flex; align-items: center; padding: 12px 16px; border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
+.stat-card.stat-card-blue { background: var(--gradient-brand-soft); border: 1px solid color-mix(in srgb, var(--brand-500) 28%, transparent); }
+.stat-card.stat-card-green { background: var(--gradient-success-soft); border: 1px solid color-mix(in srgb, var(--success-500) 32%, transparent); }
+.stat-card.stat-card-red { background: var(--gradient-danger-soft); border: 1px solid color-mix(in srgb, var(--danger-500) 30%, transparent); }
+.stat-card.stat-card-purple { background: var(--gradient-violet-soft); border: 1px solid color-mix(in srgb, var(--accent-violet) 30%, transparent); }
+.stat-icon { width: 42px; height: 42px; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; color: #fff; font-size: 20px; margin-right: 12px; flex-shrink: 0; }
 .stat-content { flex: 1; min-width: 0; }
 .stat-title { font-size: 13px; color: var(--text-2); }
-.stat-value { font-size: 22px; font-weight: 600; color: var(--text-1); font-family: 'SFMono-Regular', Consolas, monospace; }
+.stat-value { font-size: 22px; font-weight: 600; color: var(--text-1); font-family: var(--font-mono); }
 .stat-desc { font-size: 12px; color: var(--text-3); }
 
 /* ⚠️ 必须是 flex 纵向容器：BillDetailTable 根元素为 flex:1，父级非 flex 时表格高度会塌陷为 0 */
@@ -672,7 +672,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 
 .cell-link { color: var(--brand-500); cursor: pointer; }
 .cell-link:hover { text-decoration: underline; }
-.amount-success { color: var(--success-500); font-weight: 600; font-family: 'SFMono-Regular', Consolas, monospace; }
+.amount-success { color: var(--success-500); font-weight: 600; font-family: var(--font-mono); }
 
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),

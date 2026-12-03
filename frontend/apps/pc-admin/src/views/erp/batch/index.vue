@@ -109,11 +109,11 @@
             <a-col :span="6">
               <div
                 class="stat-card"
-                style="border-top: 3px solid #52c41a;"
+                style="border-top: 3px solid #16a34a;"
               >
                 <div
                   class="stat-value"
-                  style="color:#52c41a"
+                  style="color:var(--success-600)"
                 >
                   {{ statistics.active }}
                 </div>
@@ -125,11 +125,11 @@
             <a-col :span="6">
               <div
                 class="stat-card"
-                style="border-top: 3px solid #faad14;"
+                style="border-top: 3px solid #f59e0b;"
               >
                 <div
                   class="stat-value"
-                  style="color:#faad14"
+                  style="color:var(--warning-600)"
                 >
                   {{ statistics.quarantined }}
                 </div>
@@ -141,11 +141,11 @@
             <a-col :span="6">
               <div
                 class="stat-card"
-                style="border-top: 3px solid #ff4d4f;"
+                style="border-top: 3px solid #d93a3f;"
               >
                 <div
                   class="stat-value"
-                  style="color:#ff4d4f"
+                  style="color:#d93a3f"
                 >
                   {{ statistics.expired }}
                 </div>
@@ -1944,7 +1944,7 @@ onUnmounted(() => {
   font-size: 12px;
   color: var(--text-3);
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface-sunken);
   user-select: none;
 }
@@ -1957,15 +1957,15 @@ onUnmounted(() => {
 
 .stat-card {
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   padding: 14px 16px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  box-shadow: var(--shadow-card);
 }
 
 .stat-value {
   font-size: 22px;
   font-weight: 700;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
+  font-family: var(--font-mono);
   line-height: 1.2;
 }
 
@@ -2010,12 +2010,12 @@ onUnmounted(() => {
 .expiry-collapse {
   flex-shrink: 0;
   background: var(--warning-50);
-  border: 1px solid #ffd591;
-  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--warning-500) 35%, transparent);
+  border-radius: var(--radius-xs);
 }
 
 .expiry-collapse :deep(.ant-collapse-header) {
-  color: #d46b08;
+  color: var(--warning-600);
   font-weight: 500;
 }
 
@@ -2058,13 +2058,13 @@ onUnmounted(() => {
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
   border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  box-shadow: 0 1px 0 #cbd5e1;
   line-height: 18px;
 }
 

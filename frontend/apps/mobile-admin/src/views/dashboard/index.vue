@@ -354,7 +354,7 @@ onUnmounted(() => {
   gap: 6px;
   padding: 10px 12px;
   margin-bottom: 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--warning-50);
   border: 1px solid var(--warning-500);
   color: var(--warning-600);
@@ -366,9 +366,11 @@ onUnmounted(() => {
   margin-bottom: 12px;
 
   .summary-card {
-    padding: 16px;
-    border-radius: 8px;
+    padding: var(--space-4);
     background: var(--surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
     text-align: center;
 
     .summary-icon {
@@ -376,9 +378,12 @@ onUnmounted(() => {
     }
 
     .summary-value {
-      font-size: 20px;
-      font-weight: 600;
+      font-size: 21px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
       color: var(--text-1);
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: 'tnum' 1;
     }
 
     .summary-label {
@@ -392,11 +397,11 @@ onUnmounted(() => {
       margin-top: 4px;
 
       &.up {
-        color: var(--success-500);
+        color: var(--success-600);
       }
 
       &.down {
-        color: var(--danger-500);
+        color: var(--danger-600);
       }
     }
 
@@ -420,19 +425,22 @@ onUnmounted(() => {
 
 .chart-section {
   background: var(--surface);
-  border-radius: 8px;
-  padding: 12px;
-  margin-bottom: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  padding: var(--space-3);
+  margin-bottom: var(--space-3);
 
   .section-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 12px;
+    margin-bottom: var(--space-3);
 
     .section-title {
-      font-size: 16px;
-      font-weight: 500;
+      font-size: 15px;
+      font-weight: 650;
+      letter-spacing: var(--letter-spacing-tight);
       color: var(--text-1);
     }
   }
@@ -447,7 +455,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   padding: 10px 0;
-  border-bottom: 1px solid #f5f5f5;
+  border-bottom: 1px solid var(--border-subtle);
   font-size: 14px;
 
   &:last-child {
@@ -483,7 +491,8 @@ onUnmounted(() => {
   .rank-amount {
     flex: none;
     font-size: 13px;
-    color: var(--danger-500);
+    color: var(--danger-600);
+    font-variant-numeric: tabular-nums;
   }
 
   /* 库存预警：主标题 + 当前/安全库存副行 */

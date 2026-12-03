@@ -1000,22 +1000,22 @@ onMounted(() => {
 }
 .stat-item { display: flex; align-items: baseline; gap: 6px; }
 .stat-label { font-size: 12px; color: var(--text-3); }
-.stat-value { font-size: 16px; font-weight: 600; color: #262626; }
-.stat-ok { color: #389e0d; }
-.stat-warn { color: #d46b08; }
-.stat-danger { color: #cf1322; }
+.stat-value { font-size: 16px; font-weight: 600; color: var(--text-1); }
+.stat-ok { color: var(--success-600); }
+.stat-warn { color: var(--warning-600); }
+.stat-danger { color: var(--danger-600); }
 
 .cell-link { color: var(--brand-500); cursor: pointer; }
 .cell-link:hover { text-decoration: underline; }
 .sub-text { font-size: 12px; color: var(--text-3); margin-left: 4px; }
-.dev-warn { color: #cf1322; font-weight: 600; }
+.dev-warn { color: var(--danger-600); font-weight: 600; }
 .proof-cell { display: inline-flex; gap: 4px; }
 
 .media-row { display: flex; gap: 48px; margin-top: 16px; }
 .media-title { font-size: 13px; color: var(--text-2); margin-bottom: 8px; }
 .media-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .drawer-footer { margin-top: 20px; text-align: right; }
-.modal-tip { font-size: 12px; color: #fa8c16; line-height: 1.6; padding-left: 4px; }
+.modal-tip { font-size: 12px; color: var(--warning-600); line-height: 1.6; padding-left: 4px; }
 
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),

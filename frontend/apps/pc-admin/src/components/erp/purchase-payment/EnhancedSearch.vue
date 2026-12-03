@@ -511,7 +511,7 @@ defineExpose({
 .enhanced-search {
   background: var(--surface);
   padding: 16px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   margin-bottom: 16px;
 }
 

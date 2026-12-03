@@ -1846,7 +1846,7 @@ const compareOption = computed(() => {
       type: 'bar',
       barWidth: 48,
       data: rows.map(r => r.unitCost ?? 0),
-      itemStyle: { color: (p: any) => (p.dataIndex === 0 ? '#fa8c16' : '#52c41a') },
+      itemStyle: { color: (p: any) => (p.dataIndex === 0 ? '#c2410c' : '#12823c') },
       label: { show: true, position: 'top', formatter: (p: any) => (p.value ? Number(p.value).toFixed(2) : '-') },
     }],
   }
@@ -2140,12 +2140,12 @@ onUnmounted(() => {
 /* 插槽内容样式需自备（Vue scoped 不作用到布局组件内部的插槽内容） */
 /* ── 能耗报表面板 ── */
 .energy-stats { padding: 12px 16px; overflow-y: auto; height: 100%; }
-.stat-card { background: var(--surface-sunken); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 12px 14px; margin-bottom: 12px; }
+.stat-card { background: var(--surface-sunken); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 12px 14px; margin-bottom: 12px; }
 .stat-label { font-size: 12px; color: var(--text-3); margin-bottom: 6px; }
 .stat-main { display: flex; align-items: baseline; gap: 4px; }
 .stat-value { font-size: 22px; font-weight: 600; color: var(--text-1); line-height: 1.2; }
 .stat-suffix { font-size: 12px; color: var(--text-3); }
-.panel { background: var(--surface); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 12px; margin-bottom: 12px; }
+.panel { background: var(--surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 12px; margin-bottom: 12px; }
 .panel-title { font-size: 13px; font-weight: 600; color: var(--text-1); margin-bottom: 8px; }
 .mini-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
 .mini-table th, .mini-table td { border: 1px solid var(--border-subtle); padding: 4px 8px; text-align: right; }

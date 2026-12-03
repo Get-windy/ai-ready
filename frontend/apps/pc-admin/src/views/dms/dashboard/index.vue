@@ -1079,7 +1079,7 @@ onUnmounted(() => {
 }
 .range-switch :deep(.ant-btn-primary) {
   background: var(--warning-500);
-  border-color: #fa8c16;
+  border-color: var(--warning-600);
   padding: 0 10px;
   height: 24px;
   line-height: 24px;
@@ -1117,8 +1117,8 @@ onUnmounted(() => {
   padding: 8px 12px;
   margin-bottom: 12px;
   background: var(--surface);
-  border-radius: 6px;
-  border: 1px solid #eef0f3;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
   font-size: 12px;
   color: var(--text-2);
 }
@@ -1146,11 +1146,11 @@ onUnmounted(() => {
 /* ═══ 待办 / 绩效区块 ═══ */
 .section-card {
   background: var(--surface);
-  border-radius: 6px;
-  border: 1px solid #eef0f3;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
   padding: 12px 14px;
   margin-bottom: 12px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-xs);
 }
 .section-card__header {
   display: flex;

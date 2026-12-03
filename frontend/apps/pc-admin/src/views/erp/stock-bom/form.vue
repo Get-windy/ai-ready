@@ -533,10 +533,10 @@ function openPrintDialog() {
 .action-add-btn { color: var(--brand-500); padding: 0; font-size: 14px; }
 .action-del-btn { color: var(--danger-500); padding: 0; font-size: 14px; }
 .doc-info-row { display: flex; align-items: center; gap: 16px; padding: 6px 0; font-size: 12px; color: var(--text-3); border-top: 1px solid var(--border-subtle); flex-wrap: wrap; }
-.page-config-tabs .tab-tip { font-size: 12px; color: #fa8c16; margin-bottom: 12px; }
+.page-config-tabs .tab-tip { font-size: 12px; color: var(--warning-600); margin-bottom: 12px; }
 .page-config-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .page-config-table thead th { background: var(--surface-sunken); padding: 8px 6px; border-bottom: 1px solid var(--border-subtle); text-align: left; font-weight: 500; font-size: 12px; color: var(--text-2); }
-.page-config-table tbody td { padding: 6px; border-bottom: 1px solid #f5f5f5; vertical-align: middle; }
+.page-config-table tbody td { padding: 6px; border-bottom: 1px solid #eef2f7; vertical-align: middle; }
 .page-config-table tbody tr:hover { background: var(--surface-sunken); }
 .cell-center { text-align: center; }
 .config-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 0 0; }

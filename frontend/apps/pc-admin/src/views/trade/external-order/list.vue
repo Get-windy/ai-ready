@@ -630,13 +630,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 
 .order-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 16px 0; }
 .stat-row { flex-shrink: 0; margin-bottom: 12px; }
-.stat-card { padding: 12px 16px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06); }
-.stat-card.stat-card-blue { background: linear-gradient(135deg, #e6f7ff 0%, #bae7ff 100%); border: 1px solid #91d5ff; }
-.stat-card.stat-card-green { background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%); border: 1px solid #b7eb8f; }
-.stat-card.stat-card-red { background: linear-gradient(135deg, #fff2f0 0%, #ffd8d2 100%); border: 1px solid #ffbcb3; }
-.stat-card.stat-card-orange { background: linear-gradient(135deg, #fff7e6 0%, #ffe7ba 100%); border: 1px solid #ffd591; }
+.stat-card { padding: 12px 16px; border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
+.stat-card.stat-card-blue { background: var(--gradient-brand-soft); border: 1px solid color-mix(in srgb, var(--brand-500) 28%, transparent); }
+.stat-card.stat-card-green { background: var(--gradient-success-soft); border: 1px solid color-mix(in srgb, var(--success-500) 32%, transparent); }
+.stat-card.stat-card-red { background: var(--gradient-danger-soft); border: 1px solid color-mix(in srgb, var(--danger-500) 30%, transparent); }
+.stat-card.stat-card-orange { background: var(--gradient-warning-soft); border: 1px solid color-mix(in srgb, var(--warning-500) 35%, transparent); }
 .stat-title { font-size: 13px; color: var(--text-2); }
-.stat-value { font-size: 22px; font-weight: 600; color: var(--text-1); font-family: 'SFMono-Regular', Consolas, monospace; }
+.stat-value { font-size: 22px; font-weight: 600; color: var(--text-1); font-family: var(--font-mono); }
 .stat-desc { font-size: 12px; color: var(--text-3); }
 
 /* ⚠️ 必须是 flex 纵向容器：BillDetailTable 根元素为 flex:1，父级非 flex 时表格高度会塌陷为 0 */
@@ -647,7 +647,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 .mono { font-family: 'Consolas', 'Monaco', monospace; font-size: 12px; }
 .json-view {
   margin: 0; padding: 10px; max-height: 400px; overflow: auto;
-  background: #f6f8fa; border: 1px solid var(--border-subtle); border-radius: 4px;
+  background: #f6f8fa; border: 1px solid var(--border-subtle); border-radius: var(--radius-xs);
   font-size: 12px; line-height: 1.6; white-space: pre-wrap; word-break: break-all;
 }
 

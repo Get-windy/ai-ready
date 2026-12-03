@@ -130,7 +130,7 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
     <div class="location-info">
       <div class="current-location">
         <svg viewBox="0 0 24 24" width="16" height="16">
-          <path fill="#1988fa" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
+          <path fill="#2f6bff" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
         </svg>
         <span>当前位置: {{ currentLocation.latitude.toFixed(4) }}°N, {{ currentLocation.longitude.toFixed(4) }}°E</span>
       </div>
@@ -192,7 +192,7 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
 
             <div class="address-info">
               <svg viewBox="0 0 24 24" width="14" height="14">
-                <path fill="var(--text-4)" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/>
+                <path style="fill: var(--text-4)" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/>
               </svg>
               <span>{{ point.task.customerAddress || '-' }}</span>
             </div>
@@ -286,7 +286,7 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
     padding: 8px 14px;
     background: var(--surface);
     border: 1px solid var(--border-default);
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     color: var(--text-1);
     cursor: pointer;
     font-size: 13px;
@@ -296,7 +296,7 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
 .location-info {
   background: var(--surface);
   padding: 12px 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   margin-bottom: 16px;
   
   .current-location {
@@ -331,7 +331,7 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
     background: var(--brand-500);
     color: #fff;
     border: none;
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     font-size: 16px;
     cursor: pointer;
     
@@ -381,7 +381,7 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
       flex: 1;
       background: var(--surface);
       padding: 12px;
-      border-radius: 8px;
+      border-radius: var(--radius-control);
       text-align: center;
       
       .label {
@@ -401,7 +401,7 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
   .route-list {
     .route-point {
       background: var(--surface);
-      border-radius: 8px;
+      border-radius: var(--radius-control);
       margin-bottom: 12px;
       overflow: hidden;
       
@@ -436,7 +436,7 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
           background: var(--warning-500);
           color: #fff;
           font-size: 10px;
-          border-radius: 4px;
+          border-radius: var(--radius-xs);
         }
       }
       
@@ -497,7 +497,7 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
           min-height: 44px;
           padding: 10px;
           border: none;
-          border-radius: 8px;
+          border-radius: var(--radius-control);
           font-size: 14px;
           cursor: pointer;
         }
@@ -521,7 +521,7 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
     padding: 12px;
     background: var(--surface-sunken);
     border: 1px solid var(--border-default);
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     font-size: 14px;
     color: var(--text-2);
     cursor: pointer;
@@ -538,7 +538,7 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
   
   .order-card {
     background: var(--surface);
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     padding: 16px;
     margin-bottom: 12px;
     
@@ -558,7 +558,7 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
         background: var(--warning-500);
         color: #fff;
         font-size: 10px;
-        border-radius: 4px;
+        border-radius: var(--radius-xs);
       }
     }
     

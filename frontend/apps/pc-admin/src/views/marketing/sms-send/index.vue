@@ -1099,11 +1099,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 .cell-link:hover { text-decoration: underline; }
 .btn-add {
   background: var(--accent-orange) !important;
-  border-color: #ff6b35 !important;
+  border-color: var(--accent-orange-700) !important;
 }
 .btn-add:hover {
   background: var(--accent-orange-600) !important;
-  border-color: #e55a2b !important;
+  border-color: var(--accent-orange-600) !important;
 }
 
 /* ═══ Tab1 发短信 ═══ */
@@ -1124,7 +1124,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
   margin-top: 4px;
 }
 .field-help { margin-left: 4px; color: #b0b0b0; font-size: 12px; }
-.protocol-link { color: #ff6b35; margin-left: 8px; }
+.protocol-link { color: var(--warning-600); margin-left: 8px; }
 .phone-preview {
   width: 280px;
   flex-shrink: 0;
@@ -1144,9 +1144,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 .phone-bubble {
   max-width: 100%;
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
-  border: 1px solid #e0e0e0;
+  border: 1px solid #e2e8f0;
   font-size: 13px;
   line-height: 20px;
   word-break: break-all;

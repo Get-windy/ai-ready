@@ -439,7 +439,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   font-size: 12px;
   color: var(--text-3);
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface-sunken);
   user-select: none;
 }
@@ -468,17 +468,17 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   justify-content: space-between;
   align-items: center;
   padding: 20px;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
-.kpi-assets { background: linear-gradient(135deg, #e6f7ff 0%, #bae7ff 100%); }
-.kpi-liabilities { background: linear-gradient(135deg, #fff7e6 0%, #ffe7ba 100%); }
-.kpi-income { background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%); }
-.kpi-expense { background: linear-gradient(135deg, #fff1f0 0%, #ffccc7 100%); }
-.kpi-profit { background: linear-gradient(135deg, #f9f0ff 0%, #efdbff 100%); }
-.kpi-profit-negative { background: linear-gradient(135deg, #fff1f0 0%, #ffccc7 100%); }
+.kpi-assets { background: var(--gradient-brand-soft); }
+.kpi-liabilities { background: var(--gradient-warning-soft); }
+.kpi-income { background: var(--gradient-success-soft); }
+.kpi-expense { background: var(--gradient-danger-soft); }
+.kpi-profit { background: var(--gradient-violet-soft); }
+.kpi-profit-negative { background: var(--gradient-danger-soft); }
 
 .kpi-card-content {
   flex: 1;
@@ -498,7 +498,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 .kpi-number {
   font-size: 24px;
   font-weight: 600;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   color: var(--text-1);
 }
 
@@ -510,13 +510,13 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 
 .kpi-card-icon {
   font-size: 32px;
-  color: rgba(0, 0, 0, 0.15);
+  color: color-mix(in srgb, var(--text-1) 15%, transparent);
 }
 
 /* 快速入口 */
 .quick-links-section {
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   padding: 16px;
 }
 
@@ -538,14 +538,14 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   align-items: center;
   gap: 12px;
   padding: 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--surface-sunken);
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .quick-link-card:hover {
-  background: #f0f0f0;
+  background: #eef2f7;
   transform: translateY(-1px);
 }
 
@@ -554,11 +554,11 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 }
 
 .subject-icon { color: var(--brand-500); }
-.voucher-icon { color: #722ed1; }
+.voucher-icon { color: #6d5ef8; }
 .receivable-icon { color: var(--success-500); }
-.payable-icon { color: #fa8c16; }
+.payable-icon { color: var(--warning-600); }
 .report-icon { color: #eb2f96; }
-.reconciliation-icon { color: #13c2c2; }
+.reconciliation-icon { color: #14b8a6; }
 
 .quick-link-text {
   flex: 1;
@@ -579,7 +579,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 /* 待办事项 */
 .todo-section {
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   padding: 16px;
 }
 
@@ -599,7 +599,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   flex: 1;
   min-width: 100px;
   padding: 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--surface-sunken);
   text-align: center;
   cursor: pointer;
@@ -607,11 +607,11 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 }
 
 .todo-card:hover {
-  background: #f0f0f0;
+  background: #eef2f7;
 }
 
 .todo-unaudited { border-left: 3px solid var(--brand-500); }
-.todo-unposted { border-left: 3px solid #722ed1; }
+.todo-unposted { border-left: 3px solid #6d5ef8; }
 .todo-overdue-receivable { border-left: 3px solid var(--warning-500); }
 .todo-overdue-payable { border-left: 3px solid var(--danger-500); }
 
@@ -704,13 +704,13 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
   border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  box-shadow: 0 1px 0 #cbd5e1;
   line-height: 18px;
 }
 

@@ -6,132 +6,127 @@
   >
     <label>{{ label }}</label>
     <div class="label-field-input">
-      <!-- 查看模式 -->
-      <template v-if="viewMode">
-        <span class="label-view-text">{{ displayValue }}</span>
-      </template>
-      <!-- 编辑模式 -->
-      <template v-else>
-        <!-- 主数据字段：显示记录自带的名称文本 + 选择按钮（对齐 ql361；显示不依赖选项池） -->
-        <div
-          v-if="type === 'master'"
-          class="master-picker"
-        >
-          <a-input
-            :value="masterText"
-            :placeholder="placeholder || label"
-            :disabled="disabled"
-            readonly
-            size="small"
-            class="master-picker__text"
-            @click="emit('pick')"
-          />
-          <a-button
-            size="small"
-            :disabled="disabled"
-            class="master-picker__btn"
-            @click="emit('pick')"
-          >
-            {{ searchBtn || '+Q' }}
-          </a-button>
-        </div>
-        <a-select
-          v-else-if="type === 'select'"
-          :value="modelValue"
-          :placeholder="placeholder || '请选择'"
-          show-search
-          :filter-option="remoteSearch ? false : filterOption"
-          :loading="loading"
-          :disabled="disabled"
-          :allow-clear="remoteSearch"
-          size="small"
-          style="flex:1"
-          @update:value="emitValue"
-          @change="(val: any) => emit('change', val)"
-          @search="(v: string) => remoteSearch && emit('search', v)"
-        >
-          <a-select-option
-            v-for="opt in options"
-            :key="opt.value"
-            :value="opt.value"
-          >
-            {{ opt.label }}
-          </a-select-option>
-        </a-select>
-        <a-tree-select
-          v-else-if="type === 'tree-select'"
-          :value="modelValue"
-          :placeholder="placeholder || '请选择'"
-          :tree-data="treeData"
-          :field-names="fieldNames"
-          show-search
-          :disabled="disabled"
-          size="small"
-          style="flex:1"
-          @update:value="emitValue"
-        />
-        <a-date-picker
-          v-else-if="type === 'date'"
-          :value="modelValue"
-          :placeholder="placeholder"
-          :format="format || 'YYYY-MM-DD'"
-          value-format="YYYY-MM-DD"
-          :disabled="disabled"
-          size="small"
-          style="flex:1"
-          @update:value="emitValue"
-        />
-        <a-input-number
-          v-else-if="type === 'number'"
-          :value="modelValue"
-          :placeholder="placeholder"
-          :precision="precision"
-          :min="min"
-          :max="max"
-          :disabled="disabled"
-          size="small"
-          style="flex:1"
-          @update:value="emitValue"
-        />
-        <a-textarea
-          v-else-if="type === 'textarea'"
-          :value="modelValue"
-          :placeholder="placeholder"
-          :rows="2"
-          :disabled="disabled"
-          size="small"
-          style="flex:1"
-          @update:value="emitValue"
-        />
-        <!-- display 模式：只读文本框（外观与其它字段一致，不可输入；无值时以标签/占位文本兜底，不再显示破折号） -->
+      <!-- 主数据字段：显示记录自带的名称文本 + 选择按钮（对齐 ql361；显示不依赖选项池） -->
+      <div
+        v-if="type === 'master'"
+        class="master-picker"
+      >
         <a-input
-          v-else-if="type === 'display'"
-          :value="modelValue !== undefined && modelValue !== null ? modelValue : ''"
-          :placeholder="placeholder || label"
-          disabled
+          :value="masterText"
+          :placeholder="placeholderOf(label)"
+          :disabled="isDisabled"
+          readonly
           size="small"
-          style="flex:1"
+          class="master-picker__text"
+          :class="{ 'master-picker__text--view': viewMode }"
+          @click="handleMasterPick"
         />
-        <a-input
-          v-else
-          :value="modelValue"
-          :placeholder="placeholder"
-          :disabled="disabled"
-          size="small"
-          style="flex:1"
-          @update:value="emitValue"
-        />
-        <!-- 搜索按钮 -->
         <a-button
-          v-if="searchBtn && type !== 'master'"
-          type="link"
+          v-if="!viewMode"
           size="small"
-          class="label-search-btn"
-          @click="emit('searchBtn')"
+          :disabled="disabled"
+          class="master-picker__btn"
+          @click="emit('pick')"
         >
-          {{ searchBtn }}
+          {{ searchBtn || '+Q' }}
         </a-button>
-      </template>
+      </div>
+      <a-select
+        v-else-if="type === 'select'"
+        :value="modelValue"
+        :placeholder="placeholderOf('请选择')"
+        show-search
+        :filter-option="remoteSearch ? false : filterOption"
+        :loading="loading"
+        :disabled="isDisabled"
+        :allow-clear="remoteSearch && !viewMode"
+        size="small"
+        style="flex:1"
+        @update:value="emitValue"
+        @change="(val: any) => emit('change', val)"
+        @search="(v: string) => remoteSearch && emit('search', v)"
+      >
+        <a-select-option
+          v-for="opt in options"
+          :key="opt.value"
+          :value="opt.value"
+        >
+          {{ opt.label }}
+        </a-select-option>
+      </a-select>
+      <a-tree-select
+        v-else-if="type === 'tree-select'"
+        :value="modelValue"
+        :placeholder="placeholderOf('请选择')"
+        :tree-data="treeData"
+        :field-names="fieldNames"
+        show-search
+        :disabled="isDisabled"
+        size="small"
+        style="flex:1"
+        @update:value="emitValue"
+      />
+      <a-date-picker
+        v-else-if="type === 'date'"
+        :value="modelValue"
+        :placeholder="placeholderOf()"
+        :format="format || 'YYYY-MM-DD'"
+        value-format="YYYY-MM-DD"
+        :disabled="isDisabled"
+        size="small"
+        style="flex:1"
+        @update:value="emitValue"
+      />
+      <a-input-number
+        v-else-if="type === 'number'"
+        :value="modelValue"
+        :placeholder="placeholderOf()"
+        :precision="precision"
+        :min="min"
+        :max="max"
+        :disabled="isDisabled"
+        size="small"
+        style="flex:1"
+        @update:value="emitValue"
+      />
+      <a-textarea
+        v-else-if="type === 'textarea'"
+        :value="modelValue"
+        :placeholder="placeholderOf()"
+        :rows="2"
+        :disabled="isDisabled"
+        size="small"
+        style="flex:1"
+        @update:value="emitValue"
+      />
+      <!-- display 模式：只读文本框（外观与其它字段一致，不可输入；无值时以标签/占位文本兜底，不再显示破折号） -->
+      <a-input
+        v-else-if="type === 'display'"
+        :value="modelValue !== undefined && modelValue !== null ? modelValue : ''"
+        :placeholder="placeholderOf(label)"
+        disabled
+        size="small"
+        style="flex:1"
+      />
+      <a-input
+        v-else
+        :value="modelValue"
+        :placeholder="placeholderOf()"
+        :disabled="isDisabled"
+        size="small"
+        style="flex:1"
+        @update:value="emitValue"
+      />
+      <!-- 搜索按钮（查看态不给可点按钮） -->
+      <a-button
+        v-if="searchBtn && type !== 'master' && !viewMode"
+        type="link"
+        size="small"
+        class="label-search-btn"
+        @click="emit('searchBtn')"
+      >
+        {{ searchBtn }}
+      </a-button>
     </div>
   </div>
 </template>
@@ -208,6 +203,24 @@ function emitValue(val: any) {
   emit('update:modelValue', val)
 }
 
+/**
+ * 查看态（已过账/已审核单据）同样渲染输入控件，只是不可输入 ——
+ * 空值留一个空白的只读框，而不是塌成一行「—」文本。
+ */
+const isDisabled = computed(() => props.disabled || props.viewMode)
+
+/** 标签已在框外，查看态不再显示占位提示，空值就是一个空白框 */
+function placeholderOf(fallback?: string): string {
+  if (props.viewMode) return ''
+  return props.placeholder || fallback || ''
+}
+
+/** 查看态不允许触发主数据选择 */
+function handleMasterPick() {
+  if (props.viewMode) return
+  emit('pick')
+}
+
 const filterOption = (input: string, option: any) => {
   const text = option?.label || ''
   return text.toString().toLowerCase().includes(input.toLowerCase())
@@ -223,16 +236,6 @@ const masterText = computed(() => {
   return opt?.label || ''
 })
 
-const displayValue = computed(() => {
-  // 传入 displayText（记录自带名称）时优先，显示与选项池解耦
-  if (props.displayText) return props.displayText
-  if (props.modelValue === undefined || props.modelValue === null || props.modelValue === '') return '—'
-  if (props.type === 'select' && props.options) {
-    const opt = props.options.find(o => o.value === props.modelValue)
-    return opt?.label || String(props.modelValue)
-  }
-  return String(props.modelValue)
-})
 </script>
 
 <style scoped>
@@ -257,6 +260,11 @@ const displayValue = computed(() => {
   flex: 1;
   min-width: 0;
   cursor: pointer;
+}
+
+/* 查看态：只读框不可点，光标不再伪装成可交互 */
+.master-picker__text--view {
+  cursor: default;
 }
 
 .master-picker__btn {
@@ -299,10 +307,4 @@ const displayValue = computed(() => {
   flex-shrink: 0;
 }
 
-.label-view-text {
-  font-size: 13px;
-  color: var(--text-1);
-  line-height: 26px;
-  padding: 0 4px;
-}
 </style>

@@ -223,7 +223,7 @@
         :show-batch-delete="false"
       >
         <template #changeAmountCell="{ record }">
-          <span :style="{ color: record.changeAmount > 0 ? '#07c160' : '#ff4d4f', fontWeight: 600 }">
+          <span :style="{ color: record.changeAmount > 0 ? 'var(--success-600)' : '#d93a3f', fontWeight: 600 }">
             {{ record.changeAmount > 0 ? '+' : '' }}{{ record.changeAmount }}
           </span>
         </template>
@@ -580,8 +580,8 @@ const handleConsumePointsOk = async () => {
 // ── 辅助 ──────────────────────────────────────────────
 const formatScore = (score?: number) => score ? score.toFixed(1) : '0.0'
 const getLevelColor = (level?: string) => {
-  const colors: Record<string, string> = { A: '#07c160', B: '#1890ff', C: '#faad14', D: '#ff4d4f', E: '#999' }
-  return level ? (colors[level] || '#999') : '#999'
+  const colors: Record<string, string> = { A: 'var(--success-600)', B: 'var(--brand-500)', C: 'var(--warning-600)', D: '#d93a3f', E: 'var(--text-3)' }
+  return level ? (colors[level] || 'var(--text-3)') : 'var(--text-3)'
 }
 const getStatusColor = (status?: number) => {
   const colors: Record<number, string> = { 1: 'green', 2: 'orange', 3: 'red', 4: 'default' }
@@ -659,13 +659,13 @@ defineExpose({ handleQuery: loadSupplierDetail })
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
   border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  box-shadow: 0 1px 0 #cbd5e1;
   line-height: 18px;
 }
 

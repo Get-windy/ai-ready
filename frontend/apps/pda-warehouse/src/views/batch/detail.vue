@@ -493,7 +493,7 @@ const formatDateTime = (date: string): string => {
     .action-btn {
       padding: 8px 16px;
       border: none;
-      border-radius: 4px;
+      border-radius: var(--radius-xs);
       font-size: 14px;
       cursor: pointer;
       &:disabled {
@@ -517,7 +517,7 @@ const formatDateTime = (date: string): string => {
 
 .status-banner {
   padding: 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   margin-bottom: 16px;
   
   .batch-info {
@@ -548,12 +548,12 @@ const formatDateTime = (date: string): string => {
         flex: 1;
         height: 8px;
         background: var(--border-subtle);
-        border-radius: 4px;
+        border-radius: var(--radius-xs);
         overflow: hidden;
         
         .progress-fill {
           height: 100%;
-          border-radius: 4px;
+          border-radius: var(--radius-xs);
           transition: width 0.3s;
         }
       }
@@ -572,7 +572,7 @@ const formatDateTime = (date: string): string => {
   margin-bottom: 16px;
   background: var(--surface);
   padding: 8px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   
   .tab {
     flex: 1;
@@ -582,7 +582,7 @@ const formatDateTime = (date: string): string => {
     font-size: 14px;
     color: var(--text-2);
     cursor: pointer;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     
     &.active {
       background: var(--brand-500);
@@ -595,7 +595,7 @@ const formatDateTime = (date: string): string => {
   .info-section {
     .info-card {
       background: var(--surface);
-      border-radius: 8px;
+      border-radius: var(--radius-control);
       padding: 16px;
       margin-bottom: 12px;
       
@@ -642,7 +642,7 @@ const formatDateTime = (date: string): string => {
     
     .quality-card {
       background: var(--surface);
-      border-radius: 8px;
+      border-radius: var(--radius-control);
       padding: 16px;
       
       .quality-header {
@@ -705,7 +705,7 @@ const formatDateTime = (date: string): string => {
         background: var(--brand-500);
         color: #fff;
         border: none;
-        border-radius: 4px;
+        border-radius: var(--radius-xs);
         font-size: 14px;
         cursor: pointer;
       }
@@ -717,7 +717,7 @@ const formatDateTime = (date: string): string => {
         gap: 12px;
         padding: 12px;
         background: var(--surface);
-        border-radius: 8px;
+        border-radius: var(--radius-control);
         margin-bottom: 8px;
         
         .trace-icon {
@@ -802,7 +802,7 @@ const formatDateTime = (date: string): string => {
     background: var(--brand-500);
     color: #fff;
     border: none;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     font-size: 14px;
     cursor: pointer;
   }

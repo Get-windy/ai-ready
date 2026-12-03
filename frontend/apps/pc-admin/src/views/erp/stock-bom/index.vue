@@ -302,7 +302,7 @@ onMounted(() => {
   padding: 10px 16px;
   background: var(--surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   margin-bottom: 12px;
 }
 </style>

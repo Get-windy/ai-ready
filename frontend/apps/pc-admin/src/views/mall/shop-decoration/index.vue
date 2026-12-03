@@ -226,7 +226,7 @@
                         <div>行业模板库暂无条目（模板内容未实测，未预置任何模板结构）</div>
                         <div
                           v-if="missingIndustries.length"
-                          style="font-size: 12px; color: #8c8c8c; margin-top: 4px"
+                          style="font-size: 12px; color: var(--text-3); margin-top: 4px"
                         >
                           实测 14 行业中未入库：{{ missingIndustries.join('、') }}
                         </div>
@@ -332,7 +332,7 @@
                       <a-button
                         type="link"
                         size="small"
-                        :style="record.status === 1 ? 'color: #fa8c16' : 'color: #52c41a'"
+                        :style="record.status === 1 ? 'color: var(--warning-600)' : 'color: var(--success-600)'"
                         @click="toggleStatus(record as ShopBanner)"
                       >
                         {{ record.status === 1 ? '停用' : '启用' }}
@@ -1256,13 +1256,13 @@ watch(activeTab, (v) => {
 .group-card {
   background: var(--surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   margin-bottom: 16px;
 }
 .group-card :deep(.ant-card-head) {
   min-height: 40px;
   padding: 0 16px;
-  border-bottom: 1px solid #f5f5f5;
+  border-bottom: 1px solid #eef2f7;
 }
 .group-card :deep(.ant-card-head-title) {
   font-size: 14px;
@@ -1295,7 +1295,7 @@ watch(activeTab, (v) => {
   width: 110px;
   padding: 10px;
   border: 2px solid var(--border-subtle);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   text-align: center;
   transition: border-color 0.2s;
@@ -1309,7 +1309,7 @@ watch(activeTab, (v) => {
 .theme-swatch {
   display: block;
   height: 44px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   margin-bottom: 8px;
 }
 .theme-label {
@@ -1331,7 +1331,7 @@ watch(activeTab, (v) => {
   color: var(--text-3);
   line-height: 1.8;
   background: var(--surface-sunken);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 8px 12px;
   margin-bottom: 12px;
 }
@@ -1356,7 +1356,7 @@ watch(activeTab, (v) => {
   width: 180px;
   padding: 8px;
   border: 2px solid var(--border-subtle);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   cursor: pointer;
   transition: border-color 0.2s;
 }
@@ -1369,7 +1369,7 @@ watch(activeTab, (v) => {
   align-items: center;
   justify-content: center;
   background: var(--surface-sunken);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   overflow: hidden;
   color: var(--text-3);
 }

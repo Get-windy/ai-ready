@@ -520,9 +520,9 @@ onMounted(fetchData)
 .search-field-item :deep(.ant-input-wrapper),
 .search-field-item :deep(.ant-input-affix-wrapper) { width: 100%; font-size: 13px; }
 .search-field-item :deep(.ant-select) { width: 100%; }
-.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default); border-radius: 4px; background: var(--surface); }
-.search-select-wrap:hover { border-color: #4096ff; }
-.search-select-label { font-size: 13px; color: rgba(0, 0, 0, 0.65); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
+.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default); border-radius: var(--radius-xs); background: var(--surface); }
+.search-select-wrap:hover { border-color: #6d8eff; }
+.search-select-label { font-size: 13px; color: var(--text-2); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
 .search-select-wrap :deep(.ant-select) { flex: 1; min-width: 0; }
 .search-select-wrap :deep(.ant-select .ant-select-selector) {
   border: none !important; border-radius: 0 !important; box-shadow: none !important;
@@ -534,7 +534,7 @@ onMounted(fetchData)
 .dict-hint {
   display: flex; align-items: flex-start; gap: 8px; flex-shrink: 0;
   font-size: 12px; line-height: 1.7; color: var(--text-2);
-  background: var(--brand-50); border-bottom: 1px solid #91d5ff; padding: 8px 16px;
+  background: var(--brand-50); border-bottom: 1px solid #c2d3ff; padding: 8px 16px;
 }
 .dict-hint :deep(.anticon) { color: var(--brand-500); margin-top: 3px; }
 .term-form :deep(.ant-form-item) { margin-bottom: 12px; }

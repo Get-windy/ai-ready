@@ -587,7 +587,7 @@ onMounted(() => {
 .search-action-group .search-field-item { width: auto; flex: 0 0 auto; margin-right: 4px; }
 .search-more-toggle { margin-top: 4px; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .search-more-toggle::before,
-.search-more-toggle::after { content: ''; flex: 1; height: 1px; background: #e8e8e8; }
+.search-more-toggle::after { content: ''; flex: 1; height: 1px; background: #e2e8f0; }
 .update-time { font-size: 12px; color: var(--text-3); }
 .toolbar-btn { font-size: 13px; }
 </style>

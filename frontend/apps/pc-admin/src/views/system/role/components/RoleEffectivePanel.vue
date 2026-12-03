@@ -348,7 +348,7 @@ defineExpose({ reload })
   padding: 12px 14px;
   background: var(--surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 
 .eff-card__value {

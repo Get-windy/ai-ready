@@ -1895,7 +1895,7 @@ watch(() => filteredItems.value.length, (len) => {
 .version-toolbar { display: flex; justify-content: flex-end; margin-bottom: 8px; }
 .doc-no { font-size: 13px; color: var(--text-1); }
 .mono {
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 .amount-red { color: var(--danger-500); font-weight: 500; }
@@ -1906,13 +1906,13 @@ watch(() => filteredItems.value.length, (len) => {
   font-size: 18px;
   font-weight: 600;
   color: var(--text-1);
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
+  font-family: var(--font-mono);
 }
 .summary-value.discount { color: var(--warning-500); }
 .summary-item.total .summary-value { color: var(--danger-500); }
 
 .flow-step-title { font-size: 14px; font-weight: 500; color: var(--text-1); }
-.flow-step-desc { font-size: 12px; color: #606266; margin-top: 4px; }
+.flow-step-desc { font-size: 12px; color: var(--text-2); margin-top: 4px; }
 .flow-step-time { font-size: 12px; color: var(--text-3); margin-top: 4px; }
 
 :deep(.ant-input-sm),

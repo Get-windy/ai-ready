@@ -524,7 +524,7 @@ onMounted(() => {
 .batch-bar {
   padding: 8px 16px;
   background: var(--brand-50);
-  border-bottom: 1px solid #91d5ff;
+  border-bottom: 1px solid #c2d3ff;
 }
 
 .batch-info {

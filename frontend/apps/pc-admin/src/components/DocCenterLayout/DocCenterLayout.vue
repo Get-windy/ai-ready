@@ -3,14 +3,23 @@
     class="doc-center-layout"
     @table-expand-change="onTableExpandChange"
   >
-    <!-- ═══ 主Tab（工作流阶段）深色Tab栏 ═══ -->
-    <div class="main-tabs tab-bar">
+    <!-- ═══ 主 Tab（工作流阶段）：浅色胶囊栏 ═══ -->
+    <div
+      class="main-tabs tab-bar"
+      role="tablist"
+      aria-label="单据阶段"
+    >
       <div class="tab-items">
         <div
           v-for="tab in mainTabs"
           :key="tab.key"
           :class="['tab-item', { active: activeMainTab === tab.key }]"
+          role="tab"
+          :aria-selected="activeMainTab === tab.key"
+          :tabindex="activeMainTab === tab.key ? 0 : -1"
           @click="selectMainTab(tab.key)"
+          @keydown.enter.prevent="selectMainTab(tab.key)"
+          @keydown.space.prevent="selectMainTab(tab.key)"
         >
           {{ tab.label }}
         </div>
@@ -596,59 +605,51 @@ function setTimeMode(mode: string) { timeChartMode.value = mode; emit('time-mode
   overflow: hidden;
 }
 
-/* ─ 主Tab：深色Tab栏 ─ */
+/* ─ 主 Tab：浅色胶囊栏 ─ */
 .tab-bar {
-  background: #4a4a4a;
-  padding: 0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 6px var(--space-4);
   flex-shrink: 0;
   position: relative;
   z-index: 3;
 }
 .tab-items {
   display: flex;
-  justify-content: center;
-  align-items: flex-end;
-  gap: 4px;
-  height: 38px;
-  padding: 0 20px;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0;
 }
 .tab-item {
-  padding: 6px 22px;
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.7);
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
   cursor: pointer;
-  transition: color 0.2s;
   user-select: none;
   white-space: nowrap;
-  position: relative;
-  border-radius: 6px 6px 0 0;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-bottom: none;
+  transition: color var(--motion-fast) var(--ease-standard),
+    background var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard);
 }
 .tab-item:hover:not(.active) {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-1);
+  background: var(--surface-hover);
 }
 .tab-item.active {
-  color: var(--text-1);
-  background: var(--surface);
-  font-weight: 500;
-  border-color: #fff;
-  padding-bottom: 8px;
-  margin-bottom: -1px;
-  z-index: 2;
+  color: var(--brand-600);
+  background: var(--brand-50);
+  border-color: var(--brand-100);
+  font-weight: 600;
 }
-.tab-item.active::before,
-.tab-item.active::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  width: 9999px;
-  height: 1px;
-  background: rgba(255, 255, 255, 0.15);
-}
-.tab-item.active::before { right: 100%; }
-.tab-item.active::after { left: 100%; }
 
 /* ── 子Tab：居中，总高40px，主Tab与子Tab之间3px间距 ── */
 .sub-tabs {
@@ -782,15 +783,15 @@ function setTimeMode(mode: string) { timeChartMode.value = mode; emit('time-mode
   align-items: center;
   width: 100%;
   border: 1px solid var(--border-default);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface);
 }
 .search-select-wrap:hover {
-  border-color: #4096ff;
+  border-color: var(--brand-400);
 }
 .search-select-label {
   font-size: 13px;
-  color: rgba(0, 0, 0, 0.65);
+  color: var(--text-2);
   white-space: nowrap;
   flex-shrink: 0;
   padding-left: 8px;
@@ -858,7 +859,7 @@ function setTimeMode(mode: string) { timeChartMode.value = mode; emit('time-mode
   display: flex;
   flex-direction: column;
   justify-content: center;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   border: 1px solid var(--border-subtle);
   border-left: 3px solid var(--brand-500);
@@ -886,24 +887,24 @@ function setTimeMode(mode: string) { timeChartMode.value = mode; emit('time-mode
 }
 .fulfillment-stat-card {
   padding: 12px 16px;
-  background: #f0f5ff;
-  border-radius: 6px;
+  background: var(--brand-50);
+  border-radius: var(--radius-sm);
   min-width: 140px;
 }
 .fs-label { font-size: 12px; color: var(--text-2); }
-.fs-value { font-size: 20px; font-weight: 600; color: #262626; }
-.fulfillment-rate { font-size: 14px; color: #262626; margin-left: auto; white-space: nowrap; }
+.fs-value { font-size: 20px; font-weight: 600; color: var(--text-1); }
+.fulfillment-rate { font-size: 14px; color: var(--text-1); margin-left: auto; white-space: nowrap; }
 
 /* ── 图表区域 ── */
 .overview-chart { padding: 12px 16px; flex-shrink: 0; background: var(--surface); }
 .chart-header { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
-.chart-header h4 { margin: 0; font-size: 14px; color: #262626; }
+.chart-header h4 { margin: 0; font-size: 14px; color: var(--text-1); }
 .chart-legend { display: flex; gap: 16px; font-size: 12px; color: var(--text-2); }
 .legend-dot { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
 .time-chart-toggle { margin-left: auto; }
 .chart-content {
   background: var(--surface-sunken);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   display: flex;
   align-items: center;
   justify-content: center;

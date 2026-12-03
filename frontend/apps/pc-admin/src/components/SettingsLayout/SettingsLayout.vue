@@ -51,7 +51,7 @@
  *
  * 设计口径：
  *   · 只借**交互形态**（纵向标签导航 + 选中态左侧竖条），**不抄** ql361 的橙色皮肤；
- *     配色走本系统主题（antd v5 主色变量 `--ant-color-primary`，回退 #1677ff）。
+ *     配色走本系统主题（antd v5 主色变量 `--ant-color-primary`，回退 #2f6bff）。
  *   · 标签项由调用方传入（通常来自后端接口，如 `GET /config/nav-groups`），组件内不写死业务标签。
  *   · 受控组件：`modelValue` + `update:modelValue`，并抛出 `change` 事件。
  *
@@ -119,7 +119,7 @@ function handleSelect(key: string) {
   flex-shrink: 0;
   overflow: auto;
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border-subtle);
   padding: 8px 0;
 }
@@ -150,9 +150,9 @@ function handleSelect(key: string) {
 }
 
 .settings-layout__tab.is-active {
-  color: var(--ant-color-primary, #1677ff);
-  background: #e6f4ff;
-  border-left-color: var(--ant-color-primary, #1677ff);
+  color: var(--ant-color-primary, #2f6bff);
+  background: #eef3ff;
+  border-left-color: var(--ant-color-primary, #2f6bff);
   font-weight: 600;
 }
 
@@ -161,7 +161,7 @@ function handleSelect(key: string) {
   height: 18px;
   padding: 0 6px;
   border-radius: 9px;
-  background: #f0f0f0;
+  background: #eef2f7;
   color: var(--text-3);
   font-size: 12px;
   font-weight: 400;
@@ -171,7 +171,7 @@ function handleSelect(key: string) {
 
 .settings-layout__tab.is-active .settings-layout__tab-badge {
   background: var(--surface);
-  color: var(--ant-color-primary, #1677ff);
+  color: var(--ant-color-primary, #2f6bff);
 }
 
 /* ── 右栏：内容 ── */

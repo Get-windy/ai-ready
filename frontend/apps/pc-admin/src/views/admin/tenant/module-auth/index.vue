@@ -806,11 +806,11 @@ onMounted(() => {
   gap: 6px;
   padding: 6px 10px;
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   line-height: 20px;
   overflow: hidden;
 }
-.module-item:hover { border-color: #91d5ff; background: #f5faff; }
+.module-item:hover { border-color: #c2d3ff; background: #f5faff; }
 .module-name { flex: 1; font-weight: 500; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .module-item :deep(.ant-tag) { flex-shrink: 0; margin-inline-end: 0; font-size: 11px; line-height: 16px; }
 
@@ -843,11 +843,11 @@ onMounted(() => {
   gap: 6px;
   padding: 6px 10px;
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   line-height: 20px;
   overflow: hidden;
 }
-.menu-item:hover { border-color: #91d5ff; background: #f5faff; }
+.menu-item:hover { border-color: #c2d3ff; background: #f5faff; }
 :deep(.menu-item.ant-checkbox-wrapper-checked) { border-color: var(--brand-500); background: var(--brand-50); }
 .menu-name { font-weight: 500; font-size: 13px; }
 .menu-type { flex-shrink: 0; margin-inline-end: 0; font-size: 11px; line-height: 16px; }

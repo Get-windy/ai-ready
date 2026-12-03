@@ -302,7 +302,7 @@ onMounted(() => {
     padding: 6px 12px;
     border-radius: 999px;
     background: var(--surface);
-    border: 1px solid var(--border-1, #e2e8f0);
+    border: 1px solid var(--border-subtle);
     font-size: 12px;
     color: var(--text-2);
 
@@ -343,7 +343,7 @@ onMounted(() => {
     padding: 16px;
     font-size: 16px;
     font-weight: 600;
-    border-bottom: 1px solid var(--border-1, #eef2f7);
+    border-bottom: 1px solid var(--border-subtle);
 
     .close {
       font-size: 14px;
@@ -368,8 +368,8 @@ onMounted(() => {
   .order-option {
     padding: 12px;
     margin-top: 8px;
-    border: 1px solid var(--border-1, #eef2f7);
-    border-radius: 8px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-control);
 
     .opt-head {
       display: flex;

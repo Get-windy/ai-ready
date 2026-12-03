@@ -593,5 +593,5 @@ onMounted(() => {
 .search-label { font-size: 13px; color: var(--text-2); }
 /* ⚠️ 必须是 flex 纵向容器：BillDetailTable 根元素为 flex:1，父级非 flex 时表格高度会塌陷为 0 */
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-.btn-add { background: #fa8c16; border-color: #fa8c16; }
+.btn-add { background: var(--accent-orange-700); border-color: var(--warning-600); }
 </style>

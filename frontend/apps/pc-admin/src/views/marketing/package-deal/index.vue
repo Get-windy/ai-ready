@@ -633,14 +633,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 .cell-link { color: var(--brand-500); cursor: pointer; }
 .cell-link:hover { text-decoration: underline; }
 .selected-tip { font-size: 12px; color: var(--text-2); }
-.package-img { width: 48px; height: 48px; object-fit: cover; border-radius: 4px; }
+.package-img { width: 48px; height: 48px; object-fit: cover; border-radius: var(--radius-xs); }
 .btn-add {
   background: var(--accent-orange) !important;
-  border-color: #ff6b35 !important;
+  border-color: var(--accent-orange-700) !important;
 }
 .btn-add:hover {
   background: var(--accent-orange-600) !important;
-  border-color: #e55a2b !important;
+  border-color: var(--accent-orange-600) !important;
 }
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),

@@ -160,7 +160,7 @@ function handleCancel() {
 <style scoped>
 .fallback-hint {
   margin-top: 6px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--text-3);
   font-size: 12px;
   line-height: 1.5;
 }

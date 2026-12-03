@@ -943,10 +943,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 /* 必须是 flex 纵向容器：BillDetailTable 根元素为 flex:1，父级非 flex 时表格高度会塌陷为 0 */
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 /* 迟到 / 早退分钟数：>0 显示橙色，0 显示「-」 */
-.minutes-late { color: #fa8c16; }
+.minutes-late { color: var(--warning-600); }
 
-.btn-add { background: #ff6b35 !important; border-color: #ff6b35 !important; }
-.btn-add:hover { background: #e55a2b !important; border-color: #e55a2b !important; }
+.btn-add { background: var(--accent-orange-700) !important; border-color: var(--accent-orange-700) !important; }
+.btn-add:hover { background: var(--accent-orange-800) !important; border-color: var(--accent-orange-600) !important; }
 
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),

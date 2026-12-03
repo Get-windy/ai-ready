@@ -160,7 +160,7 @@ const addElement = (type: string) => {
     fontSize: 12,
     fontWeight: 'normal',
     textAlign: 'left',
-    color: '#333333',
+    color: '#0f172a',
     borderColor: 'var(--border-strong)',
     borderWidth: 1
   }
@@ -191,7 +191,7 @@ const addVariableElement = (variable: VariableDefinition) => {
     fontSize: 12,
     fontWeight: 'normal',
     textAlign: 'left',
-    color: '#333333'
+    color: '#0f172a'
   }
 
   template.value.elements.push(newElement)
@@ -303,7 +303,7 @@ const getElementStyle = (element: TemplateElement) => {
   }
 
   if (element.type === 'line') {
-    style.backgroundColor = element.borderColor || '#333333'
+    style.backgroundColor = element.borderColor || '#0f172a'
   }
 
   if (element.type === 'barcode' || element.type === 'qrcode') {
@@ -692,7 +692,7 @@ const goBack = () => {
       padding: 8px 16px;
       background: var(--surface-hover);
       border: 1px solid var(--border-default);
-      border-radius: 4px;
+      border-radius: var(--radius-xs);
       cursor: pointer;
 
       &:hover {
@@ -703,7 +703,7 @@ const goBack = () => {
     .template-name-input {
       padding: 8px 12px;
       border: 1px solid var(--border-default);
-      border-radius: 4px;
+      border-radius: var(--radius-xs);
       font-size: 16px;
       width: 200px;
 
@@ -715,7 +715,7 @@ const goBack = () => {
     .type-select {
       padding: 8px 12px;
       border: 1px solid var(--border-default);
-      border-radius: 4px;
+      border-radius: var(--radius-xs);
     }
   }
 
@@ -727,7 +727,7 @@ const goBack = () => {
       padding: 8px 16px;
       background: var(--surface-hover);
       border: 1px solid var(--border-default);
-      border-radius: 4px;
+      border-radius: var(--radius-xs);
       cursor: pointer;
 
       &:hover {
@@ -740,7 +740,7 @@ const goBack = () => {
       background: var(--brand-500);
       color: #fff;
       border: none;
-      border-radius: 4px;
+      border-radius: var(--radius-xs);
       cursor: pointer;
 
       &:hover {
@@ -786,7 +786,7 @@ const goBack = () => {
       background: var(--brand-500);
       color: #fff;
       border: none;
-      border-radius: 4px;
+      border-radius: var(--radius-xs);
       cursor: pointer;
       font-size: 12px;
     }
@@ -808,7 +808,7 @@ const goBack = () => {
         flex: 1;
         padding: 6px 8px;
         border: 1px solid var(--border-default);
-        border-radius: 4px;
+        border-radius: var(--radius-xs);
         font-size: 12px;
 
         &:disabled {
@@ -820,7 +820,7 @@ const goBack = () => {
         width: 40px;
         height: 24px;
         border: 1px solid var(--border-default);
-        border-radius: 4px;
+        border-radius: var(--radius-xs);
         cursor: pointer;
       }
 
@@ -833,7 +833,7 @@ const goBack = () => {
         padding: 6px 8px;
         background: var(--surface-hover);
         border: 1px solid var(--border-default);
-        border-radius: 4px;
+        border-radius: var(--radius-xs);
         cursor: pointer;
         font-size: 12px;
 
@@ -857,7 +857,7 @@ const goBack = () => {
     padding: 12px;
     background: var(--surface-hover);
     border: 1px solid var(--border-default);
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     cursor: pointer;
 
     &:hover {
@@ -883,7 +883,7 @@ const goBack = () => {
     justify-content: space-between;
     padding: 8px 12px;
     background: var(--surface-hover);
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     margin-bottom: 4px;
     cursor: pointer;
 
@@ -916,7 +916,7 @@ const goBack = () => {
 
 .template-canvas {
   background: var(--surface);
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--shadow-card);
   position: relative;
   transform-origin: center center;
 }
@@ -981,7 +981,7 @@ const goBack = () => {
   margin-top: 12px;
   padding: 12px;
   background: var(--surface-hover);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 
   .columns-title {
     font-size: 12px;
@@ -998,7 +998,7 @@ const goBack = () => {
       flex: 1;
       padding: 4px 8px;
       border: 1px solid var(--border-default);
-      border-radius: 4px;
+      border-radius: var(--radius-xs);
       font-size: 12px;
     }
 
@@ -1007,7 +1007,7 @@ const goBack = () => {
       background: var(--danger-500);
       color: #fff;
       border: none;
-      border-radius: 4px;
+      border-radius: var(--radius-xs);
       cursor: pointer;
     }
   }
@@ -1018,7 +1018,7 @@ const goBack = () => {
     background: var(--brand-500);
     color: #fff;
     border: none;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     cursor: pointer;
     font-size: 12px;
   }
@@ -1041,7 +1041,7 @@ const goBack = () => {
   width: 90%;
   max-width: 800px;
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
 
   .preview-header {
     display: flex;
@@ -1072,7 +1072,7 @@ const goBack = () => {
 
     .preview-canvas {
       background: var(--surface);
-      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+      box-shadow: var(--shadow-card);
       position: relative;
       transform: scale(0.7);
       transform-origin: top center;

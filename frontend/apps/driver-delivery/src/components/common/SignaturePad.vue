@@ -106,7 +106,7 @@ const clear = () => {
 .signature-pad {
   position: relative;
   border: 1px dashed var(--border-default);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 canvas {

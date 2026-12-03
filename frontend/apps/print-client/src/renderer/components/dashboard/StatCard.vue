@@ -12,26 +12,41 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="stat-card" :style="{ '--accent': color || 'var(--brand-500)' }" @click="emit('click')">
-    <div class="stat-value">{{ value }}</div>
-    <div class="stat-title">{{ title }}</div>
+  <div
+    class="stat-card"
+    role="button"
+    tabindex="0"
+    :aria-label="`${title}：${value}`"
+    :style="{ '--accent': color || 'var(--brand-500)' }"
+    @click="emit('click')"
+    @keydown.enter.prevent="emit('click')"
+    @keydown.space.prevent="emit('click')"
+  >
+    <div class="stat-value">
+      {{ value }}
+    </div>
+    <div class="stat-title">
+      {{ title }}
+    </div>
   </div>
 </template>
 
 <style scoped>
 .stat-card {
   background: var(--surface);
-  border-radius: 10px;
-  padding: 20px;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.06);
-  cursor: pointer;
-  transition: transform 0.15s, box-shadow 0.15s;
+  border: 1px solid var(--border-subtle);
   border-left: 3px solid var(--accent);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  box-shadow: var(--shadow-card);
+  cursor: pointer;
+  transition: transform var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
 }
 
 .stat-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  box-shadow: var(--shadow-popover);
 }
 
 .stat-value {
@@ -39,6 +54,7 @@ const emit = defineEmits<{
   font-weight: 700;
   color: var(--accent);
   line-height: 1.2;
+  font-variant-numeric: tabular-nums;
 }
 
 .stat-title {

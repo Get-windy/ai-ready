@@ -284,7 +284,7 @@ const goBack = () => {
       padding: 2px 8px;
       background: var(--brand-500);
       color: #fff;
-      border-radius: 4px;
+      border-radius: var(--radius-xs);
     }
   }
 }
@@ -316,7 +316,7 @@ const goBack = () => {
     .picker-option {
       padding: 8px 16px;
       background: var(--surface-sunken);
-      border-radius: 4px;
+      border-radius: var(--radius-xs);
       font-size: 14px;
       
       &.active {

@@ -172,7 +172,7 @@ const getStatusLabel = (status: string) => {
         padding: 2px 8px;
         background: var(--brand-500);
         color: #fff;
-        border-radius: 4px;
+        border-radius: var(--radius-xs);
         font-size: 12px;
         margin-left: 8px;
       }

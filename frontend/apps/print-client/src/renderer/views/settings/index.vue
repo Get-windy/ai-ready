@@ -434,7 +434,7 @@ const handleDisconnect = async () => {
   .status-badge {
     display: inline-flex;
     padding: 4px 12px;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     font-size: 14px;
     
     &.connected {

@@ -482,7 +482,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 /* ⚠️ 必须是 flex 纵向容器：BillDetailTable 根元素为 flex:1，父级非 flex 时表格高度会塌陷为 0 */
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .cell-strong { font-size: 13px; }
-.currency-value { font-family: 'SFMono-Regular', Consolas, monospace; font-variant-numeric: tabular-nums; }
+.currency-value { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),

@@ -236,7 +236,7 @@ const handleLogin = async () => {
     width: 80px;
     height: 80px;
     margin: 0 auto 16px;
-    border-radius: 16px;
+    border-radius: var(--radius-xl);
     overflow: hidden;
 
     img {
@@ -307,7 +307,7 @@ const handleLogin = async () => {
     img {
       width: 40px;
       height: 40px;
-      border-radius: 8px;
+      border-radius: var(--radius-control);
     }
     
     span {
@@ -339,7 +339,7 @@ const handleLogin = async () => {
   width: 96px;
   height: 36px;
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   object-fit: cover;
   cursor: pointer;
 }

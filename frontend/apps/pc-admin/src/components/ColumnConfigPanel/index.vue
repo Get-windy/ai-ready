@@ -387,7 +387,7 @@ const localShowPanel = computed({
   padding: 8px 12px;
   background: var(--surface-sunken);
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   margin-bottom: 12px;
   font-size: 12px;
   color: var(--text-3);
@@ -408,7 +408,7 @@ const localShowPanel = computed({
 }
 .col-config-table tbody td {
   padding: 6px;
-  border-bottom: 1px solid #f5f5f5;
+  border-bottom: 1px solid #eef2f7;
   vertical-align: middle;
 }
 .col-config-table tbody tr:hover {

@@ -497,14 +497,14 @@ const cpuLoadAverageText = computed(() => {
 const metricCards = computed<StatCardItem[]>(() => {
   const build = (label: string, value: number | null, threshold: number, digits = 1): StatCardItem => {
     if (value === null) {
-      return { label, value: '—', suffix: '', valueStyle: { color: '#bfbfbf' } }
+      return { label, value: '—', suffix: '', valueStyle: { color: '#cbd5e1' } }
     }
     return {
       label,
       value,
       precision: digits,
       suffix: '%',
-      valueStyle: { color: value > threshold ? '#ff4d4f' : '#52c41a' },
+      valueStyle: { color: value > threshold ? '#d93a3f' : '#12823c' },
     }
   }
   return [
@@ -514,7 +514,7 @@ const metricCards = computed<StatCardItem[]>(() => {
     {
       label: '活跃线程',
       value: threadCount.value === null ? '—' : threadCount.value,
-      valueStyle: { color: threadCount.value !== null && threadCount.value > 200 ? '#ff4d4f' : threadCount.value === null ? '#bfbfbf' : '#52c41a' },
+      valueStyle: { color: threadCount.value !== null && threadCount.value > 200 ? '#d93a3f' : threadCount.value === null ? '#cbd5e1' : '#12823c' },
     },
   ]
 })
@@ -562,7 +562,7 @@ const trendOption = computed(() => {
     yAxis: {
       type: 'value',
       name: metricLabel,
-      nameTextStyle: { fontSize: 11, color: '#999' },
+      nameTextStyle: { fontSize: 11, color: '#5b6a80' },
       scale: true,
     },
     series: [{

@@ -260,8 +260,8 @@ const handleReport = async () => {
   max-width: 600px;
   width: 100%;
   margin-top: 24px;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
 }
 
 .error-message {
@@ -276,7 +276,7 @@ const handleReport = async () => {
 .stack-content {
   background: var(--surface-sunken);
   padding: 12px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   font-size: 12px;
   line-height: 1.6;
   overflow-x: auto;

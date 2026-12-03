@@ -18,7 +18,7 @@
             <a-button
               type="primary"
               :disabled="selectedRows.length === 0"
-              style="background: #fa541c; border-color: #fa541c"
+              style="background: var(--accent-orange-700); border-color: var(--accent-orange-700)"
               @click="handlePurchase"
             >
               <ShoppingCartOutlined /> 采购
@@ -454,8 +454,8 @@ onMounted(() => {
 .search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .hint-bar {
   background: var(--warning-50);
-  border: 1px solid #ffe58f;
-  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--warning-500) 35%, transparent);
+  border-radius: var(--radius-xs);
   padding: 6px 12px;
   margin-bottom: 10px;
   font-size: 13px;
@@ -470,9 +470,9 @@ onMounted(() => {
 .search-field-item :deep(.ant-select .ant-select-selector) { font-size: 13px; }
 .search-field-item :deep(.ant-picker) { width: 100%; }
 .search-field-item :deep(.ant-input-number) { width: 100%; }
-.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default); border-radius: 4px; background: var(--surface); }
-.search-select-wrap:hover { border-color: #4096ff; }
-.search-select-label { font-size: 12px; color: rgba(0,0,0,0.65); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
+.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default); border-radius: var(--radius-xs); background: var(--surface); }
+.search-select-wrap:hover { border-color: #6d8eff; }
+.search-select-label { font-size: 12px; color: var(--text-2); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
 .search-select-wrap :deep(.ant-select) { flex: 0 0 52px; }
 .search-select-wrap :deep(.ant-select .ant-select-selector) { border: none !important; border-radius: 0 !important; box-shadow: none !important; display: flex; align-items: center; }
 .search-select-wrap :deep(.ant-input-number) { flex: 1; min-width: 0; border: none; border-radius: 0; }

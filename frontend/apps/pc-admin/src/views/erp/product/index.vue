@@ -376,7 +376,7 @@
           :src="record.imageUrl"
           :width="36"
           :height="36"
-          style="border-radius: 4px; object-fit: cover;"
+          style="border-radius: var(--radius-xs); object-fit: cover;"
           :preview="true"
           :preview-mask="false"
           :fallback="BLANK_PX"
@@ -1583,11 +1583,11 @@ onUnmounted(() => {
 <style scoped>
 .btn-add {
   background: var(--accent-orange) !important;
-  border-color: #ff6b35 !important;
+  border-color: var(--accent-orange-700) !important;
 }
 .btn-add:hover {
   background: var(--accent-orange-600) !important;
-  border-color: #e55a2b !important;
+  border-color: var(--accent-orange-600) !important;
 }
 .no-image {
   color: var(--text-4);
@@ -1614,7 +1614,7 @@ onUnmounted(() => {
   font-size: 12px;
   color: #d4380d;
   background: #fff2e8;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 8px 12px;
 }
 /* ── 查询区布局（与资料模块一致） ── */

@@ -118,7 +118,7 @@
                       <template #prefix>
                         <CheckCircleOutlined
                           v-if="healthScore !== null && healthScore >= 90"
-                          style="color:#52c41a"
+                          style="color:var(--success-600)"
                         />
                       </template>
                       <template #suffix>
@@ -281,7 +281,7 @@
                       title="堆内存使用"
                       :value="jvmHeapUsage ?? 0"
                       :formatter="() => statText(jvmHeapUsage, 1, '%')"
-                      :value-style="{ color: jvmHeapUsage !== null && jvmHeapUsage > 80 ? '#ff4d4f' : jvmHeapUsage === null ? '#bfbfbf' : '#52c41a' }"
+                      :value-style="{ color: jvmHeapUsage !== null && jvmHeapUsage > 80 ? '#d93a3f' : jvmHeapUsage === null ? '#cbd5e1' : '#12823c' }"
                     />
                   </a-col>
                   <a-col :span="6">
@@ -560,10 +560,10 @@ const runStateLabel = computed(() => {
 })
 
 const scoreColor = computed(() => {
-  if (healthScore.value === null) return '#bfbfbf'
-  if (healthScore.value >= 90) return '#52c41a'
-  if (healthScore.value >= 50) return '#faad14'
-  return '#ff4d4f'
+  if (healthScore.value === null) return '#cbd5e1'
+  if (healthScore.value >= 90) return '#12823c'
+  if (healthScore.value >= 50) return '#b45309'
+  return '#d93a3f'
 })
 
 // ═══ 磁盘表列（rowNo 列承载表头「列配置」齿轮；插槽列必须 type:'slot'）═══
@@ -624,9 +624,9 @@ function depTagColor(dep: { key: string; status: string | null }): string {
 }
 
 function depBorderColor(dep: { key: string; status: string | null }): string {
-  if (CONSTANT_DEPENDENCIES[dep.key]) return '#d9d9d9'
-  if (dep.status === null) return '#d9d9d9'
-  return dep.status === 'UP' ? '#52c41a' : '#ff4d4f'
+  if (CONSTANT_DEPENDENCIES[dep.key]) return '#cbd5e1'
+  if (dep.status === null) return '#cbd5e1'
+  return dep.status === 'UP' ? '#12823c' : '#d93a3f'
 }
 
 function depNote(dep: { key: string; status: string | null }): string {

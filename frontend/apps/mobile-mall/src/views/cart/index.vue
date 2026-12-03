@@ -158,7 +158,7 @@ const handleCheckout = () => {
   background: var(--warning-50);
   color: var(--warning-600);
   font-size: 12px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .empty-container {
@@ -198,7 +198,7 @@ const handleCheckout = () => {
     width: 80px;
     height: 80px;
     margin-left: 12px;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     overflow: hidden;
     background: var(--surface-hover);
     display: flex;

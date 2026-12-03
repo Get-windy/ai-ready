@@ -177,7 +177,7 @@ const resolvedGroups = computed(() => PRICE_SENSITIVE_GROUPS.map(g => {
   margin-top: 4px;
   font-size: 12px;
   line-height: 1.7;
-  color: rgba(0, 0, 0, 0.65);
+  color: var(--text-2);
 }
 
 .price-panel__missing {
@@ -196,7 +196,7 @@ const resolvedGroups = computed(() => PRICE_SENSITIVE_GROUPS.map(g => {
   margin-left: 8px;
   font-size: 12px;
   font-weight: 400;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--text-3);
 }
 
 .price-panel__list {
@@ -225,7 +225,7 @@ const resolvedGroups = computed(() => PRICE_SENSITIVE_GROUPS.map(g => {
 }
 
 .price-panel__stale {
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--text-3);
   background: var(--surface-sunken);
   border-color: var(--border-default);
 }
@@ -236,7 +236,7 @@ const resolvedGroups = computed(() => PRICE_SENSITIVE_GROUPS.map(g => {
   align-items: baseline;
   margin: 2px 0 0 24px;
   font-size: 12px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--text-3);
 }
 
 .price-panel__row-hint {
@@ -246,6 +246,6 @@ const resolvedGroups = computed(() => PRICE_SENSITIVE_GROUPS.map(g => {
 .price-panel__row-meta {
   flex: 0 0 auto;
   margin-left: auto;
-  color: rgba(0, 0, 0, 0.35);
+  color: var(--text-4);
 }
 </style>

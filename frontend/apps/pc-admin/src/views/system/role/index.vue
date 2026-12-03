@@ -1459,17 +1459,17 @@ watch(tableData, () => {
   justify-content: space-between;
   align-items: center;
   padding: 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 
-.stat-total { background: linear-gradient(135deg, #e6f7ff 0%, #bae7ff 100%); }
-.stat-active { background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%); }
-.stat-disabled { background: linear-gradient(135deg, #fff7e6 0%, #ffe7ba 100%); }
+.stat-total { background: var(--gradient-brand-soft); }
+.stat-active { background: var(--gradient-success-soft); }
+.stat-disabled { background: var(--gradient-warning-soft); }
 
 .stat-card-value {
   font-size: 20px;
   font-weight: 600;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   color: var(--text-1);
 }
 
@@ -1481,7 +1481,7 @@ watch(tableData, () => {
 
 .stat-card-icon {
   font-size: 28px;
-  color: rgba(0, 0, 0, 0.15);
+  color: color-mix(in srgb, var(--text-1) 15%, transparent);
 }
 
 
@@ -1544,7 +1544,7 @@ watch(tableData, () => {
 
 .detail-perm-tags :deep(.ant-tag) {
   margin-inline-end: 0;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
 }
 
@@ -1620,7 +1620,7 @@ watch(tableData, () => {
   gap: 12px;
   padding: 10px 12px;
   border: 1px solid var(--border-subtle);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: var(--surface-sunken);
 }
 .role-detail__title {
@@ -1640,7 +1640,7 @@ watch(tableData, () => {
 .role-detail__code {
   font-size: 12px;
   color: var(--text-3);
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
 }
 .role-detail__card {
   margin-bottom: 0;
@@ -1659,7 +1659,7 @@ watch(tableData, () => {
   flex: 1;
   min-width: 0;
   padding: 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--surface-sunken);
   text-align: center;
 }
@@ -1685,7 +1685,7 @@ watch(tableData, () => {
 
 /* 选中行高亮：vxe 渲染的 tr 不带本组件 scoped 属性，故用 :deep + 运行时打类（见 markSelectedRow） */
 .role-management :deep(tr.role-row--active) > td {
-  background: #e6f4ff !important;
+  background: #eef3ff !important;
 }
 
 </style>

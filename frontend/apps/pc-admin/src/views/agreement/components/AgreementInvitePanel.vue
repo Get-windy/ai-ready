@@ -499,7 +499,7 @@ watch(() => props.agreementId, reload)
 <style scoped>
 .ainv-alert { margin-bottom: 10px; }
 .ainv-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
-.ainv-hint { font-size: 12px; color: #d46b08; }
+.ainv-hint { font-size: 12px; color: var(--warning-600); }
 .ainv-card { margin-bottom: 12px; }
 .ainv-table { margin-top: 4px; }
 .ainv-muted { font-size: 12px; color: var(--text-3); line-height: 1.6; }
@@ -508,7 +508,7 @@ watch(() => props.agreementId, reload)
 .ainv-code { font-family: Consolas, Monaco, monospace; letter-spacing: 2px; width: 220px; }
 .ainv-qr-note {
   margin-top: 10px; font-size: 12px; color: #8c4a1f; line-height: 1.7;
-  background: var(--warning-50); border: 1px solid #ffd591; border-radius: 4px; padding: 6px 8px;
+  background: var(--warning-50); border: 1px solid color-mix(in srgb, var(--warning-500) 35%, transparent); border-radius: var(--radius-xs); padding: 6px 8px;
 }
 .ainv-usage { margin-top: 8px; font-size: 12px; color: var(--text-2); line-height: 1.7; }
 .ainv-form :deep(.ant-form-item) { margin-bottom: 12px; }

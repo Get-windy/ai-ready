@@ -1074,7 +1074,7 @@ onMounted(() => {
 <style scoped>
 .query-scheme-wrap { display: flex; align-items: center; gap: 2px; }
 .quick-dates :deep(.ant-btn) { font-size: 13px; padding: 2px 8px; }
-.quick-dates :deep(.ant-btn-primary) { color: #fff; background: #ff7a45; border-color: #ff7a45; }
+.quick-dates :deep(.ant-btn-primary) { color: #fff; background: var(--accent-orange-700); border-color: var(--accent-orange-700); }
 .search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-container > .search-grid { max-height: 120px; overflow: hidden; }
 .search-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; align-items: center; }
@@ -1088,7 +1088,7 @@ onMounted(() => {
 .search-action-group .search-field-item { width: auto; flex: 0 0 auto; margin-right: 8px; }
 .search-action-group .search-field-item:last-child { margin-right: 0; }
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-.currency-value { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-variant-numeric: tabular-nums; }
+.currency-value { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),
 :deep(.ant-select-single.ant-select-sm .ant-select-selector),

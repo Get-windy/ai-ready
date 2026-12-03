@@ -485,7 +485,7 @@ onMounted(async () => {
 .param-card {
   background: var(--surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   margin-bottom: 12px;
 }
 
@@ -524,7 +524,7 @@ onMounted(async () => {
 
 .param-card__body {
   padding: 4px 16px 12px;
-  border-top: 1px solid #f5f5f5;
+  border-top: 1px solid #eef2f7;
 }
 
 /* 配置行：左侧配置名 + 右侧控件（卡片自身的那一行；子项/孙项的行样式在 ParamNodeRow 里） */

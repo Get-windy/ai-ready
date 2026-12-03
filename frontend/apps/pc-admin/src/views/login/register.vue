@@ -158,13 +158,13 @@ const handleRegister = async () => {
   justify-content: center;
   align-items: center;
   min-height: 100vh;
-  background: linear-gradient(135deg, var(--brand-500) 0%, var(--brand-600) 100%);
+  background: var(--brand-gradient);
 }
 
 .register-card {
   width: 400px;
   padding: 20px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--shadow-popover);
 }
 
 .register-title {
@@ -202,7 +202,7 @@ const handleRegister = async () => {
   align-items: center;
   gap: 2px;
   padding: 1px 4px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   background: var(--surface-sunken);
 }
 .shortcut-hint kbd {
@@ -212,13 +212,13 @@ const handleRegister = async () => {
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
-  border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  border-radius: var(--radius-xs);
+  box-shadow: var(--shadow-xs);
   line-height: 18px;
 }
 

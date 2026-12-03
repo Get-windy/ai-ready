@@ -321,7 +321,7 @@ onActivated(load)
 .header-card {
   margin: 12px;
   background: var(--surface);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   padding: 16px;
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
 
@@ -367,7 +367,7 @@ onActivated(load)
 .action-panel {
   margin: 16px 12px 0;
   background: var(--surface);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   padding: 14px;
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
 
@@ -388,7 +388,7 @@ onActivated(load)
 .closed-tip {
   margin: 16px 12px 0;
   padding: 12px 14px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: rgba(47, 107, 255, 0.06);
   font-size: 13px;
   color: var(--text-2);

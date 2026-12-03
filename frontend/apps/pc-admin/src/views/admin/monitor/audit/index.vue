@@ -127,7 +127,7 @@
                   <a-statistic
                     title="审计日志总数"
                     :value="stats.total"
-                    :value-style="{ color: '#1677ff' }"
+                    :value-style="{ color: '#2f6bff' }"
                   />
                 </a-card>
               </a-col>
@@ -140,7 +140,7 @@
                   <a-statistic
                     title="成功操作"
                     :value="stats.successCount"
-                    :value-style="{ color: '#52c41a' }"
+                    :value-style="{ color: '#12823c' }"
                   />
                 </a-card>
               </a-col>
@@ -153,7 +153,7 @@
                   <a-statistic
                     title="失败操作"
                     :value="stats.failureCount"
-                    :value-style="{ color: '#ff4d4f' }"
+                    :value-style="{ color: '#d93a3f' }"
                   />
                 </a-card>
               </a-col>
@@ -684,6 +684,6 @@ onMounted(() => {
 .detail-alert { margin-bottom: 8px; }
 .json-block { margin-top: 12px; }
 .json-block__title { font-size: 13px; color: var(--text-2); margin-bottom: 4px; }
-.json-block__pre { max-height: 220px; overflow: auto; background: var(--surface-sunken); padding: 8px; border-radius: 4px; margin: 0; font-size: 12px; }
+.json-block__pre { max-height: 220px; overflow: auto; background: var(--surface-sunken); padding: 8px; border-radius: var(--radius-xs); margin: 0; font-size: 12px; }
 .json-block__empty { font-size: 12px; color: var(--text-4); }
 </style>

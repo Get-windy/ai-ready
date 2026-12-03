@@ -1010,7 +1010,7 @@ onUnmounted(() => {
 .active-row { display: flex; align-items: center; gap: 4px; }
 .action-add-btn { color: var(--brand-500); padding: 0; font-size: 14px; }
 .action-del-btn { color: var(--danger-500); padding: 0; font-size: 14px; }
-.positive { color: #3f8600; font-weight: 600; }
+.positive { color: var(--success-600); font-weight: 600; }
 .negative { color: var(--danger-500); font-weight: 600; }
 .remark-section { padding: 4px 0; }
 .remark-row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }

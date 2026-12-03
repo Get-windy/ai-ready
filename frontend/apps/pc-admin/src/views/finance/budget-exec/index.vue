@@ -583,9 +583,9 @@ function formatRate(v: any): string {
 }
 function rateColor(v: any): string {
   const n = Number(v) || 0
-  if (n > 100) return '#ff4d4f'
-  if (n >= 90) return '#faad14'
-  return '#52c41a'
+  if (n > 100) return '#d93a3f'
+  if (n >= 90) return '#b45309'
+  return '#12823c'
 }
 function rateClass(v: any): string {
   const n = Number(v) || 0
@@ -870,15 +870,15 @@ onUnmounted(() => {
   align-items: center;
   width: 100%;
   border: 1px solid var(--border-default);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface);
 }
 .search-select-wrap:hover {
-  border-color: #4096ff;
+  border-color: #6d8eff;
 }
 .search-select-label {
   font-size: 13px;
-  color: rgba(0, 0, 0, 0.65);
+  color: var(--text-2);
   white-space: nowrap;
   flex-shrink: 0;
   padding-left: 8px;
@@ -933,7 +933,7 @@ onUnmounted(() => {
   font-weight: 600;
 }
 .text-muted {
-  color: rgba(0, 0, 0, 0.35);
+  color: var(--text-4);
 }
 
 .detail-desc {
@@ -942,18 +942,18 @@ onUnmounted(() => {
 .warn-banner {
   margin-bottom: 16px;
   padding: 8px 12px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   font-size: 13px;
 }
 .warn-banner.is-over {
   background: var(--danger-50);
-  border: 1px solid #ffccc7;
+  border: 1px solid color-mix(in srgb, var(--danger-500) 28%, transparent);
   color: var(--danger-600);
 }
 .warn-banner.is-warn {
   background: var(--warning-50);
-  border: 1px solid #ffe58f;
-  color: #d48806;
+  border: 1px solid color-mix(in srgb, var(--warning-500) 35%, transparent);
+  color: var(--warning-600);
 }
 .drawer-section-title {
   font-size: 13px;
@@ -963,7 +963,7 @@ onUnmounted(() => {
 .drawer-section-tip {
   font-weight: 400;
   font-size: 12px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--text-3);
   margin-left: 8px;
 }
 

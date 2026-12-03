@@ -898,7 +898,7 @@ onUnmounted(() => {
 }
 
 .login-box {
-  background: var(--surface);
+  background: var(--surface-raised);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-2xl);
   box-shadow: var(--shadow-float);
@@ -994,19 +994,20 @@ onUnmounted(() => {
   width: 120px;
   height: 40px;
   border: 1px solid var(--border-default);
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   cursor: pointer;
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
   background: transparent;
-  transition: all 0.3s;
+  transition: border-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
 }
 
 .captcha-image:hover {
   border-color: var(--brand-500);
-  transform: scale(1.02);
+  box-shadow: var(--focus-ring);
 }
 
 .captcha-image img {
@@ -1184,7 +1185,7 @@ onUnmounted(() => {
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   cursor: pointer;
   transition: all 0.2s;
 }
@@ -1221,7 +1222,7 @@ onUnmounted(() => {
   text-align: left;
   background: var(--surface);
   border: 1px solid var(--border-default);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   cursor: pointer;
   transition: all 0.2s;
 }
@@ -1249,7 +1250,7 @@ onUnmounted(() => {
   font-size: 12px;
   color: var(--brand-500);
   background: var(--brand-50);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 /* 响应式设计 */
@@ -1280,14 +1281,15 @@ onUnmounted(() => {
 /* 输入框样式优化 */
 :deep(.ant-input-affix-wrapper),
 :deep(.ant-input) {
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   padding: 10px 12px;
 }
 
-:deep(.ant-input-affix-wrapper:focus),
+:deep(.ant-input-affix-wrapper-focused),
+:deep(.ant-input-affix-wrapper:focus-within),
 :deep(.ant-input:focus) {
   border-color: var(--brand-500);
-  box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.1);
+  box-shadow: var(--focus-ring);
 }
 
 :deep(.ant-form-item-explain-error) {
@@ -1309,7 +1311,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 2px;
   padding: 1px 4px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   background: var(--surface-sunken);
 }
 .shortcut-hint kbd {
@@ -1319,13 +1321,13 @@ onUnmounted(() => {
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
-  border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  border-radius: var(--radius-xs);
+  box-shadow: var(--shadow-xs);
   line-height: 18px;
 }
 

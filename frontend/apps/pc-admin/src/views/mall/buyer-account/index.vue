@@ -249,7 +249,7 @@
                     v-if="record.status !== 1"
                     type="link"
                     size="small"
-                    style="color: #52c41a"
+                    style="color: var(--success-600)"
                     @click="handleUnlock(record as ShopUser)"
                   >
                     解锁

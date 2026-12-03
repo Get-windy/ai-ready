@@ -26,7 +26,7 @@
             <a-badge
               :count="stat.alertCount"
               :offset="[-4, 4]"
-              :number-style="{ backgroundColor: '#ff4d4f' }"
+              :number-style="{ backgroundColor: '#d93a3f' }"
             >
               <a-button
                 v-if="isButtonEnabled('alerts')"
@@ -690,8 +690,8 @@ const mapMarkers = computed(() => {
     const first = pts[0]
     const last = pts[pts.length - 1]
     return [
-      { lat: Number(first.lat), lng: Number(first.lng), label: '起点', color: '#52c41a' },
-      { lat: Number(last.lat), lng: Number(last.lng), label: '终点', color: '#f5222d' },
+      { lat: Number(first.lat), lng: Number(first.lng), label: '起点', color: '#12823c' },
+      { lat: Number(last.lat), lng: Number(last.lng), label: '终点', color: '#d93a3f' },
     ]
   }
   return allRiderMarkers.value
@@ -705,7 +705,7 @@ const allRiderMarkers = computed(() =>
       lat: Number(r.lat),
       lng: Number(r.lng),
       label: r.riderName || String(r.riderId),
-      color: r.online ? '#52c41a' : '#8c8c8c',
+      color: r.online ? '#12823c' : '#5b6a80',
     })))
 
 function toggleReplay() {
@@ -1014,10 +1014,10 @@ onBeforeUnmount(() => {
 }
 .stat-item { display: flex; align-items: baseline; gap: 6px; }
 .stat-label { font-size: 12px; color: var(--text-3); }
-.stat-value { font-size: 16px; font-weight: 600; color: #262626; }
-.stat-ok { color: #389e0d; }
-.stat-warn { color: #d46b08; }
-.stat-danger { color: #cf1322; }
+.stat-value { font-size: 16px; font-weight: 600; color: var(--text-1); }
+.stat-ok { color: var(--success-600); }
+.stat-warn { color: var(--warning-600); }
+.stat-danger { color: var(--danger-600); }
 .stat-muted { color: var(--text-3); }
 .online-tip { margin-left: auto; font-size: 12px; color: var(--text-3); }
 
@@ -1034,11 +1034,11 @@ onBeforeUnmount(() => {
 .detail-tabs :deep(.ant-tabs-nav) { margin-bottom: 4px; }
 
 .sub-text { font-size: 12px; color: var(--text-3); margin-left: 4px; }
-.speed-abnormal { color: #cf1322; font-weight: 600; }
+.speed-abnormal { color: var(--danger-600); font-weight: 600; }
 .auto-refresh { display: inline-flex; align-items: center; gap: 6px; }
 .auto-refresh-text { font-size: 12px; color: var(--text-3); }
 .stream-state { font-size: 12px; white-space: nowrap; }
-.stream-on { color: #389e0d; }
+.stream-on { color: var(--success-600); }
 .stream-off { color: var(--text-3); }
 
 :deep(.ant-input-sm),

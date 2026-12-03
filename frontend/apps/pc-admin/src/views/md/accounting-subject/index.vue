@@ -581,11 +581,11 @@ onUnmounted(() => {
 /* ── 橙色新增按钮（资料模块统一） ── */
 .btn-add {
   background: var(--accent-orange) !important;
-  border-color: #ff6b35 !important;
+  border-color: var(--accent-orange-700) !important;
 }
 .btn-add:hover {
   background: var(--accent-orange-600) !important;
-  border-color: #e55a2b !important;
+  border-color: var(--accent-orange-600) !important;
 }
 
 /* ── 查询区 ── */
@@ -670,7 +670,7 @@ onUnmounted(() => {
 }
 .category-node.active {
   background: #fff3e0;
-  color: #d46b08;
+  color: var(--warning-600);
 }
 .cat-icon {
   color: var(--warning-500);

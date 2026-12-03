@@ -1746,7 +1746,7 @@ watch(() => filteredItems.value.length, (len) => {
 
 .doc-no { font-size: 13px; color: var(--text-1); }
 .mono {
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 .amount-red { color: var(--danger-500); font-weight: 500; }
@@ -1757,7 +1757,7 @@ watch(() => filteredItems.value.length, (len) => {
   font-size: 18px;
   font-weight: 600;
   color: var(--text-1);
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
+  font-family: var(--font-mono);
 }
 .summary-item.total .summary-value { color: var(--danger-500); }
 

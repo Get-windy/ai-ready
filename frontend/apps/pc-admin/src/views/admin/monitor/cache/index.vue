@@ -97,7 +97,7 @@
                 :value="status?.hitRate ?? 0"
                 :formatter="statOne"
                 :suffix="status?.hitRate == null ? undefined : '%'"
-                :value-style="{ color: (status?.hitRate ?? 0) > 80 ? '#52c41a' : '#faad14' }"
+                :value-style="{ color: (status?.hitRate ?? 0) > 80 ? '#12823c' : '#b45309' }"
               />
             </a-card>
           </a-col>
@@ -111,7 +111,7 @@
                 title="过期键"
                 :value="status?.expiredKeys ?? 0"
                 :formatter="statInt"
-                :value-style="{ color: '#faad14' }"
+                :value-style="{ color: '#b45309' }"
               />
             </a-card>
           </a-col>
@@ -151,7 +151,7 @@
                 title="淘汰键"
                 :value="status?.evictedKeys ?? 0"
                 :formatter="statInt"
-                :value-style="{ color: (status?.evictedKeys ?? 0) > 0 ? '#ff4d4f' : undefined }"
+                :value-style="{ color: (status?.evictedKeys ?? 0) > 0 ? '#d93a3f' : undefined }"
               />
             </a-card>
           </a-col>
@@ -755,7 +755,7 @@ onMounted(fetchCacheStatus)
   display: flex;
   flex-direction: column;
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
 }
 .region-toolbar {

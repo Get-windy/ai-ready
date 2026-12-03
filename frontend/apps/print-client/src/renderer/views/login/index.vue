@@ -98,7 +98,7 @@ const handleKeydown = (e: KeyboardEvent) => {
       <div class="login-header">
         <div class="login-logo">
           <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
-            <rect width="48" height="48" rx="12" fill="var(--brand-500)"/>
+            <rect width="48" height="48" rx="12" style="fill: var(--brand-500)"/>
             <path d="M14 24l6 6 14-14" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </div>
@@ -205,7 +205,7 @@ const handleKeydown = (e: KeyboardEvent) => {
   height: 100vh;
   /* dvh 回退：Electron/Chromium 下跟随窗口真实可视高度 */
   height: 100dvh;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: var(--brand-gradient);
   -webkit-app-region: drag;
 }
 
@@ -213,7 +213,7 @@ const handleKeydown = (e: KeyboardEvent) => {
   width: 400px;
   padding: 40px;
   background: var(--surface);
-  border-radius: 16px;
+  border-radius: var(--radius-xl);
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
   -webkit-app-region: no-drag;
 }
@@ -262,7 +262,7 @@ const handleKeydown = (e: KeyboardEvent) => {
   height: 40px;
   padding: 0 12px;
   border: 1px solid var(--border-default);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   font-size: 14px;
   color: var(--text-1);
   outline: none;
@@ -331,7 +331,7 @@ const handleKeydown = (e: KeyboardEvent) => {
   background: linear-gradient(135deg, var(--brand-500), var(--brand-600));
   color: #fff;
   border: none;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   font-size: 16px;
   font-weight: 600;
   cursor: pointer;

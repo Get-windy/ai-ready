@@ -339,6 +339,6 @@ onBeforeUnmount(() => {
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .cell-empty { color: var(--text-4); }
 .level-active { color: var(--success-500); }
-.level-normal { color: #fa8c16; }
+.level-normal { color: var(--warning-600); }
 .level-silent { color: var(--text-3); }
 </style>

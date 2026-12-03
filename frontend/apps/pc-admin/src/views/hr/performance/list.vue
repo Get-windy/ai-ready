@@ -1039,12 +1039,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 .score-value { font-weight: 600; }
 .score-high { color: var(--success-500); }
 .score-mid { color: var(--brand-500); }
-.score-low { color: #fa8c16; }
+.score-low { color: var(--warning-600); }
 
 .form-hint { margin-top: 4px; font-size: 12px; color: var(--text-3); line-height: 1.4; }
 
-.btn-add { background: #ff6b35 !important; border-color: #ff6b35 !important; }
-.btn-add:hover { background: #e55a2b !important; border-color: #e55a2b !important; }
+.btn-add { background: var(--accent-orange-700) !important; border-color: var(--accent-orange-700) !important; }
+.btn-add:hover { background: var(--accent-orange-800) !important; border-color: var(--accent-orange-600) !important; }
 
 /* ── 紧凑尺寸覆盖：28px 输入框 ── */
 :deep(.ant-input-sm),

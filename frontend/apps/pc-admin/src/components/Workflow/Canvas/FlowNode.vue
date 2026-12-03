@@ -94,7 +94,7 @@
           :rx="nodeStyle.borderRadius + 2"
           :ry="nodeStyle.borderRadius + 2"
           fill="none"
-          stroke="#1890ff"
+          stroke="#2f6bff"
           stroke-width="2"
           stroke-dasharray="5,3"
         />
@@ -105,7 +105,7 @@
           :cx="point.x"
           :cy="point.y"
           r="4"
-          fill="#1890ff"
+          fill="#2f6bff"
           stroke="#ffffff"
           stroke-width="2"
           class="resize-handle"
@@ -153,7 +153,7 @@
     >
       <circle
         r="6"
-        fill="#1890ff"
+        fill="#2f6bff"
         stroke="#ffffff"
         stroke-width="2"
         class="port-dot"
@@ -178,7 +178,7 @@
     >
       <circle
         r="6"
-        fill="#52c41a"
+        fill="#12823c"
         stroke="#ffffff"
         stroke-width="2"
         class="port-dot"

@@ -1954,8 +1954,8 @@ function confirmPermDiff(added: string[], removed: string[]): Promise<boolean> {
       title: '确认权限变更',
       width: 520,
       content: h('div', [
-        added.length ? renderBlock('新增', added, '#389e0d') : null,
-        removed.length ? renderBlock('移除', removed, '#cf1322') : null,
+        added.length ? renderBlock('新增', added, '#12823c') : null,
+        removed.length ? renderBlock('移除', removed, '#b3262b') : null,
       ]),
       okText: '确认保存',
       cancelText: '再检查一下',
@@ -2322,7 +2322,7 @@ onMounted(() => {
   padding: 8px 10px;
   margin-bottom: 6px;
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 .template-item:hover { background: var(--surface-sunken); border-color: var(--border-default); }
 .template-item__name { font-weight: 600; }
@@ -2383,7 +2383,7 @@ onMounted(() => {
 .overview-card {
   padding: 12px;
   border: 1px solid var(--border-subtle);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: var(--surface-sunken);
 }
 .overview-card__value {
@@ -2454,7 +2454,7 @@ onMounted(() => {
   width: 190px;
   flex-shrink: 0;
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 8px;
   display: flex;
   flex-direction: column;
@@ -2486,7 +2486,7 @@ onMounted(() => {
   font-size: 13px;
   font-weight: 600;
   color: var(--text-1);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
 }
 .perm-matrix__domain-head:hover {
@@ -2504,14 +2504,14 @@ onMounted(() => {
   padding: 5px 8px;
   font-size: 13px;
   color: var(--text-1);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
 }
 .perm-matrix__modules li:hover {
   background: var(--surface-sunken);
 }
 .perm-matrix__modules li.active {
-  background: #e6f4ff;
+  background: #eef3ff;
   color: var(--brand-500);
   font-weight: 600;
 }
@@ -2552,7 +2552,7 @@ onMounted(() => {
   flex: 1;
   overflow: auto;
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   max-height: 420px;
 }
 .perm-matrix__table {
@@ -2606,7 +2606,7 @@ onMounted(() => {
   width: 62px;
 }
 .perm-matrix__none {
-  color: #d9d9d9;
+  color: var(--border-strong);
 }
 .perm-matrix__cell {
   display: inline-flex;
@@ -2640,7 +2640,7 @@ onMounted(() => {
 .perm-matrix__stale-hint {
   margin-left: 12px;
   font-size: 12px;
-  color: #d48806;
+  color: var(--warning-600);
   cursor: help;
 }
 .perm-matrix__empty {

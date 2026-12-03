@@ -163,7 +163,7 @@
                 v-permission="'print:template:publish'"
                 type="link"
                 size="small"
-                :style="{ color: '#52c41a' }"
+                :style="{ color: '#12823c' }"
                 @click="handlePublish(record)"
               >
                 发布
@@ -1383,7 +1383,7 @@ const handleCopy = (record: PrintTemplateVO) => {
   const inputStyle = {
     width: '100%',
     padding: '4px 11px',
-    border: '1px solid #d9d9d9',
+    border: '1px solid #cbd5e1',
     borderRadius: '4px',
     height: '32px',
     fontSize: '14px',
@@ -1603,7 +1603,7 @@ defineExpose({ handleQuery: fetchData })
   font-size: 12px;
   color: var(--text-3);
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface-sunken);
   user-select: none;
 }
@@ -1615,7 +1615,7 @@ defineExpose({ handleQuery: fetchData })
   font-size: 12px;
   color: var(--brand-500);
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--brand-50);
 }
 
@@ -1648,7 +1648,7 @@ defineExpose({ handleQuery: fetchData })
   line-height: 1.6;
   background: var(--surface-sunken);
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   white-space: pre-wrap;
   word-break: break-all;
 }
@@ -1705,13 +1705,13 @@ defineExpose({ handleQuery: fetchData })
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
   border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  box-shadow: 0 1px 0 #cbd5e1;
   line-height: 18px;
 }
 

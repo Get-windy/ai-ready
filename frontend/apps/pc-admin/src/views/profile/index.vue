@@ -471,15 +471,15 @@ const preferenceForm = reactive<PreferenceSettings>({
   language: 'zh-CN',
   theme: 'light',
   layoutMode: 'side',
-  primaryColor: '#1890ff',
+  primaryColor: '#2f6bff',
   tagsView: true,
   fixedHeader: true,
   sidebarLogo: true
 })
 
 const presetColors = [
-  '#1890ff', '#f5222d', '#fa541c', '#faad14',
-  '#13c2c2', '#52c41a', '#2f54eb', '#722ed1'
+  '#2f6bff', '#d93a3f', '#c2410c', '#b45309',
+  '#0f766e', '#12823c', '#2f54eb', '#5b4ce0'
 ]
 
 const selectPrimaryColor = (color: string) => {
@@ -726,7 +726,7 @@ defineExpose({ handleQuery: fetchProfile })
   font-size: 12px;
   color: var(--text-3);
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface-sunken);
   user-select: none;
 }
@@ -774,7 +774,7 @@ defineExpose({ handleQuery: fetchProfile })
 .color-block {
   width: 24px;
   height: 24px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
   border: 2px solid transparent;
   transition: all 0.3s;
@@ -834,13 +834,13 @@ defineExpose({ handleQuery: fetchProfile })
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
   border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  box-shadow: 0 1px 0 #cbd5e1;
   line-height: 18px;
 }
 

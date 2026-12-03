@@ -192,8 +192,8 @@ function handleSaveAndNew() {
   height: 85vh;
   height: 85dvh;
   background: var(--surface);
-  border-radius: 8px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-float);
   display: flex;
   flex-direction: column;
   overflow: hidden;

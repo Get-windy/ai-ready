@@ -291,7 +291,7 @@ const onPaymentPopupClosed = () => {
     
     <div v-if="order" class="detail-content">
       <div class="status-section">
-        <Steps :active="getStepActive()" active-color="#07c160">
+        <Steps :active="getStepActive()" active-color="#16a34a">
           <Step>提交订单</Step>
           <Step>付款成功</Step>
           <Step>商品发货</Step>
@@ -521,7 +521,7 @@ const onPaymentPopupClosed = () => {
     .item-image-empty {
       width: 60px;
       height: 60px;
-      border-radius: 4px;
+      border-radius: var(--radius-xs);
       background: var(--surface-hover);
       display: flex;
       align-items: center;
@@ -616,7 +616,7 @@ const onPaymentPopupClosed = () => {
     margin-top: 16px;
     padding: 12px;
     background: var(--surface-sunken);
-    border-radius: 8px;
+    border-radius: var(--radius-control);
 
     .pay-tips-title {
       font-size: 14px;

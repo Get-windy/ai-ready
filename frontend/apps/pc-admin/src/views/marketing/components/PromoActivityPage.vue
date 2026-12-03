@@ -1014,11 +1014,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 .field-help { margin-left: 4px; color: #b0b0b0; font-size: 12px; }
 .btn-add {
   background: var(--accent-orange) !important;
-  border-color: #ff6b35 !important;
+  border-color: var(--accent-orange-700) !important;
 }
 .btn-add:hover {
   background: var(--accent-orange-600) !important;
-  border-color: #e55a2b !important;
+  border-color: var(--accent-orange-600) !important;
 }
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),

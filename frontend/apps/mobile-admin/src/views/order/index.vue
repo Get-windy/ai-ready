@@ -269,8 +269,8 @@ export default {
 :deep(.order-icon) {
   width: 40px;
   height: 40px;
-  border-radius: 8px;
-  background: #e8f4ff;
+  border-radius: var(--radius-control);
+  background: var(--brand-50);
   display: flex;
   align-items: center;
   justify-content: center;

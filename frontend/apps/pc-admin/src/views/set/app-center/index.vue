@@ -523,7 +523,7 @@ const SYS_STATUS_MAP: Record<number, { label: string; color: string }> = {
 }
 
 /** 固定色板，按模块编码哈希取色（不使用随机色，保证同一模块颜色稳定） */
-const COLOR_PALETTE = ['#1890ff', '#52c41a', '#faad14', '#f5222d', '#722ed1', '#13c2c2', '#eb2f96', '#fa8c16']
+const COLOR_PALETTE = ['#2f6bff', '#12823c', '#b45309', '#d93a3f', '#5b4ce0', '#0f766e', '#eb2f96', '#c2410c']
 
 const filteredModules = computed(() => {
   const kw = keyword.value.trim().toLowerCase()
@@ -787,7 +787,7 @@ onMounted(loadAll)
 
 <style scoped>
 .app-center { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 12px; }
-.section-card { border-radius: 8px; }
+.section-card { border-radius: var(--radius-lg); }
 .block-alert { margin-bottom: 12px; }
 .title-count { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--text-3); }
 .sub-divider { margin: 16px 0 12px; font-size: 13px; color: var(--text-2); }
@@ -797,13 +797,13 @@ onMounted(loadAll)
 .quota-item { padding: 4px 0; }
 .quota-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; margin-bottom: 4px; }
 .quota-label { color: var(--text-3); }
-.quota-value { color: #262626; font-weight: 600; }
+.quota-value { color: var(--text-1); font-weight: 600; }
 
 /* 功能模块卡 */
-.module-card { height: 100%; border: 1px solid var(--border-subtle); border-radius: 8px; padding: 12px; background: var(--surface); }
+.module-card { height: 100%; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); padding: 12px; background: var(--surface); }
 .module-card.is-off { background: var(--surface-sunken); }
 .module-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
-.module-icon { width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: bold; color: #fff; flex-shrink: 0; }
+.module-icon { width: 40px; height: 40px; border-radius: var(--radius-lg); display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: bold; color: #fff; flex-shrink: 0; }
 .module-title { min-width: 0; flex: 1; }
 .module-name { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .module-code { margin-top: 4px; }
@@ -813,14 +813,14 @@ onMounted(loadAll)
 .module-desc { font-size: 12px; color: var(--text-3); line-height: 1.5; }
 
 /* 「短信及其他」能力入口 */
-.cap-card { border: 1px solid var(--border-subtle); border-radius: 8px; padding: 16px 12px; text-align: center; cursor: pointer; transition: all .2s; }
-.cap-card:hover { border-color: var(--brand-500); box-shadow: 0 2px 8px rgba(0, 0, 0, .09); }
+.cap-card { border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); padding: 16px 12px; text-align: center; cursor: pointer; transition: all .2s; }
+.cap-card:hover { border-color: var(--brand-500); box-shadow: var(--shadow-card); }
 .cap-icon { font-size: 24px; color: var(--brand-500); }
 .cap-name { margin-top: 8px; font-size: 13px; font-weight: 600; }
 .cap-path { margin-top: 2px; font-size: 12px; color: var(--text-4); word-break: break-all; }
 
 /* 套餐卡（只读） */
-.pkg-card { height: 100%; border: 1px solid var(--border-subtle); border-radius: 8px; padding: 12px; }
+.pkg-card { height: 100%; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); padding: 12px; }
 .pkg-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .pkg-name { font-size: 15px; font-weight: 600; }
 .pkg-meta { display: flex; flex-direction: column; gap: 4px; color: var(--text-2); font-size: 13px; }

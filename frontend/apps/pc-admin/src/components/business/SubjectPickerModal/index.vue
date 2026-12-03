@@ -236,7 +236,7 @@ watch(() => props.open, (v) => {
   height: 380px;
   overflow: auto;
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 6px 8px;
 }
 .subject-code {

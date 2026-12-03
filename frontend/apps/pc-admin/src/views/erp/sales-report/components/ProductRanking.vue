@@ -370,7 +370,7 @@ const initChart = () => {
       { type: 'value', name: '销量' }
     ],
     series: [
-      { name: '销售总额', type: 'bar', data: amounts, itemStyle: { color: 'var(--brand-500)' } },
+      { name: '销售总额', type: 'bar', data: amounts, itemStyle: { color: '#2f6bff' } },
       { name: '销量', type: 'line', yAxisIndex: 1, data: volumes, itemStyle: { color: CHART_COLORS.success } }
     ]
   })
@@ -437,10 +437,10 @@ defineExpose({ handleQuery, printData })
 
 .summary-card {
   background: linear-gradient(135deg, var(--card-color), color-mix(in srgb, var(--card-color) 70%, #fff));
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   padding: 16px 20px;
   color: #fff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--shadow-card);
 }
 
 .summary-card-title {
@@ -450,7 +450,7 @@ defineExpose({ handleQuery, printData })
 }
 
 .summary-card-value {
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
+  font-family: var(--font-mono);
   font-size: 24px;
   font-weight: 600;
 }
@@ -484,14 +484,14 @@ defineExpose({ handleQuery, printData })
 
 
 .amount-cell {
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   color: var(--danger-500);
   font-weight: 500;
 }
 
 .number-cell {
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 

@@ -285,7 +285,7 @@ const doSubmit = async () => {
 
 .task-brief {
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   padding: 12px;
   margin-bottom: 12px;
 
@@ -310,7 +310,7 @@ const doSubmit = async () => {
 
 .signature-container {
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   padding: 8px;
 }
 

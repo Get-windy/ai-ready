@@ -565,7 +565,7 @@ onUnmounted(stopResize)
 .sc-grid-cell:hover,
 .sc-items th:hover,
 .sc-items td:hover {
-  outline: 1px dashed #91caff;
+  outline: 1px dashed #c2d3ff;
   outline-offset: -1px;
 }
 

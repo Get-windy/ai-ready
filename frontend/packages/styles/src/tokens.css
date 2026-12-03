@@ -27,23 +27,75 @@
   --brand-gradient: linear-gradient(135deg, #2f6bff 0%, #6d5ef8 55%, #14b8a6 120%);
   --brand-gradient-soft: linear-gradient(135deg, #eef3ff 0%, #f3f0ff 55%, #ecfdf8 100%);
 
+  /* ── 语义渐变：统计卡/图标底统一取这些，页面不再各写一套 AntD 3 色 ──
+   * soft = 浅底卡片；solid = 深色图标块（配白字/白图标）。
+   * 全部基于语义 token / color-mix，暗色主题自动跟随。 */
+  --gradient-brand-soft: linear-gradient(
+    135deg,
+    var(--brand-50) 0%,
+    color-mix(in srgb, var(--brand-500) 18%, var(--surface)) 100%
+  );
+  --gradient-success-soft: linear-gradient(
+    135deg,
+    var(--success-50) 0%,
+    color-mix(in srgb, var(--success-500) 20%, var(--surface)) 100%
+  );
+  --gradient-warning-soft: linear-gradient(
+    135deg,
+    var(--warning-50) 0%,
+    color-mix(in srgb, var(--warning-500) 22%, var(--surface)) 100%
+  );
+  --gradient-danger-soft: linear-gradient(
+    135deg,
+    var(--danger-50) 0%,
+    color-mix(in srgb, var(--danger-500) 18%, var(--surface)) 100%
+  );
+  --gradient-violet-soft: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent-violet) 8%, var(--surface)) 0%,
+    color-mix(in srgb, var(--accent-violet) 18%, var(--surface)) 100%
+  );
+  --gradient-neutral-soft: linear-gradient(
+    135deg,
+    var(--surface-sunken) 0%,
+    color-mix(in srgb, var(--border-strong) 35%, var(--surface)) 100%
+  );
+  --gradient-brand-solid: linear-gradient(135deg, var(--brand-500) 0%, var(--brand-700) 100%);
+  --gradient-success-solid: linear-gradient(135deg, var(--success-500) 0%, #15803d 100%);
+  --gradient-warning-solid: linear-gradient(135deg, var(--warning-500) 0%, var(--warning-600) 100%);
+  --gradient-danger-solid: linear-gradient(135deg, var(--danger-500) 0%, #991b1b 100%);
+  --gradient-violet-solid: linear-gradient(135deg, var(--accent-violet) 0%, #4c1d95 100%);
+  --gradient-orange-solid: linear-gradient(135deg, var(--accent-orange) 0%, var(--warning-600) 100%);
+
   /* ══════════ 语义色 ══════════ */
   --success-50: #ecfdf3;
   --success-500: #16a34a;
   --success-600: #12823c;
   --warning-50: #fff8e6;
   --warning-500: #f59e0b;
-  --warning-600: #d97706;
+
+  /* 文字级警告色：白底/浅灰底对比度 ≥4.5，图标与纯装饰仍可用 --warning-500 */
+  --warning-600: #b45309;
   --danger-50: #fff0f0;
-  --danger-500: #e5484d;
-  --danger-600: #c93a3f;
+
+  /* 500 同时用作「白字底色」与「白底文字」：取 #d93a3f，两个方向都 ≥4.5:1 */
+  --danger-500: #d93a3f;
+  --danger-600: #b3262b;
   --info-50: #f1f5f9;
   --info-500: #64748b;
   --info-600: #475569;
   --accent-teal: #14b8a6;
+  --accent-teal-700: #0f766e;
   --accent-violet: #6d5ef8;
+
+  /* 文字级紫/青：白底小字对比度 ≥4.5，装饰仍可用 500 档 */
+  --accent-violet-700: #5b4ce0;
   --accent-orange: #ff6b35;
   --accent-orange-600: #e55a2b;
+
+  /* 实心橙按钮专用：白字对比度 ≥4.5，仍保持橙色识别度 */
+  --accent-orange-700: #c2410c;
+  --accent-orange-800: #9a3412;
 
   /* ══════════ 中性色（亮色） ══════════ */
   --ink-950: #0b1220;
@@ -51,7 +103,9 @@
   --ink-800: #1e293b;
   --ink-700: #334155;
   --ink-600: #475569;
-  --ink-500: #64748b;
+
+  /* 由 #64748b 加深一档：12px 辅助文字在 --surface-sunken 上仍需 ≥4.5:1 */
+  --ink-500: #5b6a80;
   --ink-400: #94a3b8;
   --ink-300: #cbd5e1;
   --ink-200: #e2e8f0;
@@ -86,6 +140,9 @@
   --radius-xl: 18px;
   --radius-2xl: 24px;
   --radius-pill: 999px;
+
+  /* 控件圆角：按钮/输入框/下拉统一用这一档，避免 6/8/10 混用 */
+  --radius-control: 8px;
 
   /* ══════════ 间距 ══════════ */
   --space-1: 4px;
@@ -126,6 +183,12 @@
   --motion-slow: 320ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-emphasized: cubic-bezier(0.3, 0, 0, 1.1);
+
+  /* 键盘焦点环：只在 :focus-visible 使用，鼠标点击不出现 */
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--brand-500) 22%, transparent);
+
+  /* 半透明表面：顶栏/底栏毛玻璃统一取这一档 */
+  --surface-glass: color-mix(in srgb, var(--surface) 88%, transparent);
 
   /* ══════════ 层级 ══════════ */
   --z-sticky: 1020;

@@ -960,12 +960,12 @@ onUnmounted(() => {
 }
 .btn-add {
   background: var(--accent-orange) !important;
-  border-color: #ff6b35 !important;
+  border-color: var(--accent-orange-700) !important;
   color: #fff !important;
 }
 .btn-add:hover {
   background: var(--accent-orange-600) !important;
-  border-color: #e55a2b !important;
+  border-color: var(--accent-orange-600) !important;
 }
 .tree-cell {
   display: inline-flex;
@@ -1009,7 +1009,7 @@ onUnmounted(() => {
   height: 48px;
   object-fit: contain;
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .path-strip {
   padding: 6px 12px;

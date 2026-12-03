@@ -170,7 +170,7 @@ const handleSubmitOrder = async () => {
           :key="item.id"
           class="item-card"
         >
-          <img v-if="item.productImage" :src="item.productImage" class="item-image" />
+          <img v-if="item.productImage" :src="item.productImage" class="item-image" :alt="item.productName || '商品图片'" />
           <div v-else class="item-image item-image--empty">
             <van-icon name="photo-o" size="20" color="var(--text-4)" />
           </div>
@@ -268,7 +268,7 @@ const handleSubmitOrder = async () => {
     .item-image {
       width: 60px;
       height: 60px;
-      border-radius: 4px;
+      border-radius: var(--radius-xs);
       object-fit: cover;
     }
 

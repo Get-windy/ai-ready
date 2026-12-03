@@ -288,7 +288,7 @@ const getDifference = () => {
   margin-top: 16px;
   padding: 16px;
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
 
   .form-title {
     font-size: 16px;
@@ -312,7 +312,7 @@ const getDifference = () => {
     align-items: center;
     padding: 12px;
     background: var(--surface-sunken);
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     margin-top: 12px;
 
     .label {
@@ -345,7 +345,7 @@ const getDifference = () => {
 .item-list {
   margin: 16px;
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
 
   .list-title {
     padding: 12px;
@@ -384,7 +384,7 @@ const getDifference = () => {
     }
 
     &.difference {
-      background: #fff1e6;
+      background: var(--warning-50);
     }
 
     &:last-child {

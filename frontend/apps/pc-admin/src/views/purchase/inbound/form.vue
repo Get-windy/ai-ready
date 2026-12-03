@@ -321,7 +321,7 @@
           <a-form-item label="红冲原因" required>
             <a-input v-model:value="reverseReason" placeholder="请输入红冲原因" />
           </a-form-item>
-          <p style="color:#ff4d4f;font-size:12px;">
+          <p style="color:#d93a3f;font-size:12px;">
             红冲将生成一张负数入库单，冲减原单的库存和应付。确认执行？
           </p>
         </a-form>

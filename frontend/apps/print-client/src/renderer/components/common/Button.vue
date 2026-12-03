@@ -31,7 +31,7 @@ const emit = defineEmits<{
   justify-content: center;
   gap: 6px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   font-size: 14px;
   font-weight: 500;

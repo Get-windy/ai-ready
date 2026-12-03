@@ -58,11 +58,11 @@ const handleBannerClick = (url: string) => {
 <style lang="scss" scoped>
 .banner-swiper {
   margin: 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   overflow: hidden;
 
   :deep(.van-swipe) {
-    border-radius: 8px;
+    border-radius: var(--radius-control);
   }
 
   :deep(.van-swipe__indicators) {

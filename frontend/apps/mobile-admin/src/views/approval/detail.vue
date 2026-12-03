@@ -710,11 +710,11 @@ const onActionSelect = (action: any) => {
   color: #fff;
 
   &.approved {
-    background: linear-gradient(135deg, var(--success-500) 0%, #10b981 100%);
+    background: var(--gradient-success-solid);
   }
 
   &.rejected {
-    background: linear-gradient(135deg, var(--danger-500) 0%, #ef4444 100%);
+    background: var(--gradient-danger-solid);
   }
 
   .status-icon {
@@ -775,8 +775,8 @@ const onActionSelect = (action: any) => {
     color: var(--brand-500);
     margin-top: 4px;
     padding: 4px 8px;
-    background: #f0f7ff;
-    border-radius: 4px;
+    background: var(--brand-50);
+    border-radius: var(--radius-xs);
   }
 }
 
@@ -842,7 +842,7 @@ const onActionSelect = (action: any) => {
 
   .transfer-form {
     padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
-    border-top: 1px solid var(--border-1, #eef1f6);
+    border-top: 1px solid var(--border-subtle);
     background: var(--surface);
   }
 }

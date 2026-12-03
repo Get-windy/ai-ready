@@ -110,7 +110,7 @@ onUnmounted(() => {
 
 /* 内边距模式 */
 .page-container--padded {
-  padding: 16px;
+  padding: var(--space-4) var(--space-5);
 }
 
 /* ---- 顶部标题/面包屑 ---- */
@@ -119,10 +119,10 @@ onUnmounted(() => {
   justify-content: space-between;
   align-items: center;
   flex-shrink: 0;
-  padding: 14px 16px 10px;
+  padding: var(--space-4) var(--space-5) var(--space-2);
   /* 标题直接落在页面灰底上，不再单独铺一层白 */
   background: transparent;
-  min-height: 48px;
+  min-height: 56px;
 }
 
 .page-container__header-left {
@@ -132,11 +132,12 @@ onUnmounted(() => {
 }
 
 .page-container__title {
-  font-size: 18px;
-  font-weight: 600;
+  font-size: var(--font-size-h4);
+  font-weight: 650;
+  letter-spacing: var(--letter-spacing-tight);
   color: var(--text-1);
   margin: 0;
-  line-height: 1.4;
+  line-height: var(--line-height-tight);
 }
 
 .page-container__header-right {
@@ -149,11 +150,12 @@ onUnmounted(() => {
 /* ---- 搜索/筛选区 ---- */
 .page-container__filter {
   flex-shrink: 0;
-  padding: 12px 16px;
+  padding: var(--space-3) var(--space-4);
   background: var(--surface);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md, 8px);
-  margin: 0 16px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xs);
+  margin: 0 var(--space-5) var(--space-2);
 }
 
 /* ---- 核心内容区 ---- */
@@ -163,7 +165,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   min-height: 0; /* flex 子项收缩所需 */
-  padding-top: 5px; /* 与顶部保持5px间隙，同 CategoryListLayout 一致 */
+  padding-top: var(--space-2);
 }
 
 /* padded 模式已经有外层留白，内部区域不再重复缩进 */

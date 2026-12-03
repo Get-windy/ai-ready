@@ -33,7 +33,7 @@
               </a-space>
             </template>
             <template #diffQuantityCell="{ record }">
-              <span :style="{ color: (Number(record.receivedQuantity || 0) - Number(record.expectedQuantity || 0)) > 0 ? '#cf1322' : '#3878e8' }">
+              <span :style="{ color: (Number(record.receivedQuantity || 0) - Number(record.expectedQuantity || 0)) > 0 ? '#b3262b' : '#3878e8' }">
                 {{ formatQty(Number(record.receivedQuantity || 0) - Number(record.expectedQuantity || 0)) }}
               </span>
             </template>

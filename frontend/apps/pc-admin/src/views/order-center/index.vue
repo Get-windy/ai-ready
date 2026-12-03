@@ -466,7 +466,7 @@
               <span class="status-badge">
                 <span
                   class="status-dot"
-                  :style="{ backgroundColor: STATUS_COLORS[record.orderStatus] || '#999' }"
+                  :style="{ backgroundColor: STATUS_COLORS[record.orderStatus] || '#5b6a80' }"
                 />
                 <span>{{ getStatusText(record.orderStatus) }}</span>
               </span>
@@ -707,12 +707,12 @@ function debounceClick(key: string, fn: () => void, delay = 300) {
 
 const STATUS_COLORS: Record<number, string> = {
   0: '#999999',
-  1: '#fa8c16',
-  2: '#1890ff',
-  3: '#f5222d',
-  4: '#13c2c2',
-  5: '#52c41a',
-  6: '#d9d9d9'
+  1: '#c2410c',
+  2: '#2f6bff',
+  3: '#d93a3f',
+  4: '#0f766e',
+  5: '#12823c',
+  6: '#cbd5e1'
 }
 
 const STATUS_TEXTS: Record<number, string> = {
@@ -1601,7 +1601,7 @@ defineExpose({ handleQuery: fetchData })
   font-size: 12px;
   color: var(--text-3);
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface-sunken);
   user-select: none;
 }
@@ -1702,18 +1702,18 @@ defineExpose({ handleQuery: fetchData })
   display: flex;
   align-items: center;
   padding: 20px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   transition: all 0.3s ease;
   cursor: default;
 }
 .stat-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--shadow-popover);
 }
 .stat-card-icon {
   width: 48px;
   height: 48px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1731,7 +1731,7 @@ defineExpose({ handleQuery: fetchData })
   margin-bottom: 4px;
 }
 .stat-card-value {
-  font-family: 'SFMono-Regular', 'SF Mono', 'Fira Code', 'Monaco', 'Menlo', 'Consolas', monospace;
+  font-family: var(--font-mono);
   font-size: 28px;
   font-weight: 600;
   color: #fff;
@@ -1742,13 +1742,13 @@ defineExpose({ handleQuery: fetchData })
   background: linear-gradient(135deg, var(--brand-500) 0%, var(--brand-600) 100%);
 }
 .stat-card--blue {
-  background: linear-gradient(135deg, var(--brand-500) 0%, #096dd9 100%);
+  background: linear-gradient(135deg, var(--brand-500) 0%, #1f55e0 100%);
 }
 .stat-card--green {
-  background: linear-gradient(135deg, var(--success-500) 0%, #389e0d 100%);
+  background: var(--gradient-success-solid);
 }
 .stat-card--orange {
-  background: linear-gradient(135deg, #fa8c16 0%, #d46b08 100%);
+  background: var(--gradient-orange-solid);
 }
 
 /* ── 统计卡片骨架屏 ─────────────────────── */
@@ -1762,25 +1762,25 @@ defineExpose({ handleQuery: fetchData })
 .stat-skeleton-title {
   width: 50%;
   height: 12px;
-  background: linear-gradient(90deg, #f0f0f0 25%, #e8e8e8 50%, #f0f0f0 75%);
+  background: linear-gradient(90deg, var(--surface-sunken) 25%, var(--border-subtle) 50%, var(--surface-sunken) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.5s ease-in-out infinite;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .stat-skeleton-value {
   width: 35%;
   height: 22px;
-  background: linear-gradient(90deg, #f0f0f0 25%, #e8e8e8 50%, #f0f0f0 75%);
+  background: linear-gradient(90deg, var(--surface-sunken) 25%, var(--border-subtle) 50%, var(--surface-sunken) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.5s ease-in-out infinite;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 /* ── 骨架屏（表格）──────────────────────── */
 .skeleton-container {
   padding: 0;
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
 }
 .skeleton-table {
@@ -1798,10 +1798,10 @@ defineExpose({ handleQuery: fetchData })
 }
 .skeleton-cell {
   height: 14px;
-  background: linear-gradient(90deg, #f0f0f0 25%, #e8e8e8 50%, #f0f0f0 75%);
+  background: linear-gradient(90deg, var(--surface-sunken) 25%, var(--border-subtle) 50%, var(--surface-sunken) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.5s ease-in-out infinite;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 @keyframes shimmer {
   0% { background-position: 200% 0; }
@@ -1811,7 +1811,7 @@ defineExpose({ handleQuery: fetchData })
 /* ── 表格容器 ───────────────────────────── */
 .table-container {
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   flex: 1;
   display: flex;
@@ -1834,7 +1834,7 @@ defineExpose({ handleQuery: fetchData })
   background-color: #fafcff !important;
 }
 .order-data-row:hover {
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.06);
+  box-shadow: var(--shadow-xs);
   position: relative;
   z-index: 1;
 }
@@ -1842,7 +1842,7 @@ defineExpose({ handleQuery: fetchData })
 /* ── 类型标签 ───────────────────────────── */
 .type-tag {
   font-size: 12px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 /* ── 状态徽章（圆点 + 文字）─────────────── */
@@ -1910,7 +1910,7 @@ defineExpose({ handleQuery: fetchData })
 }
 .action-divider {
   height: 14px;
-  border-color: #e0e0e0;
+  border-color: #e2e8f0;
 }
 
 /* ── 分页 ───────────────────────────────── */
@@ -1932,7 +1932,7 @@ defineExpose({ handleQuery: fetchData })
 .create-type-card {
   width: 160px;
   text-align: center;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   cursor: pointer;
 }
 .create-type-card:hover {
@@ -1979,13 +1979,13 @@ defineExpose({ handleQuery: fetchData })
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
   border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  box-shadow: 0 1px 0 #cbd5e1;
   line-height: 18px;
 }
 

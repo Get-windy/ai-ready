@@ -161,7 +161,7 @@ const goProduct = (p: any) => router.push(`/product/${p.id}`)
   margin: 12px;
   padding: 16px 8px;
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
 
   &__item {
     display: flex;

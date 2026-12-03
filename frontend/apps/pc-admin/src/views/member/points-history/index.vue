@@ -14,7 +14,7 @@
         <a @click="handleViewMember(record)">{{ text || '-' }}</a>
       </template>
       <template v-else-if="column.dataIndex === 'points'">
-        <span :style="{ color: (text || 0) > 0 ? '#52c41a' : '#f5222d', fontWeight: 500 }">
+        <span :style="{ color: (text || 0) > 0 ? '#12823c' : '#d93a3f', fontWeight: 500 }">
           {{ (text || 0) > 0 ? '+' : '' }}{{ text ?? 0 }}
         </span>
       </template>

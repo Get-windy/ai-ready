@@ -167,9 +167,9 @@ const doSubmit = async (amt: number) => {
 }
 
 .amount-display {
-  background: linear-gradient(135deg, var(--warning-500), #ffb88c);
+  background: var(--gradient-warning-solid);
   padding: 24px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   text-align: center;
   color: #fff;
   margin-bottom: 16px;

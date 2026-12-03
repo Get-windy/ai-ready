@@ -26,13 +26,13 @@
         <template #toolbar-left>
           <a-space :size="12">
             <span class="stat-item">
-              待审核 <b style="color: #fa8c16">{{ counts.pending }}</b>
+              待审核 <b style="color: var(--warning-600)">{{ counts.pending }}</b>
             </span>
             <span class="stat-item">
-              已通过 <b style="color: #52c41a">{{ counts.approved }}</b>
+              已通过 <b style="color: var(--success-600)">{{ counts.approved }}</b>
             </span>
             <span class="stat-item">
-              已驳回 <b style="color: #f5222d">{{ counts.rejected }}</b>
+              已驳回 <b style="color: var(--danger-500)">{{ counts.rejected }}</b>
             </span>
           </a-space>
         </template>
@@ -223,7 +223,7 @@
                     <a-button
                       type="link"
                       size="small"
-                      style="color: #52c41a"
+                      style="color: var(--success-600)"
                     >
                       通过
                     </a-button>

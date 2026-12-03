@@ -96,7 +96,7 @@
         <ArVxeTable :columns="pointsColumns" :data-source="detailData.pointsRecords || []" :pagination="false" size="small" row-key="id" :scroll="{ x: 'max-content' }">
           <template #bodyCell="{ column, record }">
             <template v-if="column.dataIndex === 'points'">
-              <span :style="{ color: record.points > 0 ? '#52c41a' : '#f5222d', fontWeight: 500 }">
+              <span :style="{ color: record.points > 0 ? '#12823c' : '#d93a3f', fontWeight: 500 }">
                 {{ record.points > 0 ? '+' : '' }}{{ record.points }}
               </span>
             </template>

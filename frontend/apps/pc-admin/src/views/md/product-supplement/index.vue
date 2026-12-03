@@ -69,7 +69,7 @@
               >
                 显示停用
               </a-checkbox>
-              <span class="search-label" style="margin-left: 8px; color: #94a3b8">
+              <span class="search-label" style="margin-left: 8px; color: var(--text-4)">
                 默认只显示已启用标签；修改/启用「标签N」占位请勾选此项
               </span>
             </div>

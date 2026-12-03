@@ -206,7 +206,7 @@ const handleShowDetails = () => {
   min-height: 400px;
   padding: 40px 20px;
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 
 .error-details {
@@ -220,7 +220,7 @@ const handleShowDetails = () => {
 .stack-trace {
   background: var(--surface-sunken);
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 12px;
   font-size: 12px;
   line-height: 1.6;

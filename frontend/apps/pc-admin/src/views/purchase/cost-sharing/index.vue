@@ -127,10 +127,10 @@ const stats = ref<Record<string, number>>({ draft: 0, completed: 0, cancelled: 0
 
 const statCardConfig: StatCardConfigMap = {
   'all.list': [
-    { label: '草稿', valueKey: 'draft', color: '#d9d9d9' },
-    { label: '已完成', valueKey: 'completed', color: '#52c41a' },
-    { label: '已取消', valueKey: 'cancelled', color: '#ff4d4f' },
-    { label: '本单金额', valueKey: 'totalAmount', color: '#722ed1' },
+    { label: '草稿', valueKey: 'draft', color: '#cbd5e1' },
+    { label: '已完成', valueKey: 'completed', color: '#12823c' },
+    { label: '已取消', valueKey: 'cancelled', color: '#d93a3f' },
+    { label: '本单金额', valueKey: 'totalAmount', color: '#5b4ce0' },
   ],
 }
 

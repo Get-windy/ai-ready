@@ -575,7 +575,7 @@ onBeforeUnmount(() => {
   height: 46vh;
   min-height: 260px;
   max-height: 420px;
-  background: #e9eef6;
+  background: var(--surface-sunken);
   overflow: hidden;
 }
 
@@ -632,7 +632,7 @@ onBeforeUnmount(() => {
   right: 10px;
   bottom: 10px;
   padding: 6px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: rgba(245, 158, 11, 0.95);
   color: #fff;
   font-size: 12px;
@@ -649,7 +649,7 @@ onBeforeUnmount(() => {
   justify-content: center;
   padding: 24px;
   text-align: center;
-  background: linear-gradient(160deg, #f8fafc, #e9eef6);
+  background: var(--gradient-neutral-soft);
 
   .fallback-icon {
     color: var(--brand-500);
@@ -677,7 +677,7 @@ onBeforeUnmount(() => {
     color: #fff;
     background: var(--brand-500);
     border: none;
-    border-radius: 16px;
+    border-radius: var(--radius-xl);
   }
 }
 
@@ -737,8 +737,8 @@ onBeforeUnmount(() => {
 
     .point-noloc {
       padding: 1px 6px;
-      border-radius: 4px;
-      background: #f1f5f9;
+      border-radius: var(--radius-xs);
+      background: var(--surface-sunken);
       color: var(--text-3);
       font-size: 11px;
     }
@@ -773,7 +773,7 @@ onBeforeUnmount(() => {
       min-width: 44px;
       padding: 10px 14px;
       font-size: 13px;
-      border-radius: 8px;
+      border-radius: var(--radius-control);
       background: var(--surface);
       border: 1px solid var(--border-default);
       color: var(--text-1);

@@ -444,7 +444,7 @@ onBeforeUnmount(() => {
 .search-item { display: flex; align-items: center; gap: 6px; }
 .search-label { color: var(--text-2); font-size: 13px; white-space: nowrap; }
 .search-actions { margin-left: auto; }
-.search-tip { color: #fa8c16; font-size: 12px; margin-right: 8px; }
+.search-tip { color: var(--warning-600); font-size: 12px; margin-right: 8px; }
 .quick-dates { margin-left: 8px; }
 
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }

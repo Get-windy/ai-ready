@@ -1414,7 +1414,7 @@ onMounted(() => {
   padding: 8px 10px;
   background: var(--surface-sunken);
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   font-size: 12px;
   line-height: 1.7;
   word-break: break-all;

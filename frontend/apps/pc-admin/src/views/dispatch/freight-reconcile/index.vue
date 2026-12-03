@@ -78,7 +78,7 @@
                 title="差异(元)"
                 :value="rec.diffAmount || 0"
                 :precision="2"
-                :value-style="{ color: Number(rec.diffAmount || 0) !== 0 ? '#cf1322' : '#3f8600' }"
+                :value-style="{ color: Number(rec.diffAmount || 0) !== 0 ? '#b3262b' : '#12823c' }"
               />
             </a-card>
           </a-col>
@@ -108,7 +108,7 @@
               />
             </template>
             <template v-else-if="column.key === 'diff'">
-              <span :style="{ color: Math.abs(Number(record.diff || 0)) > 0.01 ? '#cf1322' : '#3f8600' }">
+              <span :style="{ color: Math.abs(Number(record.diff || 0)) > 0.01 ? '#b3262b' : '#12823c' }">
                 {{ Number(record.diff || 0).toFixed(2) }}
               </span>
             </template>
@@ -407,7 +407,7 @@ onMounted(async () => {
   margin-top: 4px;
   padding: 8px 12px;
   background: var(--surface-sunken);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   color: var(--text-3);
   font-size: 12px;
   line-height: 1.6;

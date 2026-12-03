@@ -85,7 +85,7 @@
       <a-menu
         v-model:selected-keys="selectedKeys"
         mode="inline"
-        theme="dark"
+        theme="light"
         role="navigation"
         aria-label="移动端导航菜单"
       >
@@ -264,10 +264,10 @@
                         />
                         {{ item.title }}
                       </div>
-                      <div style="font-size: 12px; color: #666; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                      <div style="font-size: 12px; color: var(--text-3); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
                         {{ item.content }}
                       </div>
-                      <div style="font-size: 11px; color: #bbb; margin-top: 2px;">
+                      <div style="font-size: 11px; color: var(--text-4); margin-top: 2px;">
                         {{ formatTime(item.time) }}
                       </div>
                     </div>
@@ -334,19 +334,19 @@
             <template #overlay>
               <a-menu class="help-center-dropdown">
                 <a-menu-item key="complaint">
-                  <FileTextOutlined style="color: #ff8c00;" /> 投诉建议
+                  <FileTextOutlined class="menu-icon" /> 投诉建议
                 </a-menu-item>
                 <a-menu-item key="online">
-                  <CustomerServiceOutlined style="color: #ff8c00;" /> 在线咨询
+                  <CustomerServiceOutlined class="menu-icon" /> 在线咨询
                 </a-menu-item>
                 <a-menu-item key="print">
-                  <PrinterOutlined style="color: #ff8c00;" /> 打印助手
+                  <PrinterOutlined class="menu-icon" /> 打印助手
                 </a-menu-item>
                 <a-menu-item key="desktop">
-                  <DesktopOutlined style="color: #ff8c00;" /> 电脑端
+                  <DesktopOutlined class="menu-icon" /> 电脑端
                 </a-menu-item>
                 <a-menu-item key="mobile">
-                  <MobileOutlined style="color: #ff8c00;" /> 移动端
+                  <MobileOutlined class="menu-icon" /> 移动端
                 </a-menu-item>
                 <a-menu-divider />
                 <a-menu-item
@@ -354,7 +354,7 @@
                   disabled
                   class="help-phone-item"
                 >
-                  <PhoneOutlined style="color: #ff4d4f;" /> 19115973320
+                  <PhoneOutlined class="menu-icon menu-icon--danger" /> 19115973320
                 </a-menu-item>
               </a-menu>
             </template>
@@ -376,27 +376,27 @@
                   key="profile"
                   @click="navigateTo('/profile')"
                 >
-                  <SettingOutlined style="color: #ff8c00;" /> 个人设置
+                  <SettingOutlined class="menu-icon" /> 个人设置
                 </a-menu-item>
                 <a-menu-item key="fontsize">
-                  <AppstoreOutlined style="color: #ff8c00;" /> 字体大小
+                  <AppstoreOutlined class="menu-icon" /> 字体大小
                 </a-menu-item>
                 <a-menu-item
                   key="refresh"
                   @click="handleRefresh"
                 >
-                  <ReloadOutlined style="color: #ff8c00;" /> 刷新
+                  <ReloadOutlined class="menu-icon" /> 刷新
                 </a-menu-item>
                 <a-menu-divider />
                 <a-menu-item key="tempPwd">
-                  <LockOutlined style="color: #ff4d4f;" /> 获取临时密码
+                  <LockOutlined class="menu-icon menu-icon--danger" /> 获取临时密码
                 </a-menu-item>
                 <a-menu-divider />
                 <a-menu-item
                   key="logout"
                   @click="handleLogout"
                 >
-                  <PoweroffOutlined style="color: #ff4d4f;" /> 退出
+                  <PoweroffOutlined class="menu-icon menu-icon--danger" /> 退出
                 </a-menu-item>
               </a-menu>
             </template>
@@ -1136,7 +1136,7 @@ const clearAllFavorites = () => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-xs);
   position: sticky;
   top: 0;
   z-index: var(--z-sticky);
@@ -1152,7 +1152,7 @@ const clearAllFavorites = () => {
 
 .quick-menu-btn {
   font-size: 13px;
-  color: rgba(0, 0, 0, 0.85);
+  color: var(--text-1);
   padding: 2px 8px;
 }
 
@@ -1177,16 +1177,11 @@ const clearAllFavorites = () => {
 
 .sidebar-trigger {
   padding: 4px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .sidebar-trigger:hover {
-  background: rgba(0, 0, 0, 0.06);
-}
-
-.sidebar-trigger:focus {
-  outline: none;
-  box-shadow: none;
+  background: var(--surface-hover);
 }
 
 .mobile-title {
@@ -1205,6 +1200,17 @@ const clearAllFavorites = () => {
   display: flex;
   align-items: center;
   justify-content: center;
+  min-width: 34px;
+  min-height: 34px;
+}
+
+/* 下拉菜单图标：统一中性色，危险操作单独标红，不再逐个写内联色 */
+.menu-icon {
+  color: var(--text-3);
+}
+
+.menu-icon--danger {
+  color: var(--danger-500);
 }
 
 .tenant-switcher :deep(.ant-select) {
@@ -1216,12 +1222,12 @@ const clearAllFavorites = () => {
   align-items: center;
   cursor: pointer;
   padding: 2px 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   transition: background 0.2s;
 }
 
 .user-info:hover {
-  background: var(--color-bg-container-secondary, #f5f5f5);
+  background: var(--surface-hover);
 }
 
 .username {
@@ -1240,10 +1246,21 @@ const clearAllFavorites = () => {
 }
 
 .help-center-icon {
-  font-size: 18px;
-  color: rgba(0, 0, 0, 0.65);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  font-size: 17px;
+  color: var(--text-2);
+  border-radius: var(--radius-control);
   cursor: pointer;
-  transition: color 0.2s;
+  transition: color var(--motion-fast) var(--ease-standard),
+    background var(--motion-fast) var(--ease-standard);
+}
+
+.help-center-icon:hover {
+  background: var(--surface-hover);
 }
 
 .help-center-icon:hover {
@@ -1295,7 +1312,7 @@ const clearAllFavorites = () => {
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   transition: background 0.15s;
   font-size: 14px;

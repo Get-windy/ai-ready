@@ -673,7 +673,7 @@
                     <a-button
                       type="link"
                       size="small"
-                      style="color: #52c41a"
+                      style="color: var(--success-600)"
                     >
                       通过
                     </a-button>
@@ -697,7 +697,7 @@
                     <a-button
                       type="link"
                       size="small"
-                      style="color: #52c41a"
+                      style="color: var(--success-600)"
                     >
                       完成
                     </a-button>

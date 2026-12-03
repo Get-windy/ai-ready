@@ -200,7 +200,7 @@
 :focus-visible {
   outline: 2px solid var(--brand-500);
   outline-offset: 2px;
-  box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
+  box-shadow: var(--focus-ring);
 }
 
 /* 确保交互元素在键盘导航时有明显指示 */
@@ -212,14 +212,14 @@ textarea:focus-visible,
 [tabindex]:focus-visible {
   outline: 2px solid var(--brand-500);
   outline-offset: 2px;
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
 }
 
-/* 黑暗主题下的焦点样式 */
+/* 黑暗主题下的焦点样式：浅一档品牌色，保证在深底上可见 */
 @media (prefers-color-scheme: dark) {
   :focus-visible {
-    outline-color: #4dabf7;
-    box-shadow: 0 0 0 2px rgba(77, 171, 247, 0.3);
+    outline-color: var(--brand-400);
+    box-shadow: var(--focus-ring);
   }
 }
 

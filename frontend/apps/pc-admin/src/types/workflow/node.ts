@@ -99,8 +99,8 @@ export interface Port {
 /** 默认节点样式配置 */
 export const DEFAULT_NODE_STYLES: Record<NodeType, NodeStyle> = {
   start: {
-    backgroundColor: '#52c41a',
-    borderColor: '#389e0d',
+    backgroundColor: '#12823c',
+    borderColor: '#12823c',
     borderWidth: 2,
     textColor: '#ffffff',
     width: 100,
@@ -108,8 +108,8 @@ export const DEFAULT_NODE_STYLES: Record<NodeType, NodeStyle> = {
     borderRadius: 25
   },
   end: {
-    backgroundColor: '#f5222d',
-    borderColor: '#cf1322',
+    backgroundColor: '#d93a3f',
+    borderColor: '#b3262b',
     borderWidth: 2,
     textColor: '#ffffff',
     width: 100,
@@ -118,7 +118,7 @@ export const DEFAULT_NODE_STYLES: Record<NodeType, NodeStyle> = {
   },
   task: {
     backgroundColor: '#ffffff',
-    borderColor: '#1890ff',
+    borderColor: '#2f6bff',
     borderWidth: 2,
     textColor: '#000000',
     width: 120,
@@ -127,7 +127,7 @@ export const DEFAULT_NODE_STYLES: Record<NodeType, NodeStyle> = {
   },
   condition: {
     backgroundColor: '#ffffff',
-    borderColor: '#fa8c16',
+    borderColor: '#c2410c',
     borderWidth: 2,
     textColor: '#000000',
     width: 120,
@@ -136,7 +136,7 @@ export const DEFAULT_NODE_STYLES: Record<NodeType, NodeStyle> = {
   },
   parallel: {
     backgroundColor: '#ffffff',
-    borderColor: '#722ed1',
+    borderColor: '#5b4ce0',
     borderWidth: 2,
     textColor: '#000000',
     width: 120,
@@ -154,7 +154,7 @@ export const DEFAULT_NODE_STYLES: Record<NodeType, NodeStyle> = {
   },
   gateway: {
     backgroundColor: '#ffffff',
-    borderColor: '#13c2c2',
+    borderColor: '#0f766e',
     borderWidth: 2,
     textColor: '#000000',
     width: 80,
@@ -163,7 +163,7 @@ export const DEFAULT_NODE_STYLES: Record<NodeType, NodeStyle> = {
   },
   countersign: {
     backgroundColor: '#ffffff',
-    borderColor: '#faad14',
+    borderColor: '#b45309',
     borderWidth: 2,
     textColor: '#000000',
     width: 130,
@@ -172,7 +172,7 @@ export const DEFAULT_NODE_STYLES: Record<NodeType, NodeStyle> = {
   },
   'or-sign': {
     backgroundColor: '#ffffff',
-    borderColor: '#fa541c',
+    borderColor: '#c2410c',
     borderWidth: 2,
     textColor: '#000000',
     width: 130,

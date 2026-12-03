@@ -950,7 +950,7 @@ defineExpose({ handleQuery: fetchData })
   font-size: 12px;
   color: var(--text-3);
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface-sunken);
   user-select: none;
 }
@@ -982,21 +982,21 @@ defineExpose({ handleQuery: fetchData })
   justify-content: space-between;
   align-items: center;
   padding: 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   min-width: 0;
 }
 
-.stat-total { background: linear-gradient(135deg, #e6f7ff 0%, #bae7ff 100%); }
-.stat-pending { background: linear-gradient(135deg, #f0f5ff 0%, #d6e4ff 100%); }
-.stat-queued { background: linear-gradient(135deg, #e6f7ff 0%, #91d5ff 100%); }
-.stat-printing { background: linear-gradient(135deg, #fff7e6 0%, #ffe7ba 100%); }
-.stat-completed { background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%); }
-.stat-failed { background: linear-gradient(135deg, #fff2f0 0%, #ffccc7 100%); }
+.stat-total { background: var(--gradient-brand-soft); }
+.stat-pending { background: var(--gradient-brand-soft); }
+.stat-queued { background: var(--gradient-brand-soft); }
+.stat-printing { background: var(--gradient-warning-soft); }
+.stat-completed { background: var(--gradient-success-soft); }
+.stat-failed { background: var(--gradient-danger-soft); }
 
 .stat-card-value {
   font-size: 20px;
   font-weight: 600;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   color: var(--text-1);
 }
 
@@ -1008,7 +1008,7 @@ defineExpose({ handleQuery: fetchData })
 
 .stat-card-icon {
   font-size: 28px;
-  color: rgba(0, 0, 0, 0.15);
+  color: color-mix(in srgb, var(--text-1) 15%, transparent);
 }
 
 /* 响应式 */
@@ -1044,13 +1044,13 @@ defineExpose({ handleQuery: fetchData })
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
   border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  box-shadow: 0 1px 0 #cbd5e1;
   line-height: 18px;
 }
 

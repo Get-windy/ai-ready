@@ -189,10 +189,10 @@ defineOptions({ name: 'CrmFunnel' })
 
 // ═══ 商机阶段（与后端 CustomerOpportunityServiceImpl 一致） ═══
 const STAGES = [
-  { stage: 1, name: '初步接触', color: '#91caff' },
+  { stage: 1, name: '初步接触', color: '#c2d3ff' },
   { stage: 2, name: '需求确认', color: '#69b1ff' },
-  { stage: 3, name: '方案报价', color: '#4096ff' },
-  { stage: 4, name: '商务谈判', color: '#1677ff' },
+  { stage: 3, name: '方案报价', color: '#6d8eff' },
+  { stage: 4, name: '商务谈判', color: '#2f6bff' },
   { stage: 5, name: '成交', color: '#0958d9' }
 ]
 
@@ -287,7 +287,7 @@ const statCards = computed<StatCardItem[]>(() => {
   return [
     { label: '商机总数', value: list.length, suffix: '个' },
     { label: '预计总金额（未加权）', value: totalEstimated, precision: 2, prefix: '¥' },
-    { label: '赢单金额', value: totalActual, precision: 2, prefix: '¥', valueStyle: { color: '#52c41a' } },
+    { label: '赢单金额', value: totalActual, precision: 2, prefix: '¥', valueStyle: { color: '#12823c' } },
     winRateCard
   ]
 })
@@ -416,10 +416,10 @@ onMounted(() => {
 
 .filter-area {
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   padding: 12px 16px;
   margin-bottom: 16px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-card);
 }
 
 .filter-label {
@@ -447,9 +447,9 @@ onMounted(() => {
 
 .stage-table {
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   padding: 16px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-card);
 }
 
 .stage-table__title {

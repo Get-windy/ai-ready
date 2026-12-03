@@ -343,19 +343,19 @@ onMounted(() => { if (props.open) loadConfig() })
 .config-tabs :deep(.ant-tabs-ink-bar) { display: none; }
 .config-tabs :deep(.ant-tabs-nav::before) { border-bottom: none; }
 
-.tab-tip { font-size: 12px; color: #fa8c16; margin-bottom: 12px; }
+.tab-tip { font-size: 12px; color: var(--warning-600); margin-bottom: 12px; }
 
-.page-config-table-wrap { max-height: 420px; overflow-y: auto; border: 1px solid var(--border-subtle); border-radius: 4px; }
+.page-config-table-wrap { max-height: 420px; overflow-y: auto; border: 1px solid var(--border-subtle); border-radius: var(--radius-xs); }
 .page-config-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .page-config-table thead { position: sticky; top: 0; z-index: 1; background: var(--surface-sunken); }
-.page-config-table th { padding: 8px 12px; text-align: left; font-weight: 600; color: #262626; border-bottom: 1px solid var(--border-subtle); }
+.page-config-table th { padding: 8px 12px; text-align: left; font-weight: 600; color: var(--text-1); border-bottom: 1px solid var(--border-subtle); }
 .page-config-table td { padding: 6px 12px; border-bottom: 1px solid var(--border-subtle); vertical-align: middle; }
 .page-config-table tbody tr { transition: background 0.15s; }
 .page-config-table tbody tr:hover { background: var(--brand-50); }
 .page-config-table tbody tr.row-highlight { background: #fffbe6; }
 
 .row-index { text-align: center; color: var(--text-3); }
-.field-name { font-weight: 500; color: #262626; }
+.field-name { font-weight: 500; color: var(--text-1); }
 .cell-center { text-align: center; }
 
 .tab-footer { display: flex; justify-content: flex-end; align-items: center; padding: 12px 0 0; gap: 8px; }
@@ -364,10 +364,10 @@ onMounted(() => { if (props.open) loadConfig() })
 
 .default-value-section { padding: 0; }
 .default-tip { font-size: 12px; color: var(--text-2); margin-bottom: 12px; }
-.default-tip .tip-config-btn { color: #fa8c16; font-weight: 600; border: 1px solid #fa8c16; padding: 0 4px; border-radius: 2px; font-size: 11px; }
+.default-tip .tip-config-btn { color: var(--warning-600); font-weight: 600; border: 1px solid #f97316; padding: 0 4px; border-radius: 2px; font-size: 11px; }
 .default-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; }
 .default-grid-item { display: flex; align-items: center; gap: 6px; }
-.default-grid-label { font-size: 13px; color: #262626; white-space: nowrap; min-width: 80px; }
+.default-grid-label { font-size: 13px; color: var(--text-1); white-space: nowrap; min-width: 80px; }
 .default-grid-input-wrap { display: flex; align-items: center; flex: 1; }
 .default-grid-input { flex: 1; }
 .default-grid-btn { color: var(--brand-500); padding: 0 4px; font-size: 12px; flex-shrink: 0; }

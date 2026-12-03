@@ -100,7 +100,7 @@ const handleGoSettings = () => {
   justify-content: center;
   background: transparent;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--text-2);
   cursor: pointer;
   transition: all 0.15s;

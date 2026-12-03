@@ -621,10 +621,10 @@ const mapMarkers = computed(() => {
   const first = pts[0]
   const last = pts[pts.length - 1]
   const markers: any[] = [
-    { lat: Number(first.lat), lng: Number(first.lng), label: '起点', color: '#52c41a' },
+    { lat: Number(first.lat), lng: Number(first.lng), label: '起点', color: '#12823c' },
   ]
   if (pts.length > 1) {
-    markers.push({ lat: Number(last.lat), lng: Number(last.lng), label: '终点', color: '#f5222d' })
+    markers.push({ lat: Number(last.lat), lng: Number(last.lng), label: '终点', color: '#d93a3f' })
   }
   return markers
 })
@@ -808,15 +808,15 @@ onMounted(() => {
 .search-item { display: flex; align-items: center; gap: 6px; }
 .search-label { font-size: 13px; color: var(--text-2); white-space: nowrap; }
 .sel-tip { font-size: 12px; color: var(--brand-500); }
-.mileage-tip { font-size: 12px; color: #389e0d; margin-left: 12px; }
+.mileage-tip { font-size: 12px; color: var(--success-600); margin-left: 12px; }
 
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 
 .sub-text { font-size: 12px; color: var(--text-3); margin-left: 4px; }
-.speed-abnormal { color: #cf1322; font-weight: 600; }
+.speed-abnormal { color: var(--danger-600); font-weight: 600; }
 
 .map-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-.map-title { font-size: 14px; font-weight: 600; color: #262626; }
+.map-title { font-size: 14px; font-weight: 600; color: var(--text-1); }
 .map-foot {
   display: flex;
   justify-content: space-between;

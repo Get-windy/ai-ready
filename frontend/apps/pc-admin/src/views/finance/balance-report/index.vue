@@ -464,12 +464,12 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
 }
 .balance-bar.is-empty { background: var(--surface-sunken); color: var(--text-3); }
-.balance-bar.is-balanced { background: #f6ffed; color: #389e0d; }
-.balance-bar.is-unbalanced { background: #fff2f0; color: #cf1322; }
+.balance-bar.is-balanced { background: #f6ffed; color: var(--success-600); }
+.balance-bar.is-unbalanced { background: #fff2f0; color: var(--danger-600); }
 .balance-item { display: inline-flex; align-items: center; gap: 6px; }
 .balance-label { color: inherit; opacity: 0.75; }
 .balance-value {
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
@@ -480,17 +480,17 @@ onBeforeUnmount(() => {
 .item-name.is-total,
 .num-value.is-total { font-weight: 700; }
 .num-value {
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 .num-link {
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   color: var(--brand-500);
   cursor: pointer;
   text-decoration: underline dotted;
 }
-.num-link:hover { color: #4096ff; }
+.num-link:hover { color: #6d8eff; }
 
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),

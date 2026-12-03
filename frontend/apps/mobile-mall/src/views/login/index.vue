@@ -145,12 +145,12 @@ const handleForgotPassword = () => {
     width: 80px;
     height: 80px;
     margin: 0 auto 16px;
-    border-radius: 16px;
+    border-radius: var(--radius-xl);
     overflow: hidden;
     display: flex;
     align-items: center;
     justify-content: center;
-    background: linear-gradient(150deg, #2f6bff, #6d5ef8);
+    background: var(--brand-gradient);
   }
   
   .title {
@@ -217,7 +217,7 @@ const handleForgotPassword = () => {
     img {
       width: 40px;
       height: 40px;
-      border-radius: 8px;
+      border-radius: var(--radius-control);
     }
     
     span {

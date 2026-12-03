@@ -406,7 +406,7 @@ defineExpose({ reload: loadAll, getDispatchPlan, getSelectedClientNames })
   gap: 8px;
   padding: 10px;
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--surface-sunken);
 }
 
@@ -456,7 +456,7 @@ defineExpose({ reload: loadAll, getDispatchPlan, getSelectedClientNames })
 .target-item {
   margin: 0;
   padding: 4px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface);
 }
 

@@ -241,7 +241,7 @@ onActivated(() => {
   :deep(.van-field) {
     padding: 4px 6px;
     background: var(--surface-sunken);
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
   }
 }
 
@@ -254,7 +254,7 @@ onActivated(() => {
 
 .card {
   background: var(--surface);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   padding: 14px;
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
 

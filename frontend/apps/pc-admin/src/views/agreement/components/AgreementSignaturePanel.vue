@@ -519,8 +519,8 @@ watch(() => props.versionId, reload)
 .asig-tag { margin-left: 6px; }
 .asig-muted { font-size: 12px; color: var(--text-3); line-height: 1.6; }
 .asig-block {
-  font-size: 12px; color: #d46b08; background: #fff7e6; border: 1px solid #ffd591;
-  border-radius: 4px; padding: 6px 8px; margin-bottom: 10px; line-height: 1.6;
+  font-size: 12px; color: var(--warning-600); background: #fff7e6; border: 1px solid color-mix(in srgb, var(--warning-500) 35%, transparent);
+  border-radius: var(--radius-xs); padding: 6px 8px; margin-bottom: 10px; line-height: 1.6;
 }
 .asig-table { margin-bottom: 8px; }
 .asig-empty { font-size: 13px; color: var(--text-3); line-height: 1.7; }
@@ -528,7 +528,7 @@ watch(() => props.versionId, reload)
 .asig-hash-label { font-size: 12px; color: var(--text-2); margin-bottom: 4px; }
 .asig-hash-value {
   font-family: Consolas, Monaco, monospace; font-size: 12px; color: var(--text-1);
-  word-break: break-all; background: var(--surface-sunken); border-radius: 4px; padding: 6px 8px;
+  word-break: break-all; background: var(--surface-sunken); border-radius: var(--radius-xs); padding: 6px 8px;
 }
 .asig-form :deep(.ant-form-item) { margin-bottom: 12px; }
 .asig-samples { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; }

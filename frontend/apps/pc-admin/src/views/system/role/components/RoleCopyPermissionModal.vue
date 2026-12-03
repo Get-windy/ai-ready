@@ -217,7 +217,7 @@ async function handleOk() {
   line-height: 1.8;
   color: var(--text-2);
   background: var(--surface-sunken);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 8px 12px;
 }
 </style>

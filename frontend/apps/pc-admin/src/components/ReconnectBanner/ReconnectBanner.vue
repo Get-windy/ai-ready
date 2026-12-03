@@ -79,9 +79,9 @@ onUnmounted(() => {
   gap: 8px;
   padding: 8px 16px;
   background: var(--warning-50);
-  border-bottom: 1px solid #ffd591;
+  border-bottom: 1px solid color-mix(in srgb, var(--warning-500) 30%, transparent);
   font-size: 13px;
-  color: #d46b08;
+  color: var(--warning-600);
 }
 
 .reconnect-banner__icon {
@@ -95,7 +95,7 @@ onUnmounted(() => {
 
 .reconnect-banner__dismiss {
   flex-shrink: 0;
-  color: #d46b08;
+  color: var(--warning-600);
 }
 
 .slide-down-enter-active,

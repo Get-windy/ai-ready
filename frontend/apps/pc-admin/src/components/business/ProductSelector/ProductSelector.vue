@@ -376,7 +376,7 @@ defineExpose({
 .selected-products {
   margin-top: 12px;
   border: 1px solid var(--color-border-secondary, var(--border-subtle));
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 8px;
 }
 

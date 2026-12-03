@@ -317,7 +317,7 @@
               :checked="modalForm.enabled === 1"
               @change="(checked: boolean) => (modalForm.enabled = checked ? 1 : 0)"
             />
-            <span style="margin-left:8px;color:#8c8c8c">停用时只保留配置，不参与调度</span>
+            <span style="margin-left:8px;color:#5b6a80">停用时只保留配置，不参与调度</span>
           </a-form-item>
         </a-form>
       </a-modal>
@@ -745,7 +745,7 @@ onMounted(() => {
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 /* 提示条不参与表格高度分配（否则会挤压表格可视区） */
 .table-tip { flex-shrink: 0; margin-bottom: 8px; }
-.btn-add { background: #fa8c16; border-color: #fa8c16; }
+.btn-add { background: var(--accent-orange-700); border-color: var(--warning-600); }
 .text-danger { color: var(--danger-500); }
 .log-footer { display: flex; justify-content: flex-end; padding-top: 12px; }
 </style>

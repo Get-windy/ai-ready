@@ -900,18 +900,18 @@ void columnMinWidth.value
 /* 四边网格线（与全局 AntD 表格风格一致） */
 .ar-vxe-table :deep(.vxe-table--render-default.border--inner .vxe-body--column),
 .ar-vxe-table :deep(.vxe-table--render-default.border--inner .vxe-header--column) {
-  border-right: 1px solid var(--border-strong, #d9d9d9);
-  border-bottom: 1px solid var(--border-strong, #d9d9d9);
+  border-right: 1px solid var(--border-default);
+  border-bottom: 1px solid var(--border-default);
 }
 
 /* 表头：底色 + 加粗，贴近 AntD */
 .ar-vxe-table :deep(.vxe-header--row) {
-  background-color: var(--surface-sunken, #fafafa);
+  background-color: var(--surface-sunken);
 }
 
 .ar-vxe-table :deep(.vxe-header--column) {
   font-weight: 600;
-  color: var(--text-1, rgba(0, 0, 0, 0.88));
+  color: var(--text-2);
   padding-top: 10px;
   padding-bottom: 10px;
 }
@@ -923,19 +923,20 @@ void columnMinWidth.value
 }
 
 /* 悬停高亮 */
+/* 悬停用中性浅底；品牌色只留给「选中/当前行」，两者不能同色 */
 .ar-vxe-table :deep(.vxe-body--row.row--hover > td) {
-  background-color: var(--brand-50, #e6f4ff);
+  background-color: var(--surface-hover);
 }
 
 /* 选中行高亮 */
 .ar-vxe-table :deep(.vxe-body--row.row--checked > td),
 .ar-vxe-table :deep(.vxe-body--row.row--current > td) {
-  background-color: var(--brand-50, #e6f4ff);
+  background-color: var(--brand-50);
 }
 
 /* 斑马纹（仅在显式传 stripe 时生效） */
 .ar-vxe-table :deep(.vxe-body--row.row--stripe > td) {
-  background-color: var(--surface-sunken, #fafafa);
+  background-color: var(--surface-sunken);
 }
 
 /* 分页区：与 AntD 的 .ant-table-pagination 视觉一致 */
@@ -944,8 +945,8 @@ void columnMinWidth.value
   justify-content: flex-end;
   align-items: center;
   padding: 10px 16px;
-  border-top: 1px solid var(--border-strong, #d9d9d9);
-  background: var(--surface, #fff);
+  border-top: 1px solid var(--border-subtle);
+  background: var(--surface);
 }
 
 /* 空状态：与 AntD .ant-table .ant-empty 的内边距一致 */

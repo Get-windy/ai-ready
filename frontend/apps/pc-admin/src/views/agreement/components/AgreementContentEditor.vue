@@ -641,18 +641,18 @@ defineOptions({ name: 'AgreementContentEditor' })
 .ac-setting-control { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ac-control { width: 280px; min-width: 0; }
 .ac-remark { width: 240px; flex-shrink: 0; }
-.ac-bool-hint { font-size: 12px; color: #d46b08; }
+.ac-bool-hint { font-size: 12px; color: var(--warning-600); }
 .ac-impact {
   display: flex; align-items: flex-start; gap: 6px; margin-top: 6px;
   font-size: 12px; color: #0958d9; background: #f0f7ff;
-  border: 1px solid #bae0ff; border-radius: 4px; padding: 6px 8px; line-height: 1.6;
+  border: 1px solid #bae0ff; border-radius: var(--radius-xs); padding: 6px 8px; line-height: 1.6;
 }
-.ac-impact-icon { color: #1677ff; margin-top: 2px; }
+.ac-impact-icon { color: var(--brand-500); margin-top: 2px; }
 .ac-semantics { font-size: 12px; color: var(--text-3); line-height: 1.6; margin-top: 4px; }
 
 /* 履约方式：多选并存 */
 .ac-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
-.ac-mode { border: 1px solid var(--border-subtle); border-radius: 4px; padding: 6px 8px; background: var(--surface-sunken); }
+.ac-mode { border: 1px solid var(--border-subtle); border-radius: var(--radius-xs); padding: 6px 8px; background: var(--surface-sunken); }
 .ac-mode :deep(.ant-checkbox-wrapper) { align-items: flex-start; }
 .ac-mode-label { font-size: 13px; color: var(--text-1); font-weight: 600; margin-right: 6px; }
 .ac-mode-desc { font-size: 12px; color: var(--text-3); }

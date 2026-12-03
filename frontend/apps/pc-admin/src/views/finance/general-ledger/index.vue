@@ -514,7 +514,7 @@ onMounted(async () => {
   text-decoration: underline;
 }
 .num-value {
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 :deep(.ant-input-sm),

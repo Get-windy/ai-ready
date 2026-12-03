@@ -167,7 +167,7 @@ defineOptions({ name: 'CrmCustomerAnalysis' })
 
 // ═══ 等级/来源映射（来源字典以 crm/customer/form.vue 的录入字典为准） ═══
 const LEVEL_TEXT: Record<number, string> = { 1: 'VIP客户', 2: '重要客户', 3: '普通客户', 4: '潜在客户' }
-const LEVEL_COLORS = ['#faad14', '#fa8c16', '#1677ff', '#8c8c8c']
+const LEVEL_COLORS = ['#b45309', '#c2410c', '#2f6bff', '#5b6a80']
 const SOURCE_TEXT: Record<number, string> = { 1: '自主开发', 2: '转介绍', 3: '网络推广', 4: '展会', 5: '其他' }
 
 // ═══ 时段筛选（客户只有 createdAt 一个创建时间维度） ═══
@@ -243,8 +243,8 @@ const statCards = computed<StatCardItem[]>(() => {
   const newLabel = quickDateRange.value ? '时段内新增' : '本月新增'
   return [
     { label: '客户总数', value: list.length, suffix: '家' },
-    { label: '正常客户', value: active, suffix: '家', valueStyle: { color: '#52c41a' } },
-    { label: newLabel, value: newCount, suffix: '家', valueStyle: { color: '#1677ff' } },
+    { label: '正常客户', value: active, suffix: '家', valueStyle: { color: '#12823c' } },
+    { label: newLabel, value: newCount, suffix: '家', valueStyle: { color: '#2f6bff' } },
     { label: '累计交易额', value: totalTrade, precision: 2, prefix: '¥' }
   ]
 })
@@ -341,7 +341,7 @@ const trendOption = computed(() => {
         type: 'line',
         smooth: true,
         areaStyle: { opacity: 0.15 },
-        itemStyle: { color: '#1677ff' },
+        itemStyle: { color: '#2f6bff' },
         data: hasData ? months.map(m => counter.get(m) || 0) : [] // 无数据时走组件空态
       }
     ]
@@ -391,10 +391,10 @@ onMounted(() => {
 
 .filter-area {
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   padding: 12px 16px;
   margin-bottom: 16px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-card);
 }
 
 .filter-label {

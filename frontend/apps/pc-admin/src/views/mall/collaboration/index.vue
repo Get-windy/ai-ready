@@ -604,7 +604,7 @@ onMounted(async () => {
 .collab-page {
   padding: 12px;
   background: var(--surface);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 .form-row :deep(.ant-form-item) {
@@ -622,8 +622,8 @@ onMounted(async () => {
   overflow-y: auto;
   padding: 8px 12px;
   background: #fafbfc;
-  border: 1px solid #eef0f3;
-  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
 }
 
 .channel-msg {

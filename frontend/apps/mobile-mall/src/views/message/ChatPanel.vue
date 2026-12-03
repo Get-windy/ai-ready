@@ -304,7 +304,7 @@ onBeforeUnmount(stopPolling)
 .bubble {
   max-width: 78%;
   padding: 9px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--text-1);
   font-size: 14px;
@@ -336,6 +336,6 @@ onBeforeUnmount(stopPolling)
   flex: 1;
   padding: 6px 10px;
   background: var(--surface-sunken);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
 }
 </style>

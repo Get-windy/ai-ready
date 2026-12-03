@@ -10,7 +10,7 @@ const props = withDefaults(defineProps<{
   background?: string
 }>(), {
   placeholder: '搜索商品',
-  background: 'var(--mall-primary, #1988fa)'
+  background: 'var(--mall-primary, var(--brand-500))'
 })
 
 // 2026-11-xx：原右侧「语音搜索」图标（volume-o）没有任何点击逻辑，属于假交互，
@@ -44,7 +44,7 @@ const handleSearch = (keyword: string) => {
       shape="round"
       :placeholder="props.placeholder"
       :background="props.background"
-      input-background="#fff"
+      input-background="var(--surface)"
       show-action
       action-text="搜索"
       @focus="handleFocus"

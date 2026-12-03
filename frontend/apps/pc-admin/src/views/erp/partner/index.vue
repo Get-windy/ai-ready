@@ -75,11 +75,11 @@
         <a-col :span="6">
           <div
             class="stat-card"
-            style="border-top: 3px solid #52c41a;"
+            style="border-top: 3px solid #16a34a;"
           >
             <div
               class="stat-value"
-              style="color:#52c41a"
+              style="color:var(--success-600)"
             >
               {{ loading ? '-' : statistics.enabled }}
             </div>
@@ -91,11 +91,11 @@
         <a-col :span="6">
           <div
             class="stat-card"
-            style="border-top: 3px solid #ff4d4f;"
+            style="border-top: 3px solid #d93a3f;"
           >
             <div
               class="stat-value"
-              style="color:#ff4d4f"
+              style="color:#d93a3f"
             >
               {{ loading ? '-' : statistics.disabled }}
             </div>
@@ -107,11 +107,11 @@
         <a-col :span="6">
           <div
             class="stat-card"
-            style="border-top: 3px solid #722ed1;"
+            style="border-top: 3px solid #6d5ef8;"
           >
             <div
               class="stat-value"
-              style="color:#722ed1"
+              style="color:#6d5ef8"
             >
               {{ formatAmount(statistics.creditTotal) }}
             </div>
@@ -329,7 +329,7 @@
               {{ formatAmount(detailData.creditLimit) }}
             </a-descriptions-item>
             <a-descriptions-item label="当前欠款">
-              <span :style="{ color: !isMaskedValue(detailData.currentBalance) && Number(detailData.currentBalance) > 0 ? '#f5222d' : '#52c41a' }">
+              <span :style="{ color: !isMaskedValue(detailData.currentBalance) && Number(detailData.currentBalance) > 0 ? '#d93a3f' : '#12823c' }">
                 {{ formatAmount(detailData.currentBalance) }}
               </span>
             </a-descriptions-item>
@@ -813,15 +813,15 @@ onUnmounted(() => {
 /* 统计卡片 */
 .stat-card {
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   padding: 14px 16px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  box-shadow: var(--shadow-card);
   cursor: default;
 }
 .stat-value {
   font-size: 22px;
   font-weight: 700;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
+  font-family: var(--font-mono);
   line-height: 1.2;
 }
 .stat-label { font-size: 13px; color: var(--text-2); margin-top: 4px; }
@@ -875,13 +875,13 @@ onUnmounted(() => {
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
   border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  box-shadow: 0 1px 0 #cbd5e1;
   line-height: 18px;
 }
 

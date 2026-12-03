@@ -325,7 +325,7 @@ onMounted(() => {
     padding: 16px;
     font-size: 16px;
     font-weight: 600;
-    border-bottom: 1px solid var(--border-1, #eef2f7);
+    border-bottom: 1px solid var(--border-subtle);
 
     .close {
       font-size: 14px;
@@ -350,8 +350,8 @@ onMounted(() => {
   .order-option {
     padding: 12px;
     margin-top: 8px;
-    border: 1px solid var(--border-1, #eef2f7);
-    border-radius: 8px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-control);
 
     .opt-head {
       display: flex;

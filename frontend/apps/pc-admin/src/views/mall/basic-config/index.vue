@@ -941,13 +941,13 @@ onMounted(() => {
 .group-card {
   background: var(--surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   margin-bottom: 16px;
 }
 .group-card :deep(.ant-card-head) {
   min-height: 40px;
   padding: 0 16px;
-  border-bottom: 1px solid #f5f5f5;
+  border-bottom: 1px solid #eef2f7;
 }
 .group-card :deep(.ant-card-head-title) {
   font-size: 14px;

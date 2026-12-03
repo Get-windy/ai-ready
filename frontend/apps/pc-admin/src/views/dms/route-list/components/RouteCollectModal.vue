@@ -447,5 +447,5 @@ async function handleManualAdd() {
 .tip { font-size: 12px; color: var(--text-2); margin-bottom: 10px; line-height: 20px; }
 .row { margin-bottom: 10px; }
 .geo-block { margin-top: 12px; border-top: 1px dashed var(--border-subtle); padding-top: 10px; }
-.geo-title { font-size: 12px; color: #d46b08; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+.geo-title { font-size: 12px; color: var(--warning-600); margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
 </style>

@@ -630,7 +630,7 @@
             <div class="table-empty">
               <WarningOutlined
                 class="table-empty-icon"
-                style="color: #faad14"
+                style="color: var(--warning-600)"
               />
               <p class="table-empty-text">
                 详情数据加载失败
@@ -1556,29 +1556,29 @@ defineExpose({ handleQuery: fetchData })
   gap: 2px;
   padding: 10px 12px;
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--surface-sunken);
 }
 .stat-title { font-size: 13px; color: var(--text-2); }
-.stat-value { font-size: 20px; font-weight: 600; color: var(--text-1); font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; }
+.stat-value { font-size: 20px; font-weight: 600; color: var(--text-1); font-family: var(--font-mono); }
 .stat-desc { font-size: 12px; color: var(--text-3); }
 
 /* ⚠️ 必须是 flex 纵向容器：BillDetailTable 根元素为 flex:1，父级非 flex 时表格高度会塌陷为 0 */
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 
-.contract-no { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-weight: 500; }
-.amount-cell { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-variant-numeric: tabular-nums; color: var(--danger-500); font-weight: 500; }
+.contract-no { font-family: var(--font-mono); font-weight: 500; }
+.amount-cell { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--danger-500); font-weight: 500; }
 
 .table-empty { display: flex; flex-direction: column; align-items: center; padding: 48px 0; }
-.table-empty-icon { font-size: 48px; color: #d9d9d9; }
+.table-empty-icon { font-size: 48px; color: var(--border-strong); }
 .table-empty-text { color: var(--text-3); margin-top: 12px; }
 
 .detail-note { margin-top: 12px; font-size: 13px; color: var(--text-2); }
 .sign-tip { margin: 0; font-size: 12px; color: var(--text-3); line-height: 1.6; }
 
 /* 橙色新增按钮（CRM 模块统一） */
-.btn-add { background: #ff6b35 !important; border-color: #ff6b35 !important; }
-.btn-add:hover { background: #e55a2b !important; border-color: #e55a2b !important; }
+.btn-add { background: var(--accent-orange-700) !important; border-color: var(--accent-orange-700) !important; }
+.btn-add:hover { background: var(--accent-orange-800) !important; border-color: var(--accent-orange-600) !important; }
 
 /* ── 快捷键提示 ──────────────────────── */
 .shortcut-hints { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-3); user-select: none; }
@@ -1586,15 +1586,15 @@ defineExpose({ handleQuery: fetchData })
 .shortcut-hint kbd {
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 18px; height: 18px; padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  font-size: 11px; color: #606266; background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 11px; color: var(--text-2); background: var(--surface);
   border: 1px solid var(--border-default); border-radius: 3px; box-shadow: 0 1px 0 var(--border-default); line-height: 18px;
 }
 
 /* ── 自动刷新倒计时徽章 ──────────────────── */
 .auto-refresh-badge {
   display: inline-flex; align-items: center; gap: 4px; font-size: 12px;
-  color: var(--text-3); padding: 2px 8px; border-radius: 4px; background: var(--surface-sunken); user-select: none;
+  color: var(--text-3); padding: 2px 8px; border-radius: var(--radius-xs); background: var(--surface-sunken); user-select: none;
 }
 
 /* ── 紧凑尺寸覆盖：28px 输入框 ── */

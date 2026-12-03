@@ -810,7 +810,7 @@ onMounted(async () => {
   padding: 12px 24px;
   background: var(--surface);
   border-bottom: 1px solid var(--border-subtle);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-xs);
 }
 
 .header-left {
@@ -852,7 +852,7 @@ onMounted(async () => {
 
 .form-section {
   background: var(--surface);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 16px;
   margin-bottom: 16px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
@@ -878,7 +878,7 @@ onMounted(async () => {
   margin-top: 12px;
   padding: 8px 12px;
   background: var(--surface-sunken);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   font-size: 13px;
   color: var(--text-2);
 }

@@ -785,7 +785,7 @@ onUnmounted(() => {
 }
 .table-block {
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
 }
 .block-header {

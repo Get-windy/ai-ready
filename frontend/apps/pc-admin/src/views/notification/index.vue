@@ -158,7 +158,7 @@
               description="当前筛选条件下无匹配通知"
             >
               <template #image>
-                <SearchOutlined style="font-size: 48px; color: #faad14" />
+                <SearchOutlined style="font-size: 48px; color: var(--warning-600)" />
               </template>
               <a-button
                 @click="handleResetFilters"
@@ -521,7 +521,7 @@ const handleDetail = (record: NotificationInfo) => {
 
 // 辅助函数
 const getTypeColor = (type: number) => {
-  const colors: Record<number, string> = { 1: '#1890ff', 2: '#52c41a', 3: '#faad14' }
+  const colors: Record<number, string> = { 1: '#2f6bff', 2: '#12823c', 3: '#b45309' }
   return colors[type] || 'default'
 }
 
@@ -629,7 +629,7 @@ defineExpose({ handleQuery: fetchData })
   font-size: 12px;
   color: var(--text-3);
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface-sunken);
   user-select: none;
 }
@@ -645,7 +645,7 @@ defineExpose({ handleQuery: fetchData })
 /* 统计卡片骨架 */
 .stat-skeleton {
   flex: 1;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 .stat-skeleton :deep(.ant-card-body) {
   padding: 12px 16px;
@@ -665,18 +665,18 @@ defineExpose({ handleQuery: fetchData })
   justify-content: space-between;
   align-items: center;
   padding: 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 
-.stat-total { background: linear-gradient(135deg, #e6f7ff 0%, #bae7ff 100%); }
-.stat-unread { background: linear-gradient(135deg, #fff1f0 0%, #ffccc7 100%); }
-.stat-read { background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%); }
-.stat-system { background: linear-gradient(135deg, #f9f0ff 0%, #efdbff 100%); }
+.stat-total { background: var(--gradient-brand-soft); }
+.stat-unread { background: var(--gradient-danger-soft); }
+.stat-read { background: var(--gradient-success-soft); }
+.stat-system { background: var(--gradient-violet-soft); }
 
 .stat-card-value {
   font-size: 20px;
   font-weight: 600;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   color: var(--text-1);
 }
 
@@ -688,12 +688,12 @@ defineExpose({ handleQuery: fetchData })
 
 .stat-card-icon {
   font-size: 28px;
-  color: rgba(0, 0, 0, 0.15);
+  color: color-mix(in srgb, var(--text-1) 15%, transparent);
 }
 
 .notification-title {
   cursor: pointer;
-  color: rgba(0, 0, 0, 0.85);
+  color: var(--text-1);
   text-decoration: none;
 }
 
@@ -709,7 +709,7 @@ defineExpose({ handleQuery: fetchData })
 .notification-content {
   padding: 16px;
   background: var(--surface-sunken);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   font-size: 14px;
   line-height: 1.8;
   white-space: pre-wrap;
@@ -749,13 +749,13 @@ defineExpose({ handleQuery: fetchData })
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
   border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  box-shadow: 0 1px 0 #cbd5e1;
   line-height: 18px;
 }
 

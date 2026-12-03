@@ -36,7 +36,7 @@ const handleCategoryClick = (category: CategoryItem) => {
     <Swipe
       :loop="false"
       :lazy-render="true"
-      indicator-color="#1988fa"
+      indicator-color="#2f6bff"
     >
       <SwipeItem v-for="(page, pageIndex) in pages" :key="pageIndex">
         <div class="category-grid">
@@ -84,7 +84,7 @@ const handleCategoryClick = (category: CategoryItem) => {
   margin: 0 12px 12px;
   padding: 12px 0;
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   overflow: hidden;
 
   :deep(.van-swipe__indicators) {

@@ -1197,8 +1197,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 .quota-balance { margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--border-subtle); }
 .quota-balance__head { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
 
-.btn-add { background: #ff6b35 !important; border-color: #ff6b35 !important; }
-.btn-add:hover { background: #e55a2b !important; border-color: #e55a2b !important; }
+.btn-add { background: var(--accent-orange-700) !important; border-color: var(--accent-orange-700) !important; }
+.btn-add:hover { background: var(--accent-orange-800) !important; border-color: var(--accent-orange-600) !important; }
 
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),

@@ -353,8 +353,8 @@ const statCards = computed<StatCardItem[]>(() => {
   return [
     { label: '本页慢查询', value: total, suffix: '条' },
     { label: '本页平均耗时', value: avg, suffix: 'ms' },
-    { label: '本页最长耗时', value: max, suffix: 'ms', valueStyle: { color: '#ff4d4f' } },
-    { label: '本页超过5s', value: over5s, suffix: '条', valueStyle: { color: '#faad14' } },
+    { label: '本页最长耗时', value: max, suffix: 'ms', valueStyle: { color: '#d93a3f' } },
+    { label: '本页超过5s', value: over5s, suffix: '条', valueStyle: { color: '#b45309' } },
   ]
 })
 
@@ -472,7 +472,7 @@ onMounted(() => {
   overflow: auto;
   background: var(--surface-sunken);
   padding: 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   font-size: 12px;
   margin: 0;
 }

@@ -1216,7 +1216,7 @@ onUnmounted(() => {
 .quick-dates :deep(.ant-btn-primary) {
   color: #fff;
   background: var(--warning-500);
-  border-color: #fa8c16;
+  border-color: var(--warning-600);
 }
 
 /* ═══ 查询区：横向自适应网格（与系统其它单据页统一，不再纵向单列） ═══ */
@@ -1326,14 +1326,14 @@ onUnmounted(() => {
   max-height: 320px;
   overflow-y: auto;
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .scheme-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 6px 12px;
-  border-bottom: 1px solid #f5f5f5;
+  border-bottom: 1px solid #eef2f7;
 }
 .scheme-item:last-child {
   border-bottom: none;

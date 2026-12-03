@@ -536,7 +536,7 @@ onMounted(() => {
 .search-row-inner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); }
 .search-item { display: flex; align-items: center; gap: 6px; }
 .btn-search-slot { margin-left: 8px; }
-.num-value { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-variant-numeric: tabular-nums; }
+.num-value { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 :deep(.ant-input-sm),
 :deep(.ant-select-single.ant-select-sm .ant-select-selector),
 :deep(.ant-picker-small),

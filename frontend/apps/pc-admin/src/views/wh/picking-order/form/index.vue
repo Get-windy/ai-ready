@@ -645,8 +645,8 @@ function openPrintDialog() {
 .config-hint { color: var(--text-3); font-size: 12px; margin-bottom: 12px; }
 .remark-section { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
 .remark-row { display: flex; align-items: center; gap: 8px; }
-.remark-label { width: 60px; color: rgba(0,0,0,.65); font-size: 13px; }
+.remark-label { width: 60px; color: var(--text-2); font-size: 13px; }
 .remark-input { flex: 1; }
 .doc-info-row { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border-subtle); }
-.doc-info-item { color: rgba(0,0,0,.65); font-size: 13px; }
+.doc-info-item { color: var(--text-2); font-size: 13px; }
 </style>

@@ -832,14 +832,14 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 .permission-page-header-right { display: flex; align-items: center; gap: 12px; }
 /* 统计卡片（抽屉内） */
 .stat-cards { display: flex; gap: 12px; padding: 12px 16px; }
-.stat-card { flex: 1; display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-radius: 8px; }
-.stat-total { background: linear-gradient(135deg, #e6f7ff 0%, #bae7ff 100%); }
-.stat-menu { background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%); }
-.stat-button { background: linear-gradient(135deg, #fff7e6 0%, #ffe7ba 100%); }
-.stat-api { background: linear-gradient(135deg, #f9f0ff 0%, #efdbff 100%); }
+.stat-card { flex: 1; display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-radius: var(--radius-lg); }
+.stat-total { background: var(--gradient-brand-soft); }
+.stat-menu { background: var(--gradient-success-soft); }
+.stat-button { background: var(--gradient-warning-soft); }
+.stat-api { background: var(--gradient-violet-soft); }
 .stat-card-value { font-size: 18px; font-weight: 600; font-family: monospace; color: var(--text-1); }
 .stat-card-label { font-size: 11px; color: var(--text-2); margin-top: 2px; }
-.stat-card-icon { font-size: 24px; color: rgba(0, 0, 0, 0.15); }
+.stat-card-icon { font-size: 24px; color: color-mix(in srgb, var(--text-1) 15%, transparent); }
 
 .permission-table-card {
   margin: 0 16px 16px;

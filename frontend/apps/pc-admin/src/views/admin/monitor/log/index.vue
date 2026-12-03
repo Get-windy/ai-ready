@@ -207,7 +207,7 @@
                       <a-statistic
                         title="今日前端上报"
                         :value="0"
-                        :value-style="{ color: '#1677ff' }"
+                        :value-style="{ color: '#2f6bff' }"
                         :formatter="() => fmtCount(errorStats.reportsTodayEntryCount)"
                       />
                       <div class="stat-detail">
@@ -240,7 +240,7 @@
                       <a-statistic
                         title="写入失败次数"
                         :value="0"
-                        :value-style="{ color: Number(errorStats.writeErrorCount) > 0 ? '#cf1322' : undefined }"
+                        :value-style="{ color: Number(errorStats.writeErrorCount) > 0 ? '#b3262b' : undefined }"
                         :formatter="() => fmtCount(errorStats.writeErrorCount)"
                       />
                       <div class="stat-detail">
@@ -945,11 +945,11 @@ onMounted(() => {
   margin: 0 6px 4px 0;
   padding: 1px 8px;
   border: 1px solid var(--border-subtle);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--surface-sunken);
   color: var(--text-2);
 }
-.trend-chip b { color: #cf1322; }
+.trend-chip b { color: var(--danger-600); }
 
 /* 同错聚合 Top N：表格限高滚动，避免把统计区撑得过长
  * 表格已迁到 vxe-table（ArVxeTable），同时保留 a-table 回退分支的规则 */
@@ -973,7 +973,7 @@ onMounted(() => {
   overflow: auto;
   background: var(--surface-sunken);
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 10px;
   font-size: 12px;
   line-height: 1.6;

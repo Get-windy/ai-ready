@@ -331,10 +331,10 @@ const initStatusChart = () => {
       label: { show: false },
       emphasis: { label: { show: true, fontSize: '14', fontWeight: 'bold' } },
       data: [
-        { value: 0, name: '执行中', itemStyle: { color: '#1890ff' } },
-        { value: 0, name: '已关闭', itemStyle: { color: '#52c41a' } },
-        { value: 0, name: '草稿', itemStyle: { color: '#d9d9d9' } },
-        { value: 0, name: '其他', itemStyle: { color: '#faad14' } },
+        { value: 0, name: '执行中', itemStyle: { color: '#2f6bff' } },
+        { value: 0, name: '已关闭', itemStyle: { color: '#12823c' } },
+        { value: 0, name: '草稿', itemStyle: { color: '#cbd5e1' } },
+        { value: 0, name: '其他', itemStyle: { color: '#b45309' } },
       ],
     }],
   })
@@ -475,7 +475,7 @@ defineExpose({ handleQuery: loadData })
   font-size: 12px;
   color: var(--text-3);
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface-sunken);
   user-select: none;
 }
@@ -493,19 +493,19 @@ defineExpose({ handleQuery: loadData })
   justify-content: space-between;
   align-items: center;
   padding: 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
 }
 
-.stat-total { background: linear-gradient(135deg, #e6f7ff 0%, #bae7ff 100%); }
-.stat-used { background: linear-gradient(135deg, #fff7e6 0%, #ffe7ba 100%); }
-.stat-remaining { background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%); }
-.stat-rate { background: linear-gradient(135deg, #f9f0ff 0%, #efdbff 100%); }
+.stat-total { background: var(--gradient-brand-soft); }
+.stat-used { background: var(--gradient-warning-soft); }
+.stat-remaining { background: var(--gradient-success-soft); }
+.stat-rate { background: var(--gradient-violet-soft); }
 
 .stat-card-value {
   font-size: 20px;
   font-weight: 600;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   color: var(--text-1);
 }
 
@@ -517,17 +517,17 @@ defineExpose({ handleQuery: loadData })
 
 .stat-card-icon {
   font-size: 28px;
-  color: rgba(0, 0, 0, 0.15);
+  color: color-mix(in srgb, var(--text-1) 15%, transparent);
 }
 
 .mt-4 { margin-top: 16px; }
 
 .chart-card, .table-card, .quick-actions-card {
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 
 .amount-cell {
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   color: var(--danger-500);
   font-weight: 500;
@@ -570,11 +570,11 @@ defineExpose({ handleQuery: loadData })
   display: inline-block;
   padding: 1px 5px;
   font-size: 11px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   line-height: 1.4;
   color: var(--text-2);
   background-color: #f7f7f7;
-  border: 1px solid #ccc;
+  border: 1px solid var(--border-default);
   border-radius: 3px;
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.2);
 }
@@ -603,13 +603,13 @@ defineExpose({ handleQuery: loadData })
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
   border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  box-shadow: 0 1px 0 #cbd5e1;
   line-height: 18px;
 }
 

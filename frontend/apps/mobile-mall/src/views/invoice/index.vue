@@ -163,7 +163,7 @@ onMounted(() => {
 
 .card {
   background: var(--surface);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 14px;
 
   .card-head {
@@ -209,7 +209,7 @@ onMounted(() => {
     justify-content: space-between;
     margin-top: 12px;
     padding-top: 10px;
-    border-top: 1px solid var(--border-1, #eef2f7);
+    border-top: 1px solid var(--border-subtle);
     font-size: 12px;
     color: var(--text-3);
 

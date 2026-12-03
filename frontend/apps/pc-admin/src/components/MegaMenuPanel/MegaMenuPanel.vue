@@ -49,12 +49,13 @@
               v-else-if="item.menuType === 1"
               class="mega-menu-item-row"
             >
-              <a
+              <button
+                type="button"
                 class="mega-menu-item-link"
                 @click="navigateTo(item)"
               >
                 {{ item.menuName }}
-              </a>
+              </button>
               <a-button
                 v-if="item.displayMode === 1 && item.listPath"
                 size="small"
@@ -228,10 +229,9 @@ function navigateToList(item: MenuInfo) {
 .mega-menu-panel {
   position: fixed;
   background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: 4px;
-  box-shadow: var(--shadow-popover, 0 12px 32px rgba(15, 23, 42, 0.12)),
-              0 1px 6px rgba(0, 0, 0, 0.10);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-popover);
   z-index: var(--z-dropdown, 1000);
   overflow-y: auto;
   overflow-x: hidden;
@@ -297,8 +297,8 @@ function navigateToList(item: MenuInfo) {
   justify-content: space-between;
   gap: 4px;
   padding: 4px 6px;
-  border-radius: 4px;
-  transition: background-color 0.15s;
+  border-radius: var(--radius-md);
+  transition: background-color var(--motion-fast) var(--ease-standard);
   cursor: default;
 }
 
@@ -308,9 +308,15 @@ function navigateToList(item: MenuInfo) {
 
 .mega-menu-item-link {
   flex: 1;
+  min-width: 0;
+  padding: 0;
+  font-family: inherit;
   font-size: 13px;
   color: var(--text-2);
+  text-align: left;
   text-decoration: none;
+  background: none;
+  border: 0;
   cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
@@ -329,7 +335,7 @@ function navigateToList(item: MenuInfo) {
   height: 20px !important;
   line-height: 18px !important;
   padding: 0 6px !important;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   border: 1px solid var(--border-default) !important;
   color: var(--text-2) !important;
   background: var(--surface-sunken) !important;
@@ -344,7 +350,7 @@ function navigateToList(item: MenuInfo) {
 .mega-menu-tag-btn.ant-btn-primary {
   border-color: var(--brand-500) !important;
   color: var(--brand-500) !important;
-  background: #e6f4ff !important;
+  background: var(--brand-50) !important;
 }
 
 /* 滚动条样式 */
@@ -353,11 +359,11 @@ function navigateToList(item: MenuInfo) {
 }
 
 .mega-menu-panel::-webkit-scrollbar-thumb {
-  background: #d9d9d9;
-  border-radius: 3px;
+  background: color-mix(in srgb, var(--text-4) 45%, transparent);
+  border-radius: var(--radius-pill);
 }
 
 .mega-menu-panel::-webkit-scrollbar-thumb:hover {
-  background: #bfbfbf;
+  background: color-mix(in srgb, var(--text-3) 65%, transparent);
 }
 </style>

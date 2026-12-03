@@ -294,7 +294,7 @@ const handleSubmit = async () => {
   align-items: center;
   justify-content: space-between;
   padding: 12px 16px;
-  border-top: 1px solid #f1f5f9;
+  border-top: 1px solid var(--border-subtle);
 
   .label {
     font-size: 14px;

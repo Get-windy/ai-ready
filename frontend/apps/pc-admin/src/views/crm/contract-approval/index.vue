@@ -672,16 +672,16 @@ onMounted(() => {
   gap: 2px;
   padding: 10px 12px;
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--surface-sunken);
 }
 .stat-title { font-size: 13px; color: var(--text-2); }
-.stat-value { font-size: 20px; font-weight: 600; color: var(--text-1); font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; }
+.stat-value { font-size: 20px; font-weight: 600; color: var(--text-1); font-family: var(--font-mono); }
 .stat-desc { font-size: 12px; color: var(--text-3); }
 
 /* ⚠️ 必须是 flex 纵向容器：BillDetailTable 根元素为 flex:1，父级非 flex 时表格高度会塌陷为 0 */
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 
-.amount-cell { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-variant-numeric: tabular-nums; color: var(--danger-500); font-weight: 500; }
+.amount-cell { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--danger-500); font-weight: 500; }
 .no-action { color: var(--text-4); }
 </style>

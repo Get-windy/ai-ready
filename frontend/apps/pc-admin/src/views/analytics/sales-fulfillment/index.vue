@@ -643,6 +643,6 @@ onBeforeUnmount(() => {
 .quick-dates { margin-left: 8px; }
 
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-.doc-link { color: #1677ff; }
+.doc-link { color: var(--brand-500); }
 .doc-link:hover { text-decoration: underline; }
 </style>

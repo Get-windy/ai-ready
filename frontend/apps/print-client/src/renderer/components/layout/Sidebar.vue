@@ -26,7 +26,7 @@ const isActive = (path: string) => route.path === path || route.path.startsWith(
     <div class="sidebar-header">
       <div class="logo">
         <svg width="28" height="28" viewBox="0 0 48 48" fill="none">
-          <rect width="48" height="48" rx="12" fill="var(--brand-500)"/>
+          <rect width="48" height="48" rx="12" style="fill: var(--brand-500)"/>
           <path d="M14 24l6 6 14-14" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
       </div>
@@ -106,7 +106,7 @@ const isActive = (path: string) => route.path === path || route.path.startsWith(
   gap: 10px;
   padding: 10px 12px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--ink-400);
   font-size: 14px;
@@ -142,7 +142,7 @@ const isActive = (path: string) => route.path === path || route.path.startsWith(
   color: #fff;
   font-size: 11px;
   padding: 1px 6px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   min-width: 18px;
   text-align: center;
 }

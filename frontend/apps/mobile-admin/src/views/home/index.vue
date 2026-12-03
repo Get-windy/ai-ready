@@ -384,15 +384,17 @@ onUnmounted(() => {
 }
 
 .home-content {
-  padding-bottom: 60px;
+  padding-bottom: calc(var(--van-tabbar-height, 54px) + var(--safe-area-bottom, 0px) + 8px);
 }
 
 .user-info {
   display: flex;
   align-items: center;
   padding: 16px;
-  background: linear-gradient(135deg, var(--brand-500) 0%, var(--brand-600) 100%);
+  /* 固定品牌渐变：暗色下 brand-500 会变浅，白字会失去对比 */
+  background: var(--brand-gradient);
   color: #fff;
+  border-radius: 0 0 var(--radius-xl) var(--radius-xl);
 
   .user-detail {
     flex: 1;
@@ -400,12 +402,13 @@ onUnmounted(() => {
 
     .user-name {
       font-size: 16px;
-      font-weight: 500;
+      font-weight: 650;
+      letter-spacing: var(--letter-spacing-tight);
     }
 
     .user-role {
       font-size: 12px;
-      opacity: 0.8;
+      opacity: 0.85;
       margin-top: 4px;
     }
   }
@@ -413,14 +416,19 @@ onUnmounted(() => {
 
 .quick-actions {
   margin: 12px;
-  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
   overflow: hidden;
 }
 
 .dashboard-cards {
   margin: 12px;
   background: var(--surface);
-  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
   padding: 12px;
 
   .stat-card {
@@ -428,9 +436,11 @@ onUnmounted(() => {
     padding: 8px 0;
 
     .stat-value {
-      font-size: 20px;
-      font-weight: 600;
+      font-size: 21px;
+      font-weight: 650;
       color: var(--text-1);
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: 'tnum' 1;
     }
 
     .stat-label {
@@ -444,19 +454,20 @@ onUnmounted(() => {
       margin-top: 4px;
 
       &.up {
-        color: var(--success-500);
+        color: var(--success-600);
       }
 
       &.down {
-        color: var(--danger-500);
+        color: var(--danger-600);
       }
     }
   }
 }
 
 .card-title {
-  font-size: 16px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: var(--letter-spacing-tight);
   color: var(--text-1);
   margin-bottom: 12px;
 }
@@ -472,14 +483,18 @@ onUnmounted(() => {
 .recent-orders {
   margin: 12px;
   background: var(--surface);
-  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
   padding: 12px;
 }
 
 .chart-section {
   margin: 12px;
   background: var(--surface);
-  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
   padding: 12px;
 
   .chart-container {
@@ -488,7 +503,8 @@ onUnmounted(() => {
 }
 
 .order-amount {
-  color: var(--danger-500);
+  color: var(--danger-600);
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 </style>

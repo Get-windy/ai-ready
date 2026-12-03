@@ -355,7 +355,7 @@ onBeforeUnmount(() => {
 .item-name { font-size: 13px; }
 .item-name.is-total { font-weight: 700; }
 .num-value {
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 .num-value.is-total { font-weight: 700; }

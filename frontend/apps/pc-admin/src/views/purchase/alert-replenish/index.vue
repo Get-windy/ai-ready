@@ -480,8 +480,8 @@ onMounted(() => {
 /* 说明条 */
 .hint-bar {
   background: var(--warning-50);
-  border: 1px solid #ffe58f;
-  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--warning-500) 35%, transparent);
+  border-radius: var(--radius-xs);
   padding: 8px 12px;
   margin-bottom: 10px;
   font-size: 13px;
@@ -499,7 +499,7 @@ onMounted(() => {
   flex-wrap: wrap;
   background: var(--surface);
   padding: 10px 12px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   margin-bottom: 10px;
   flex-shrink: 0;
 }

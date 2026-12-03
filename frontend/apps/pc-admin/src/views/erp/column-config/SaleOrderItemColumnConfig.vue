@@ -398,7 +398,7 @@ onMounted(() => {
 
 .column-list {
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   padding: 12px;
 }
@@ -408,7 +408,7 @@ onMounted(() => {
   align-items: center;
   padding: 8px 12px;
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   margin-bottom: 6px;
   background: var(--surface-sunken);
   transition: all 0.2s;
@@ -429,7 +429,7 @@ onMounted(() => {
 
 .column-item.locked-column {
   background: var(--brand-50);
-  border-color: #91d5ff;
+  border-color: #c2d3ff;
 }
 
 .drag-handle {
@@ -477,17 +477,17 @@ onMounted(() => {
 
 .drag-ghost {
   opacity: 0.5;
-  background: #f0f0f0;
+  background: #eef2f7;
 }
 
 .drag-chosen {
   background: var(--brand-50);
-  border-color: #91d5ff;
+  border-color: #c2d3ff;
 }
 
 .column-management {
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   padding: 16px;
 }
@@ -517,7 +517,7 @@ onMounted(() => {
   justify-content: space-between;
   padding: 10px 12px;
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
   transition: all 0.2s;
   background: var(--surface-sunken);
@@ -525,7 +525,7 @@ onMounted(() => {
 
 .available-column-item:hover {
   background: var(--brand-50);
-  border-color: #91d5ff;
+  border-color: #c2d3ff;
   transform: translateY(-1px);
 }
 

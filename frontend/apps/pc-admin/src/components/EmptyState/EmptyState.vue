@@ -62,7 +62,6 @@
 
 <script setup lang="ts">
 import { computed, type PropType } from 'vue'
-import { QuestionCircleOutlined } from '@ant-design/icons-vue'
 
 // Props
 const props = defineProps({
@@ -112,7 +111,6 @@ import { InboxOutlined, WarningOutlined, LockOutlined, FileSearchOutlined, PlusO
 // 计算图片组件
 const imageComponent = computed(() => {
   // 尝试使用全局 SVG 变量，如果不存在则使用 fallback
-  // @ts-ignore 全局 SVG 组件可能不存在
   const images: Record<string, object> = {
     'default': typeof (globalThis as any).Standard中图 !== 'undefined' ? (globalThis as any).Standard中图 : InboxOutlined,
     'simple': typeof (globalThis as any).EmptySimple !== 'undefined' ? (globalThis as any).EmptySimple : InboxOutlined,
@@ -142,55 +140,76 @@ const handleAdd = () => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 40px 0;
-  color: var(--ar-text-color-secondary, #909399);
+  padding: var(--space-10) var(--space-6);
+  color: var(--text-3);
 }
 
+/* 图标放进柔和的品牌底色里，避免大片灰线条显得“页面坏了” */
 .empty-image {
-  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 88px;
+  height: 88px;
+  margin-bottom: var(--space-4);
+  background: var(--brand-50);
+  border: 1px solid var(--brand-100);
+  border-radius: var(--radius-2xl);
 }
 
-.empty-image svg {
-  width: 120px;
-  height: 120px;
-  fill: var(--ar-border-color-dark, #d4d7de);
+.empty-image :deep(svg) {
+  width: 36px;
+  height: 36px;
+  fill: var(--brand-400);
 }
 
 .empty-text {
   text-align: center;
-  margin-bottom: 24px;
+  max-width: 42ch;
+  margin-bottom: var(--space-5);
 }
 
 .title {
-  font-size: 18px;
-  color: var(--ar-text-color-primary, #303133);
-  margin-bottom: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-1);
+  margin-bottom: var(--space-1);
 }
 
 .description {
-  font-size: 14px;
+  font-size: 13px;
+  line-height: var(--line-height-body);
+  color: var(--text-3);
 }
 
 .empty-actions {
-  margin-top: 24px;
+  margin-top: var(--space-1);
 }
 
 .empty-custom {
-  margin-top: 24px;
+  margin-top: var(--space-4);
 }
 
 /* 尺寸变体 */
 .empty-state.size-small {
-  padding: 20px 0;
+  padding: var(--space-5) var(--space-4);
 }
 
-.empty-state.size-small .empty-image svg {
-  width: 80px;
-  height: 80px;
+.empty-state.size-small .empty-image {
+  width: 56px;
+  height: 56px;
+  margin-bottom: var(--space-2);
+  border-radius: var(--radius-lg);
+}
+
+.empty-state.size-small .empty-image :deep(svg) {
+  width: 24px;
+  height: 24px;
 }
 
 .empty-state.size-small .title {
-  font-size: 16px;
+  font-size: 14px;
 }
 
 .empty-state.size-small .description {
@@ -198,19 +217,24 @@ const handleAdd = () => {
 }
 
 .empty-state.size-large {
-  padding: 60px 0;
+  padding: var(--space-16) var(--space-8);
 }
 
-.empty-state.size-large .empty-image svg {
-  width: 180px;
-  height: 180px;
+.empty-state.size-large .empty-image {
+  width: 112px;
+  height: 112px;
+}
+
+.empty-state.size-large .empty-image :deep(svg) {
+  width: 44px;
+  height: 44px;
 }
 
 .empty-state.size-large .title {
-  font-size: 24px;
+  font-size: 20px;
 }
 
 .empty-state.size-large .description {
-  font-size: 16px;
+  font-size: 14px;
 }
 </style>

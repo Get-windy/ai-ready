@@ -662,7 +662,7 @@ const trendOption = computed(() => {
       type: 'line',
       smooth: true,
       symbolSize: 8,
-      itemStyle: { color: '#1677ff' },
+      itemStyle: { color: '#2f6bff' },
       data: prices,
     }],
   }
@@ -844,16 +844,16 @@ onUnmounted(() => {
 .search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .date-shortcuts { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .date-shortcut {
-  font-size: 12px; color: #606266; padding: 2px 8px; border-radius: 4px; cursor: pointer; background: var(--surface-sunken);
+  font-size: 12px; color: var(--text-2); padding: 2px 8px; border-radius: var(--radius-xs); cursor: pointer; background: var(--surface-sunken);
 }
-.date-shortcut:hover { color: #1677ff; background: #e6f4ff; }
-.date-shortcut.active { background: #e6f4ff; color: #1677ff; font-weight: 600; }
+.date-shortcut:hover { color: var(--brand-500); background: #eef3ff; }
+.date-shortcut.active { background: #eef3ff; color: var(--brand-500); font-weight: 600; }
 .search-grid { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-action-row { display: flex; align-items: center; gap: 16px; margin-top: 8px; }
 .trend-hint {
   margin-top: 8px; font-size: 12px; color: var(--text-3); display: flex; align-items: center; gap: 6px;
 }
 .trend-hint-dot {
-  display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #1677ff;
+  display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--brand-500);
 }
 </style>

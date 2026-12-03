@@ -1194,8 +1194,8 @@ onUnmounted(() => { document.removeEventListener('keydown', handleKeydown) })
   display: flex; flex-direction: column; height: 100%; overflow: hidden;
 }
 .page-header { padding: 12px 16px; flex-shrink: 0; }
-.page-title { font-size: 16px; font-weight: 600; color: #262626; }
-.top-options { background: var(--surface); padding: 12px 20px; margin: 0 16px 8px; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,0.05); flex-shrink: 0; }
+.page-title { font-size: 16px; font-weight: 600; color: var(--text-1); }
+.top-options { background: var(--surface); padding: 12px 20px; margin: 0 16px 8px; border-radius: var(--radius-sm); box-shadow: 0 1px 4px rgba(0,0,0,0.05); flex-shrink: 0; }
 
 /* 可滚动内容区 */
 .form-scroll-area {
@@ -1207,7 +1207,7 @@ onUnmounted(() => { document.removeEventListener('keydown', handleKeydown) })
 
 /* 固定底部按钮栏 */
 .form-footer {
-  background: var(--surface); border-radius: 6px; padding: 16px 24px;
+  background: var(--surface); border-radius: var(--radius-sm); padding: 16px 24px;
   text-align: right; box-shadow: 0 -1px 4px rgba(0,0,0,0.05);
   flex-shrink: 0; margin: 0 16px 16px;
 }
@@ -1215,7 +1215,7 @@ onUnmounted(() => { document.removeEventListener('keydown', handleKeydown) })
 /* 头像上传 */
 .avatar-upload { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .avatar-placeholder {
-  width: 100px; height: 100px; border: 1px dashed var(--border-default); border-radius: 6px;
+  width: 100px; height: 100px; border: 1px dashed var(--border-default); border-radius: var(--radius-sm);
   display: flex; align-items: center; justify-content: center; cursor: pointer;
   background: var(--surface-sunken); overflow: hidden; transition: border-color 0.2s;
 }

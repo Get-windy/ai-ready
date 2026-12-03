@@ -71,7 +71,12 @@ defineExpose({ centerActive })
 
 <template>
   <div class="top-tabs" :class="{ 'is-sticky': sticky }">
-    <div ref="scrollerRef" class="top-tabs__scroller">
+    <div
+      ref="scrollerRef"
+      class="top-tabs__scroller"
+      role="tablist"
+      aria-label="商品排序"
+    >
       <div
         v-for="tab in tabs"
         :key="tab.key"
@@ -79,7 +84,12 @@ defineExpose({ centerActive })
         class="top-tabs__item"
         :class="{ 'is-active': tab.key === modelValue }"
         :style="tab.key === modelValue && activeColor ? { color: activeColor, borderBottomColor: activeColor } : undefined"
+        role="tab"
+        :aria-selected="tab.key === modelValue"
+        :tabindex="tab.key === modelValue ? 0 : -1"
         @click="select(tab.key)"
+        @keydown.enter.prevent="select(tab.key)"
+        @keydown.space.prevent="select(tab.key)"
       >
         {{ tab.name }}
       </div>
@@ -90,7 +100,7 @@ defineExpose({ centerActive })
 <style lang="scss" scoped>
 .top-tabs {
   background: var(--surface);
-  border-bottom: 1px solid #f2f3f5;
+  border-bottom: 1px solid var(--border-subtle);
 
   &.is-sticky {
     position: sticky;
@@ -113,17 +123,20 @@ defineExpose({ centerActive })
 
 .top-tabs__item {
   flex: 0 0 auto;
-  font-size: 15px;
-  color: var(--text-2);
   padding: 4px 2px;
+  /* 字号保持不变，只用字重/颜色区分选中，避免切 Tab 时横向抖动 */
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text-2);
   border-bottom: 2px solid transparent;
-  transition: color 0.15s ease;
+  cursor: pointer;
+  transition: color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard);
 
   &.is-active {
     color: var(--mall-primary, var(--brand-500));
     border-bottom-color: var(--mall-primary, var(--brand-500));
-    font-weight: 600;
-    font-size: 16px;
+    font-weight: 650;
   }
 }
 </style>

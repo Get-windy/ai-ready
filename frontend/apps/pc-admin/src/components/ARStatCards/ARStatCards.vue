@@ -11,8 +11,13 @@
         :key="item.label"
         class="ar-stat-card"
         :class="{ 'is-clickable': isClickable(item) }"
+        :role="isClickable(item) ? 'button' : undefined"
+        :tabindex="isClickable(item) ? 0 : undefined"
         :title="isClickable(item) ? '点击查看明细' : undefined"
+        :aria-label="isClickable(item) ? `${item.label}，点击查看明细` : undefined"
         @click="handleCardClick(item, index)"
+        @keydown.enter.prevent="handleCardClick(item, index)"
+        @keydown.space.prevent="handleCardClick(item, index)"
       >
         <div class="ar-stat-card__label">
           {{ item.label }}
@@ -99,19 +104,27 @@ function formatValue(item: StatCardItem): string {
 
 .ar-stat-card {
   background: var(--surface);
-  border-radius: 8px;
-  padding: 16px 20px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4) var(--space-5);
+  box-shadow: var(--shadow-card);
 }
 
 .ar-stat-card.is-clickable {
   cursor: pointer;
-  transition: box-shadow 0.2s, transform 0.2s;
+  transition: box-shadow var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
 }
 
 .ar-stat-card.is-clickable:hover {
-  box-shadow: 0 4px 16px rgba(24, 144, 255, 0.24);
+  border-color: var(--brand-200);
+  box-shadow: var(--shadow-popover);
   transform: translateY(-1px);
+}
+
+.ar-stat-card.is-clickable:active {
+  transform: translateY(0);
 }
 
 .ar-stat-card__label {
@@ -121,10 +134,12 @@ function formatValue(item: StatCardItem): string {
 }
 
 .ar-stat-card__value {
-  font-size: 22px;
-  font-weight: 600;
+  font-size: 24px;
+  font-weight: 650;
   color: var(--text-1);
-  line-height: 1.3;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
 }
 
 .ar-stat-card__prefix {
@@ -145,10 +160,10 @@ function formatValue(item: StatCardItem): string {
 }
 
 .ar-stat-card__trend.is-up {
-  color: var(--danger-500);
+  color: var(--success-600);
 }
 
 .ar-stat-card__trend.is-down {
-  color: var(--success-500);
+  color: var(--danger-600);
 }
 </style>

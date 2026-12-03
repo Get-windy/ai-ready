@@ -652,9 +652,9 @@ const canvasConfig: Partial<CanvasConfig> = {
   grid: {
     show: true,
     size: 20,
-    color: '#d9d9d9',
+    color: '#cbd5e1',
     subSize: 5,
-    subColor: '#f0f0f0'
+    subColor: '#eef2f7'
   }
 }
 
@@ -1225,7 +1225,7 @@ onMounted(loadDefinitions)
   padding: 8px 12px;
   background: var(--surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   flex-shrink: 0;
 }
 .designer-toolbar-left,
@@ -1238,7 +1238,7 @@ onMounted(loadDefinitions)
 .draft-title {
   font-size: 14px;
   font-weight: 600;
-  color: rgba(0, 0, 0, 0.85);
+  color: var(--text-1);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1251,7 +1251,7 @@ onMounted(loadDefinitions)
   flex-direction: column;
   background: var(--surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
 }
 .canvas-wrapper {
@@ -1267,9 +1267,9 @@ onMounted(loadDefinitions)
   padding: 6px 16px;
   background: rgba(255, 255, 255, 0.9);
   border: 1px dashed var(--border-default);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   font-size: 12px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--text-3);
   pointer-events: none;
 }
 

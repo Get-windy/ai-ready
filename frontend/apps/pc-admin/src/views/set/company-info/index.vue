@@ -824,7 +824,7 @@ onMounted(loadProfile)
   margin-bottom: 8px;
   padding: 0 12px;
   background: var(--surface);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 .form-footer {
@@ -859,7 +859,7 @@ onMounted(loadProfile)
   height: 56px;
   object-fit: contain;
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface-sunken);
 }
 

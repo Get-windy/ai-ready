@@ -102,7 +102,7 @@ const handleLogout = async () => {
   align-items: center;
   gap: 16px;
   padding: calc(24px + var(--safe-area-top, 0px)) 20px 28px;
-  background: linear-gradient(150deg, #2f6bff 0%, #4b7dff 50%, #6d5ef8 100%);
+  background: var(--brand-gradient);
   color: #fff;
 }
 

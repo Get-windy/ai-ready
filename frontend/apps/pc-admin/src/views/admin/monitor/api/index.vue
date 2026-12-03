@@ -292,7 +292,7 @@
                   <a-statistic
                     title="实时告警"
                     :value="alerts.length"
-                    :value-style="{ color: alertCriticalCount > 0 ? '#cf1322' : undefined }"
+                    :value-style="{ color: alertCriticalCount > 0 ? '#b3262b' : undefined }"
                   />
                   <div class="kpi-detail">
                     严重: {{ alertCriticalCount }} | 警告: {{ alertWarningCount }} | 静默中: {{ alertSilencedCount }}
@@ -325,7 +325,7 @@
                     title="库存同步失败数"
                     :value="0"
                     :formatter="() => cardText.syncFailed"
-                    :value-style="{ color: Number(stats.syncFailedCount) > 0 ? '#cf1322' : undefined }"
+                    :value-style="{ color: Number(stats.syncFailedCount) > 0 ? '#b3262b' : undefined }"
                   />
                   <div class="kpi-detail">
                     同步记录: {{ cardText.syncTotal }} | 待同步: {{ cardText.syncPending }}
@@ -730,15 +730,15 @@ const overviewStatusText = computed(() => {
 })
 const overviewStatusColor = computed(() => {
   const s = String(overview.value.status || '').toLowerCase()
-  if (!s) return '#8c8c8c'
-  if (s === 'healthy' || s === 'up') return '#3f8600'
-  return '#cf1322'
+  if (!s) return '#5b6a80'
+  if (s === 'healthy' || s === 'up') return '#12823c'
+  return '#b3262b'
 })
 
 const successRateColor = computed(() => {
   const v = stats.value.successRate
   if (v === null || v === undefined || v === '') return undefined
-  return Number(v) >= 99 ? '#3f8600' : Number(v) >= 90 ? '#d46b08' : '#cf1322'
+  return Number(v) >= 99 ? '#12823c' : Number(v) >= 90 ? '#b45309' : '#b3262b'
 })
 
 const depDownCount = computed(() => deps.value.filter(d => d.status === 'DOWN').length)
@@ -1008,7 +1008,7 @@ onBeforeUnmount(() => {
 
 /* 看板主体：卡片与告警区固定高度，台账独占剩余空间；内容超出时整体滚动 */
 .monitor-body { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; padding: 12px 16px 0; }
-.kpi-card { background: var(--surface-sunken); border-radius: 6px; }
+.kpi-card { background: var(--surface-sunken); border-radius: var(--radius-sm); }
 .kpi-detail { margin-top: 6px; font-size: 12px; color: var(--text-3); }
 .kpi-help { color: var(--text-3); font-size: 12px; cursor: help; }
 /* 指标口径说明（后端缺失的指标如实注明，不编数字） */
@@ -1020,7 +1020,7 @@ onBeforeUnmount(() => {
 /* 告警两张小表限高滚动，避免把台账挤出首屏 */
 .alert-table-box { max-height: 200px; overflow: auto; }
 
-.cost-slow { color: #cf1322; font-weight: 600; }
+.cost-slow { color: var(--danger-600); font-weight: 600; }
 
 :deep(.ant-statistic-title) { font-size: 12px; }
 :deep(.ant-statistic-content) { font-size: 18px; }

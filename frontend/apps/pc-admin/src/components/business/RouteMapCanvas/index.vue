@@ -257,11 +257,11 @@ const emit = defineEmits<{
 }>()
 
 const COLORS: Record<string, string> = {
-  start: '#52c41a',
-  waypoint: '#1890ff',
-  destination: '#fa541c',
-  point: '#722ed1',
-  rider: '#faad14',
+  start: '#12823c',
+  waypoint: '#2f6bff',
+  destination: '#c2410c',
+  point: '#5b4ce0',
+  rider: '#b45309',
 }
 
 const wrapRef = ref<HTMLElement | null>(null)
@@ -402,8 +402,8 @@ const legendItems = computed(() => {
     rider: '配送员',
   }
   const items = [...types].map((t) => ({ key: t, label: labels[t] || t, color: COLORS[t] || COLORS.point }))
-  if (props.polyline.length > 1) items.push({ key: 'route', label: '规划路线', color: '#1890ff' })
-  if (props.circle) items.push({ key: 'circle', label: '圆形围栏', color: '#fa8c16' })
+  if (props.polyline.length > 1) items.push({ key: 'route', label: '规划路线', color: '#2f6bff' })
+  if (props.circle) items.push({ key: 'circle', label: '圆形围栏', color: '#c2410c' })
   if (props.polygon.length > 2) items.push({ key: 'polygon', label: '多边形围栏', color: '#eb2f96' })
   return items
 })
@@ -656,7 +656,7 @@ function renderAmapOverlays() {
     const prev = props.polyline[i - 1]
     amapOverlays.push(new AMap.Polyline({
       path: [[prev.lng, prev.lat], [p.lng, p.lat]],
-      strokeColor: '#1890ff', strokeWeight: 4,
+      strokeColor: '#2f6bff', strokeWeight: 4,
     }))
   })
   props.markers.forEach((m) => {
@@ -669,7 +669,7 @@ function renderAmapOverlays() {
     amapOverlays.push(new AMap.Circle({
       center: [props.circle.lng, props.circle.lat],
       radius: props.circle.radiusMeters,
-      strokeColor: '#fa8c16', fillColor: '#fa8c16', fillOpacity: 0.15,
+      strokeColor: '#c2410c', fillColor: '#c2410c', fillOpacity: 0.15,
     }))
   }
   if (props.polygon.length >= 3) {
@@ -707,7 +707,7 @@ defineExpose({ undoPoint, clearPoints, setDrawPoints })
   display: flex;
   flex-direction: column;
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface);
   overflow: hidden;
 }
@@ -731,19 +731,19 @@ defineExpose({ undoPoint, clearPoints, setDrawPoints })
 .amap-layer { position: absolute; inset: 0; }
 .basemap-tag { font-size: 12px; color: var(--text-3); white-space: nowrap; }
 .basemap-tag.is-ready { color: var(--success-500); }
-.basemap-tag.is-failed { color: #d46b08; }
+.basemap-tag.is-failed { color: var(--warning-600); }
 .map-svg { display: block; }
 .map-svg.is-pickable { cursor: crosshair; }
 
 .map-grid line { stroke: #e6f0fa; stroke-width: 1; }
 
 .route-line { fill: none; stroke: var(--brand-500); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
-.fence-circle { fill: rgba(250, 140, 22, 0.12); stroke: #fa8c16; stroke-width: 2; stroke-dasharray: 6 4; }
-.fence-center { fill: #fa8c16; }
+.fence-circle { fill: rgba(250, 140, 22, 0.12); stroke: #c2410c; stroke-width: 2; stroke-dasharray: 6 4; }
+.fence-center { fill: #c2410c; }
 .fence-polygon { fill: rgba(235, 47, 150, 0.12); stroke: #eb2f96; stroke-width: 2; }
 .fence-polygon-line { fill: none; stroke: #eb2f96; stroke-width: 2; stroke-dasharray: 5 4; }
-.draw-line { fill: none; stroke: #722ed1; stroke-width: 2; stroke-dasharray: 5 4; }
-.draw-vertex { fill: #722ed1; stroke: #fff; stroke-width: 1.5; }
+.draw-line { fill: none; stroke: #6d5ef8; stroke-width: 2; stroke-dasharray: 5 4; }
+.draw-vertex { fill: #6d5ef8; stroke: #fff; stroke-width: 1.5; }
 
 .marker circle { cursor: pointer; }
 .marker.is-draggable circle { cursor: grab; }
@@ -769,7 +769,7 @@ defineExpose({ undoPoint, clearPoints, setDrawPoints })
   bottom: 10px;
   font-size: 11px;
   color: var(--text-3);
-  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-family: var(--font-mono);
 }
 .map-empty {
   position: absolute;
@@ -787,7 +787,7 @@ defineExpose({ undoPoint, clearPoints, setDrawPoints })
   top: 8px;
   padding: 2px 8px;
   font-size: 12px;
-  color: #722ed1;
+  color: #6d5ef8;
   background: rgba(114, 46, 209, 0.08);
   border-radius: 3px;
 }

@@ -169,7 +169,7 @@ const tabs = [
     padding: 8px 16px;
     background: var(--surface);
     border: 1px solid var(--border-default);
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     cursor: pointer;
     transition: all 0.2s;
 
@@ -187,7 +187,7 @@ const tabs = [
       margin-left: 4px;
       padding: 2px 6px;
       background: rgba(0, 0, 0, 0.1);
-      border-radius: 10px;
+      border-radius: var(--radius-md);
       font-size: 12px;
     }
   }

@@ -234,7 +234,7 @@ function onMessageClick(msg: MallMessage) {
 }
 
 .service-hero {
-  background: linear-gradient(135deg, var(--mall-primary, var(--brand-500)), #4facfe);
+  background: linear-gradient(135deg, var(--mall-primary, var(--brand-500)), var(--brand-400));
   padding: 24px 16px;
   display: flex;
   flex-direction: column;
@@ -248,9 +248,9 @@ function onMessageClick(msg: MallMessage) {
 .service-ask {
   margin: -16px 12px 0;
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   padding: 8px 0 12px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-xs);
 
   .van-button { width: calc(100% - 32px); margin: 8px 16px 0; }
 }
@@ -276,7 +276,7 @@ function onMessageClick(msg: MallMessage) {
   color: var(--warning-600);
   font-size: 12px;
   line-height: 1.6;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 .empty-tip {
@@ -297,7 +297,7 @@ function onMessageClick(msg: MallMessage) {
   justify-content: space-between;
   padding: 10px 16px;
   background: var(--surface);
-  border-bottom: 1px solid #f2f3f5;
+  border-bottom: 1px solid var(--border-subtle);
 
   &__count {
     font-size: 13px;
@@ -314,7 +314,7 @@ function onMessageClick(msg: MallMessage) {
 .msg-item {
   padding: 12px 16px;
   background: var(--surface);
-  border-bottom: 1px solid #f5f6f8;
+  border-bottom: 1px solid var(--border-subtle);
 
   &:active {
     background: var(--surface-hover);

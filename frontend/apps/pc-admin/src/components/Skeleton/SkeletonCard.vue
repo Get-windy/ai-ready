@@ -41,7 +41,7 @@
           <polyline
             points="0,80 60,60 120,90 180,30 240,50 300,20 360,45 400,35"
             fill="none"
-            stroke="var(--color-border-light)"
+            style="stroke: var(--border-subtle)"
             stroke-width="2"
           />
         </svg>
@@ -78,11 +78,11 @@ withDefaults(defineProps<Props>(), {
 
 <style scoped>
 .skeleton-card {
-  padding: 20px 24px;
-  background: var(--color-bg-container);
-  border-radius: var(--border-radius-lg, 8px);
-  border: 1px solid var(--color-border-light, var(--border-subtle));
-  transition: box-shadow 0.3s;
+  padding: var(--space-5) var(--space-6);
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
 }
 
 .skeleton-card--chart {
@@ -117,7 +117,7 @@ withDefaults(defineProps<Props>(), {
 
 .skeleton-card__value {
   width: 50%;
-  border-radius: var(--border-radius-base, 4px);
+  border-radius: var(--radius-sm);
 }
 
 .skeleton-card__suffix {
@@ -129,7 +129,7 @@ withDefaults(defineProps<Props>(), {
 .skeleton-card__chart {
   margin-top: 20px;
   padding-top: 16px;
-  border-top: 1px solid var(--color-border-light, var(--border-subtle));
+  border-top: 1px solid var(--border-subtle);
 }
 
 .skeleton-card__chart-area {
@@ -137,10 +137,10 @@ withDefaults(defineProps<Props>(), {
   margin-bottom: 12px;
   background: linear-gradient(
     180deg,
-    var(--color-bg-layout) 0%,
-    var(--color-bg-container) 100%
+    var(--surface-sunken) 0%,
+    var(--surface) 100%
   );
-  border-radius: var(--border-radius-base, 4px);
+  border-radius: var(--radius-md);
   position: relative;
   overflow: hidden;
 }
@@ -158,12 +158,12 @@ withDefaults(defineProps<Props>(), {
 
 /* 骨架条基础样式 + 微光动画 */
 .skeleton-bar {
-  border-radius: var(--border-radius-base, 4px);
+  border-radius: var(--radius-sm);
   background: linear-gradient(
     90deg,
-    var(--color-bg-layout) 25%,
-    var(--color-border-light) 37%,
-    var(--color-bg-layout) 63%
+    var(--surface-sunken) 25%,
+    var(--border-subtle) 37%,
+    var(--surface-sunken) 63%
   );
   background-size: 400% 100%;
   animation: shimmer 1.4s ease infinite;

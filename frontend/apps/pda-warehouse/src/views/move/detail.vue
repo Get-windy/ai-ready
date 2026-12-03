@@ -157,7 +157,7 @@ const handleCompleteTask = async () => {
 .item-list {
   margin: 16px;
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
 
   .list-title {
     padding: 12px;

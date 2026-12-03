@@ -1144,20 +1144,20 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   align-items: center;
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   padding: 10px 16px;
   margin-bottom: 12px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+  box-shadow: var(--shadow-xs);
 }
 .toolbar-left { display: flex; align-items: center; gap: 10px; }
-.doc-no { font-size: 15px; font-weight: 600; color: #262626; font-family: 'Consolas', 'Monaco', monospace; }
+.doc-no { font-size: 15px; font-weight: 600; color: var(--text-1); font-family: 'Consolas', 'Monaco', monospace; }
 
 .panel {
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   padding: 14px 16px;
   margin-bottom: 12px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+  box-shadow: var(--shadow-xs);
 }
 .panel-title {
   font-size: 14px;
@@ -1190,7 +1190,7 @@ onBeforeUnmount(() => {
 .remark-label { font-size: 12px; color: var(--text-2); white-space: nowrap; min-width: 60px; }
 .remark-input { flex: 1; }
 
-.doc-info-row { display: flex; gap: 26px; font-size: 13px; color: #606266; flex-wrap: wrap; }
+.doc-info-row { display: flex; gap: 26px; font-size: 13px; color: var(--text-2); flex-wrap: wrap; }
 .doc-info-row b { color: var(--text-1); }
 
 .total-bar {
@@ -1199,12 +1199,12 @@ onBeforeUnmount(() => {
   align-items: baseline;
   gap: 10px;
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   padding: 14px 20px;
   margin-bottom: 12px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+  box-shadow: var(--shadow-xs);
 }
-.total-label { font-size: 14px; color: #606266; }
+.total-label { font-size: 14px; color: var(--text-2); }
 .total-value { font-size: 22px; font-weight: 700; color: var(--brand-500); }
 
 .btn-row { margin-top: 8px; }

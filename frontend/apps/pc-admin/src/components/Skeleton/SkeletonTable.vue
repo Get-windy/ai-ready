@@ -65,8 +65,9 @@ function colWidth(index: number): string {
 <style scoped>
 .skeleton-table {
   width: 100%;
-  background: var(--color-bg-container);
-  border-radius: var(--border-radius-lg, 8px);
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
   overflow: hidden;
 }
 
@@ -75,8 +76,8 @@ function colWidth(index: number): string {
   display: flex;
   gap: 12px;
   padding: 14px 16px;
-  background: var(--color-bg-layout);
-  border-bottom: 1px solid var(--color-border-light, var(--border-subtle));
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .skeleton-bar--header {
@@ -92,7 +93,7 @@ function colWidth(index: number): string {
   display: flex;
   gap: 12px;
   padding: 14px 16px;
-  border-bottom: 1px solid var(--color-border-light, var(--border-subtle));
+  border-bottom: 1px solid var(--border-subtle);
   transition: background-color 0.2s;
 }
 
@@ -106,19 +107,19 @@ function colWidth(index: number): string {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  border-top: 1px solid var(--color-border-light, var(--border-subtle));
-  background: var(--color-bg-layout);
+  border-top: 1px solid var(--border-subtle);
+  background: var(--surface-sunken);
 }
 
 /* 骨架条基础样式 + 微光动画 */
 .skeleton-bar {
   height: 16px;
-  border-radius: var(--border-radius-base, 4px);
+  border-radius: var(--radius-sm);
   background: linear-gradient(
     90deg,
-    var(--color-bg-layout) 25%,
-    var(--color-border-light) 37%,
-    var(--color-bg-layout) 63%
+    var(--surface-sunken) 25%,
+    var(--border-subtle) 37%,
+    var(--surface-sunken) 63%
   );
   background-size: 400% 100%;
   animation: shimmer 1.4s ease infinite;

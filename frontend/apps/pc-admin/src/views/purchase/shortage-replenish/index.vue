@@ -46,7 +46,7 @@
             <a-button
               type="primary"
               :disabled="selectedRows.length === 0"
-              style="background: #fa541c; border-color: #fa541c"
+              style="background: var(--accent-orange-700); border-color: var(--accent-orange-700)"
               @click="handlePurchase"
             >
               <ShoppingCartOutlined /> 采购
@@ -634,8 +634,8 @@ onMounted(() => {
 <style scoped>
 .query-scheme-wrap { display: flex; align-items: center; gap: 2px; }
 .quick-dates :deep(.ant-btn-link) { color: var(--text-2); padding: 0 8px; height: 24px; line-height: 24px; }
-.quick-dates :deep(.ant-btn-primary) { color: #fff; background: #fa8c16; border-color: #fa8c16; }
-.quick-dates :deep(.ant-btn-primary:hover) { background: #fa8c16; border-color: #fa8c16; }
+.quick-dates :deep(.ant-btn-primary) { color: #fff; background: var(--accent-orange-700); border-color: var(--warning-600); }
+.quick-dates :deep(.ant-btn-primary:hover) { background: var(--accent-orange-700); border-color: var(--warning-600); }
 
 .search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .search-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; align-items: center; }
@@ -645,9 +645,9 @@ onMounted(() => {
 .search-field-item :deep(.ant-select) { width: 100%; }
 .search-field-item :deep(.ant-select .ant-select-selector) { font-size: 13px; }
 .search-field-item :deep(.ant-picker) { width: 100%; }
-.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default); border-radius: 4px; background: var(--surface); }
-.search-select-wrap:hover { border-color: #4096ff; }
-.search-select-label { font-size: 13px; color: rgba(0,0,0,0.65); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
+.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default); border-radius: var(--radius-xs); background: var(--surface); }
+.search-select-wrap:hover { border-color: #6d8eff; }
+.search-select-label { font-size: 13px; color: var(--text-2); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
 .search-select-wrap :deep(.ant-select) { flex: 1; min-width: 0; }
 .search-select-wrap :deep(.ant-select .ant-select-selector) { border: none !important; border-radius: 0 !important; box-shadow: none !important; padding-top: 0 !important; padding-bottom: 0 !important; display: flex; align-items: center; }
 .search-action-item { flex-shrink: 0; }

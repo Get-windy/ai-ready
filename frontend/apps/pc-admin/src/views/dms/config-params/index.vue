@@ -1047,7 +1047,7 @@ onMounted(() => {
 .search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-item { display: flex; align-items: center; gap: 6px; }
 .search-label { font-size: 13px; color: var(--text-2); white-space: nowrap; }
-.dirty-tip { font-size: 12px; color: #d46b08; }
+.dirty-tip { font-size: 12px; color: var(--warning-600); }
 
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .value-cell { display: flex; align-items: center; gap: 6px; }
@@ -1064,8 +1064,8 @@ onMounted(() => {
 .import-fail { font-size: 12px; }
 .import-reason { margin-left: 6px; font-size: 12px; color: var(--text-3); }
 
-.btn-add { background: #ff6b35 !important; border-color: #ff6b35 !important; }
-.btn-add:hover { background: #e55a2b !important; border-color: #e55a2b !important; }
+.btn-add { background: var(--accent-orange-700) !important; border-color: var(--accent-orange-700) !important; }
+.btn-add:hover { background: var(--accent-orange-800) !important; border-color: var(--accent-orange-600) !important; }
 
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),

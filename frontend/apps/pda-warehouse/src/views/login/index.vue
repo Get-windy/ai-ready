@@ -189,11 +189,11 @@ const handleLogin = async () => {
     width: 72px;
     height: 72px;
     margin: 0 auto 14px;
-    border-radius: 18px;
+    border-radius: var(--radius-xl);
     display: flex;
     align-items: center;
     justify-content: center;
-    background: linear-gradient(150deg, #2f6bff, #6d5ef8);
+    background: var(--brand-gradient);
     box-shadow: 0 10px 24px rgba(47, 107, 255, 0.35);
   }
 
@@ -211,7 +211,7 @@ const handleLogin = async () => {
 
 .login-form {
   background: var(--surface);
-  border-radius: 18px;
+  border-radius: var(--radius-xl);
   padding: 20px 16px;
   box-shadow: 0 20px 48px rgba(15, 23, 42, 0.18);
 
@@ -226,7 +226,7 @@ const handleLogin = async () => {
   .login-error {
     margin: 12px 0 0;
     padding: 8px 12px;
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     background: var(--danger-50);
     color: var(--danger-600);
     font-size: 13px;
@@ -278,7 +278,7 @@ const handleLogin = async () => {
 .captcha-img {
   width: 82px;
   height: 32px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   object-fit: contain;
   background: var(--surface);
 }

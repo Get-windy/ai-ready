@@ -1432,7 +1432,7 @@ function handleLogisticsRemark() {
       h('textarea', {
         placeholder: '请输入物流备注内容...',
         rows: 3,
-        style: 'width:100%;margin-top:8px;padding:4px 8px;border:1px solid #d9d9d9;border-radius:4px;resize:vertical',
+        style: 'width:100%;margin-top:8px;padding:4px 8px;border:1px solid #cbd5e1;border-radius:4px;resize:vertical',
         onInput: (e: any) => { remarkRef.value = e.target.value },
       }),
     ]),
@@ -1525,8 +1525,8 @@ function handleKeydown(e: KeyboardEvent) {
 }
 .quick-dates :deep(.ant-btn-primary) {
   color: #fff;
-  background: #ff7a45;
-  border-color: #ff7a45;
+  background: var(--accent-orange-700);
+  border-color: var(--accent-orange-700);
 }
 
 /* ═══ 搜索区域 ═══ */
@@ -1540,9 +1540,9 @@ function handleKeydown(e: KeyboardEvent) {
 .search-field-item :deep(.ant-select) { width: 100%; }
 .search-field-item :deep(.ant-select .ant-select-selector) { font-size: 13px; }
 .search-field-item :deep(.ant-picker) { width: 100%; }
-.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default); border-radius: 4px; background: var(--surface); }
-.search-select-wrap:hover { border-color: #4096ff; }
-.search-select-label { font-size: 13px; color: rgba(0,0,0,0.65); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
+.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default); border-radius: var(--radius-xs); background: var(--surface); }
+.search-select-wrap:hover { border-color: #6d8eff; }
+.search-select-label { font-size: 13px; color: var(--text-2); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
 .search-select-wrap :deep(.ant-select) { flex: 1; min-width: 0; }
 .search-select-wrap :deep(.ant-select .ant-select-selector) { border: none !important; border-radius: 0 !important; box-shadow: none !important; padding-top: 0 !important; padding-bottom: 0 !important; display: flex; align-items: center; }
 .search-action-item { flex-shrink: 0; }
@@ -1571,7 +1571,7 @@ function handleKeydown(e: KeyboardEvent) {
   content: '';
   flex: 1;
   height: 1px;
-  background: #e8e8e8;
+  background: #e2e8f0;
 }
 .search-more-toggle :deep(.ant-btn) {
   font-size: 13px;
@@ -1585,7 +1585,7 @@ function handleKeydown(e: KeyboardEvent) {
 }
 
 .currency-value {
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 

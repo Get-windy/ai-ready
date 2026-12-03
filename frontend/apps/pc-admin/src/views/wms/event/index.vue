@@ -54,7 +54,7 @@
           >
             <div
               class="stat-card"
-              style="border-top:3px solid #1890ff"
+              style="border-top:3px solid #2f6bff"
             >
               <div
                 class="stat-value"
@@ -68,11 +68,11 @@
             </div>
             <div
               class="stat-card"
-              style="border-top:3px solid #faad14"
+              style="border-top:3px solid #f59e0b"
             >
               <div
                 class="stat-value"
-                style="color:#faad14"
+                style="color:var(--warning-600)"
               >
                 {{ stats.pending }}
               </div>
@@ -82,11 +82,11 @@
             </div>
             <div
               class="stat-card"
-              style="border-top:3px solid #52c41a"
+              style="border-top:3px solid #16a34a"
             >
               <div
                 class="stat-value"
-                style="color:#52c41a"
+                style="color:var(--success-600)"
               >
                 {{ stats.completed }}
               </div>
@@ -96,11 +96,11 @@
             </div>
             <div
               class="stat-card"
-              style="border-top:3px solid #ff4d4f"
+              style="border-top:3px solid #d93a3f"
             >
               <div
                 class="stat-value"
-                style="color:#ff4d4f"
+                style="color:#d93a3f"
               >
                 {{ stats.failed }}
               </div>
@@ -131,7 +131,7 @@
                   <template v-if="hasError">
                     <WarningOutlined
                       class="empty-state-icon"
-                      style="color: #faad14"
+                      style="color: var(--warning-600)"
                     />
                     <p class="empty-state-text">
                       加载失败
@@ -368,15 +368,15 @@ onUnmounted(() => { /* useWmsTable handles cleanup */ })
 .page-header__left h2 { font-size: 18px; font-weight: 600; color: var(--text-1); margin: 0; }
 .page-header__right { display: flex; align-items: center; gap: 12px; }
 .update-time { font-size: 12px; color: var(--text-3); }
-.auto-refresh-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-3); padding: 2px 8px; border-radius: 4px; background: var(--surface-sunken); user-select: none; }
+.auto-refresh-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-3); padding: 2px 8px; border-radius: var(--radius-xs); background: var(--surface-sunken); user-select: none; }
 .page-body { padding: 0; }
-.stat-card { background: var(--surface); border-radius: 8px; padding: 14px 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
-.stat-value { font-size: 22px; font-weight: 700; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace; line-height: 1.2; }
+.stat-card { background: var(--surface); border-radius: var(--radius-lg); padding: 14px 16px; box-shadow: var(--shadow-card); }
+.stat-value { font-size: 22px; font-weight: 700; font-family: var(--font-mono); line-height: 1.2; }
 .stat-label { font-size: 13px; color: var(--text-2); margin-top: 4px; }
 .stat-cards { display: flex; gap: 12px; }
 .stat-card { flex: 1; }
-.payload-preview { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 12px; color: var(--text-2); }
-.payload-json { background: var(--surface-sunken); border: 1px solid var(--border-subtle); border-radius: 4px; padding: 12px; font-size: 12px; max-height: 300px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
+.payload-preview { font-family: var(--font-mono); font-size: 12px; color: var(--text-2); }
+.payload-json { background: var(--surface-sunken); border: 1px solid var(--border-subtle); border-radius: var(--radius-xs); padding: 12px; font-size: 12px; max-height: 300px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
 :deep(.ant-input-sm), :deep(.ant-input-number-sm), :deep(.ant-select-single.ant-select-sm .ant-select-selector), :deep(.ant-picker-small), :deep(.ant-btn-sm) { height: 28px; line-height: 28px; }
 :deep(.ant-select-single.ant-select-sm .ant-select-selector) { line-height: 26px; }
 :deep(.ant-input-number-sm input) { height: 26px; }
@@ -405,19 +405,19 @@ onUnmounted(() => { /* useWmsTable handles cleanup */ })
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
   border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  box-shadow: 0 1px 0 #cbd5e1;
   line-height: 18px;
 }
 
 /* ── 空状态 ──────────────────────── */
 .empty-state-wrapper { display: flex; flex-direction: column; align-items: center; padding: 48px 0; }
-.empty-state-icon { font-size: 48px; color: #d9d9d9; }
+.empty-state-icon { font-size: 48px; color: var(--border-strong); }
 .empty-state-text { color: var(--text-3); margin-top: 12px; }
 .empty-state-action { margin-top: 12px; }
 

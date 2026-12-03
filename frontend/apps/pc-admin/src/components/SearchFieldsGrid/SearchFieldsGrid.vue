@@ -242,15 +242,15 @@ function emitRefresh() {
   align-items: center;
   width: 100%;
   border: 1px solid var(--border-default);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface);
 }
 .sfg-select-wrap:hover {
-  border-color: #4096ff;
+  border-color: #6d8eff;
 }
 .sfg-select-label {
   font-size: 13px;
-  color: rgba(0, 0, 0, 0.65);
+  color: var(--text-2);
   white-space: nowrap;
   flex-shrink: 0;
   padding-left: 8px;
@@ -293,7 +293,7 @@ function emitRefresh() {
   content: '';
   flex: 1;
   height: 1px;
-  background: #e8e8e8;
+  background: #e2e8f0;
 }
 .sfg-more-toggle :deep(.ant-btn) {
   font-size: 13px;

@@ -109,7 +109,7 @@
                       <template v-if="hasError">
                         <WarningOutlined
                           class="table-empty-icon"
-                          style="color: #faad14"
+                          style="color: var(--warning-600)"
                         />
                         <p class="table-empty-text">
                           加载失败
@@ -170,7 +170,7 @@
                       <template v-if="hasError">
                         <WarningOutlined
                           class="table-empty-icon"
-                          style="color: #faad14"
+                          style="color: var(--warning-600)"
                         />
                         <p class="table-empty-text">
                           加载失败
@@ -246,7 +246,7 @@
                       <template v-if="reportError">
                         <WarningOutlined
                           class="table-empty-icon"
-                          style="color: #faad14"
+                          style="color: var(--warning-600)"
                         />
                         <p class="table-empty-text">
                           加载失败
@@ -501,9 +501,9 @@ async function loadByPolling() {
 
 // 获取进度条颜色
 const getProgressColor = (percentage: number) => {
-  if (percentage >= 95) return '#52c41a'
-  if (percentage >= 90) return '#faad14'
-  return '#f5222d'
+  if (percentage >= 95) return 'var(--success-600)'
+  if (percentage >= 90) return 'var(--warning-600)'
+  return '#d93a3f'
 }
 
 function handleParentCreate() { handleRefresh() }
@@ -567,7 +567,7 @@ defineExpose({ handleQuery: handleRefresh })
 
 .table-empty-icon {
   font-size: 48px;
-  color: #d9d9d9;
+  color: var(--border-strong);
 }
 
 .table-empty-text {
@@ -608,7 +608,7 @@ defineExpose({ handleQuery: handleRefresh })
   font-size: 12px;
   color: var(--text-3);
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface-sunken);
   user-select: none;
 }
@@ -669,13 +669,13 @@ defineExpose({ handleQuery: handleRefresh })
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
   border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  box-shadow: 0 1px 0 #cbd5e1;
   line-height: 18px;
 }
 

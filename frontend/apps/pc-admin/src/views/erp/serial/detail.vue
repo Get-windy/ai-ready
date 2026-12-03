@@ -320,10 +320,10 @@ function warrantyWarningStyle(dateStr: string): Record<string, string> | undefin
   const end = new Date(dateStr)
   const diffDays = Math.ceil((end.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
   if (diffDays <= 0) {
-    return { color: '#999', fontWeight: 'bold' }
+    return { color: '#5b6a80', fontWeight: 'bold' }
   }
   if (diffDays <= 30) {
-    return { color: '#f5222d', fontWeight: 'bold' }
+    return { color: '#d93a3f', fontWeight: 'bold' }
   }
   return undefined
 }
@@ -439,7 +439,7 @@ watch(
 <style scoped>
 .detail-card {
   margin-bottom: 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 
 .detail-card:deep(.ant-card-head) {
@@ -504,13 +504,13 @@ watch(
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
   border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  box-shadow: 0 1px 0 #cbd5e1;
   line-height: 18px;
 }
 

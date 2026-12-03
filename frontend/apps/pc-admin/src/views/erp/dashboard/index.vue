@@ -215,11 +215,11 @@ interface KpiItem {
 }
 
 const kpiCards = ref<KpiItem[]>([
-  { key: 'products', label: '产品总数', value: 0, color: '#1890ff', path: '/erp/product' },
-  { key: 'partners', label: '往来单位', value: 0, color: '#722ed1', path: '/erp/partner' },
-  { key: 'pendingInbound', label: '待入库', value: 0, color: '#faad14', path: '/erp/stock-in' },
-  { key: 'pendingShipment', label: '待发货', value: 0, color: '#fa8c16', path: '/erp/shipment' },
-  { key: 'pendingStocktake', label: '待盘点', value: 0, color: '#13c2c2', path: '/erp/stocktake' },
+  { key: 'products', label: '产品总数', value: 0, color: '#2f6bff', path: '/erp/product' },
+  { key: 'partners', label: '往来单位', value: 0, color: '#5b4ce0', path: '/erp/partner' },
+  { key: 'pendingInbound', label: '待入库', value: 0, color: '#b45309', path: '/erp/stock-in' },
+  { key: 'pendingShipment', label: '待发货', value: 0, color: '#c2410c', path: '/erp/shipment' },
+  { key: 'pendingStocktake', label: '待盘点', value: 0, color: '#0f766e', path: '/erp/stocktake' },
 ])
 
 const quickEntries = [
@@ -463,23 +463,23 @@ onUnmounted(() => {
 /* KPI 卡片 */
 .kpi-card {
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   padding: 16px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-card);
   cursor: pointer;
   transition: all 0.3s;
   text-align: center;
 }
 
 .kpi-card:hover {
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow-popover);
   transform: translateY(-2px);
 }
 
 .kpi-value {
   font-size: 28px;
   font-weight: 700;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
+  font-family: var(--font-mono);
   line-height: 1.2;
 }
 
@@ -551,13 +551,13 @@ onUnmounted(() => {
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
   border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  box-shadow: 0 1px 0 #cbd5e1;
   line-height: 18px;
 }
 

@@ -1559,11 +1559,11 @@ onMounted(async () => {
 /* 橙色新增按钮（系统统一） */
 .btn-add {
   background: var(--accent-orange) !important;
-  border-color: #ff6b35 !important;
+  border-color: var(--accent-orange-700) !important;
 }
 .btn-add:hover {
   background: var(--accent-orange-600) !important;
-  border-color: #e55a2b !important;
+  border-color: var(--accent-orange-600) !important;
 }
 
 /* 到期提醒角标 */
@@ -1574,7 +1574,7 @@ onMounted(async () => {
   line-height: 16px;
   padding: 0 4px;
   margin-left: 4px;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: var(--danger-500);
   color: #fff;
   font-size: 11px;
@@ -1583,7 +1583,7 @@ onMounted(async () => {
 
 /* 列表到期着色 */
 .due-overdue { color: var(--danger-500); }
-.due-soon { color: #fa8c16; }
+.due-soon { color: var(--warning-600); }
 
 .form-tip { font-size: 12px; color: var(--text-3); margin-top: 4px; }
 
@@ -1602,7 +1602,7 @@ onMounted(async () => {
 .stat-cards { margin-bottom: 12px; }
 .stat-card {
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 12px;
   background: var(--surface-sunken);
 }

@@ -18,7 +18,11 @@
             :gutter="24"
             class="realtime-cards"
           >
-            <a-col :span="6">
+            <a-col
+              :xs="24"
+              :sm="12"
+              :lg="6"
+            >
               <div class="realtime-card">
                 <div class="rt-label">
                   本月收入
@@ -31,7 +35,11 @@
                 </div>
               </div>
             </a-col>
-            <a-col :span="6">
+            <a-col
+              :xs="24"
+              :sm="12"
+              :lg="6"
+            >
               <div class="realtime-card">
                 <div class="rt-label">
                   本月支出
@@ -47,7 +55,11 @@
                 </div>
               </div>
             </a-col>
-            <a-col :span="6">
+            <a-col
+              :xs="24"
+              :sm="12"
+              :lg="6"
+            >
               <div class="realtime-card">
                 <div class="rt-label">
                   本月毛利
@@ -66,7 +78,11 @@
                 </div>
               </div>
             </a-col>
-            <a-col :span="6">
+            <a-col
+              :xs="24"
+              :sm="12"
+              :lg="6"
+            >
               <div class="realtime-card">
                 <div class="rt-label">
                   本月纯利
@@ -182,7 +198,10 @@
           :gutter="4"
           class="rank-row"
         >
-          <a-col :span="8">
+          <a-col
+            :xs="24"
+            :md="8"
+          >
             <div class="dash-section rank-section">
               <div class="section-header">
                 <h2 class="section-title">
@@ -223,7 +242,10 @@
               </table>
             </div>
           </a-col>
-          <a-col :span="8">
+          <a-col
+            :xs="24"
+            :md="8"
+          >
             <div class="dash-section rank-section">
               <div class="section-header">
                 <h2 class="section-title">
@@ -264,7 +286,10 @@
               </table>
             </div>
           </a-col>
-          <a-col :span="8">
+          <a-col
+            :xs="24"
+            :md="8"
+          >
             <div class="dash-section rank-section">
               <div class="section-header">
                 <h2 class="section-title">
@@ -934,6 +959,27 @@ onBeforeUnmount(() => {
   overflow-y: auto;
 }
 
+/* 窄屏（笔记本 1366 以下）：右侧栏移到下方，避免被挤成细条 */
+@media (max-width: 1200px) {
+  .dashboard-main {
+    flex-direction: column;
+  }
+
+  .left-col,
+  .right-col {
+    overflow: visible;
+  }
+
+  .right-col {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .right-col > .dash-section {
+    flex: 1 1 320px;
+  }
+}
+
 /* ── 通用区块 ── */
 .dash-section {
   background: var(--surface);
@@ -1004,10 +1050,13 @@ onBeforeUnmount(() => {
   font-size: 28px;
   font-weight: 700;
   color: var(--text-1);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+  letter-spacing: -0.01em;
 }
 
-.rt-income { color: var(--success-500); }
-.rt-expense { color: var(--danger-500); }
+.rt-income { color: var(--success-600); }
+.rt-expense { color: var(--danger-600); }
 
 .rt-today {
   font-size: 12px;
@@ -1017,7 +1066,7 @@ onBeforeUnmount(() => {
 
 .rt-sub {
   font-size: 12px;
-  color: var(--text-4);
+  color: var(--text-3);
   margin-top: 2px;
 }
 
@@ -1102,6 +1151,7 @@ onBeforeUnmount(() => {
   font-size: 24px;
   font-weight: 700;
   color: var(--text-1);
+  letter-spacing: -0.01em;
 }
 
 .kpi-unit {
@@ -1145,7 +1195,7 @@ onBeforeUnmount(() => {
 .rank-table td {
   padding: 8px 12px;
   text-align: center;
-  border-bottom: 1px solid #f5f5f5;
+  border-bottom: 1px solid #eef2f7;
   color: var(--text-1);
 }
 
@@ -1177,7 +1227,7 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   align-items: center;
   padding: 8px 0;
-  border-bottom: 1px solid #f5f5f5;
+  border-bottom: 1px solid var(--border-subtle);
   font-size: 12px;
 }
 
@@ -1215,13 +1265,16 @@ onBeforeUnmount(() => {
 }
 
 .chat-item {
-  padding: 8px 0;
-  border-bottom: 1px solid #f5f5f5;
+  padding: 8px;
+  margin: 0 -8px;
+  border-bottom: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
   cursor: pointer;
+  transition: background var(--motion-fast) var(--ease-standard);
 }
 
 .chat-item:hover {
-  background: #f7f9fc;
+  background: var(--surface-hover);
 }
 
 .chat-item__head,
@@ -1258,8 +1311,8 @@ onBeforeUnmount(() => {
 
 /* ── 广告 ── */
 .ad-banner {
-  background: linear-gradient(135deg, var(--brand-500) 0%, var(--brand-600) 100%);
-  border-radius: 4px;
+  background: var(--brand-gradient);
+  border-radius: var(--radius-md);
   height: 200px;
   display: flex;
   align-items: center;

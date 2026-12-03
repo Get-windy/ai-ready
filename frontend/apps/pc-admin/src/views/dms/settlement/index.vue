@@ -345,7 +345,7 @@
                     title="差异合计"
                     :value="fmtMoney(reconcile.summary?.diffAmount)"
                     prefix="¥"
-                    :value-style="{ color: Number(reconcile.summary?.diffAmount) ? '#cf1322' : undefined }"
+                    :value-style="{ color: Number(reconcile.summary?.diffAmount) ? '#b3262b' : undefined }"
                   />
                 </a-col>
                 <a-col :span="4">
@@ -1566,7 +1566,7 @@ onMounted(() => {
 .report-section { margin-top: 18px; }
 .report-title { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
 .reconcile-table { margin-top: 16px; }
-.diff-bad { color: #cf1322; font-weight: 600; }
+.diff-bad { color: var(--danger-600); font-weight: 600; }
 .detail-table { margin-top: 12px; }
 .rule-card { margin-bottom: 12px; background: var(--surface-sunken); }
 .modal-hint { font-size: 12px; color: var(--text-3); margin-top: 8px; }

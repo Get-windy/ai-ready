@@ -222,9 +222,9 @@ const windowTip = computed(() =>
 
 const statCards = computed(() => [
   { key: 'totalModules', title: '总模块数', value: Number(summary.value.totalModules ?? 0), suffix: '', icon: AppstoreOutlined, color: 'var(--brand-500)' },
-  { key: 'enabledModules', title: '启用模块', value: Number(summary.value.enabledModules ?? 0), suffix: '', icon: CheckCircleOutlined, color: '#52c41a' },
-  { key: 'grantedTenants', title: '已授权租户', value: Number(summary.value.grantedTenants ?? 0), suffix: '个', icon: TeamOutlined, color: '#722ed1' },
-  { key: 'avgUsageRate', title: '平均使用率', value: Number(summary.value.avgUsageRate ?? 0), suffix: '%', icon: DashboardOutlined, color: '#faad14' },
+  { key: 'enabledModules', title: '启用模块', value: Number(summary.value.enabledModules ?? 0), suffix: '', icon: CheckCircleOutlined, color: '#12823c' },
+  { key: 'grantedTenants', title: '已授权租户', value: Number(summary.value.grantedTenants ?? 0), suffix: '个', icon: TeamOutlined, color: '#5b4ce0' },
+  { key: 'avgUsageRate', title: '平均使用率', value: Number(summary.value.avgUsageRate ?? 0), suffix: '%', icon: DashboardOutlined, color: '#b45309' },
 ])
 
 const DEFAULT_QUERY_FIELDS: QueryFieldSetting[] = [

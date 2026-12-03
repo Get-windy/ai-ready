@@ -1531,11 +1531,11 @@ onUnmounted(() => {
 
 .btn-orange {
   background: var(--accent-orange) !important;
-  border-color: #ff6b35 !important;
+  border-color: var(--accent-orange-700) !important;
 }
 .btn-orange:hover {
   background: var(--accent-orange-600) !important;
-  border-color: #e55a2b !important;
+  border-color: var(--accent-orange-600) !important;
 }
 
 /* 表格区：BillDetailTable 依赖 flex 链撑高 */
@@ -1570,9 +1570,9 @@ onUnmounted(() => {
   padding: 10px 12px;
   background: #fff8f3;
   border: 1px dashed #ffd8bf;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   font-size: 12px;
-  color: #d46b08;
+  color: var(--warning-600);
   line-height: 1.9;
 }
 .location-tip .tip-title {
@@ -1597,7 +1597,7 @@ onUnmounted(() => {
   color: var(--text-3);
 }
 .location-tip .fmt-arrow {
-  color: #d46b08;
+  color: var(--warning-600);
 }
 .location-tip .fmt-value {
   font-size: 20px;

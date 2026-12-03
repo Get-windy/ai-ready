@@ -1252,23 +1252,23 @@ defineExpose({ handleQuery })
 .stat-cards { display: flex; gap: 12px; margin-bottom: 12px; flex-shrink: 0; }
 .stat-card {
   flex: 1; display: flex; justify-content: space-between; align-items: center;
-  padding: 12px 16px; border-radius: 8px; min-width: 0;
+  padding: 12px 16px; border-radius: var(--radius-lg); min-width: 0;
 }
-.stat-total { background: linear-gradient(135deg, #e6f7ff 0%, #bae7ff 100%); }
-.stat-todo { background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%); }
-.stat-high { background: linear-gradient(135deg, #fff1f0 0%, #ffccc7 100%); }
-.stat-overdue { background: linear-gradient(135deg, #fff7e6 0%, #ffe7ba 100%); }
-.stat-card-value { font-size: 20px; font-weight: 600; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; color: var(--text-1); }
+.stat-total { background: var(--gradient-brand-soft); }
+.stat-todo { background: var(--gradient-success-soft); }
+.stat-high { background: var(--gradient-danger-soft); }
+.stat-overdue { background: var(--gradient-warning-soft); }
+.stat-card-value { font-size: 20px; font-weight: 600; font-family: var(--font-mono); color: var(--text-1); }
 .stat-card-label { font-size: 12px; color: var(--text-2); margin-top: 4px; }
-.stat-card-icon { font-size: 26px; color: rgba(0, 0, 0, 0.15); }
+.stat-card-icon { font-size: 26px; color: color-mix(in srgb, var(--text-1) 15%, transparent); }
 
 /* 列表状态条（加载失败 / 空结果） */
 .table-status {
   display: flex; align-items: center; gap: 6px; flex-shrink: 0;
-  margin-bottom: 8px; padding: 6px 10px; border-radius: 4px;
+  margin-bottom: 8px; padding: 6px 10px; border-radius: var(--radius-xs);
   font-size: 12px; color: var(--text-3); background: var(--surface-sunken);
 }
-.table-status-error { color: #d46b08; background: #fff7e6; }
+.table-status-error { color: var(--warning-600); background: #fff7e6; }
 .table-status-action { color: var(--brand-500); cursor: pointer; }
 .table-status-action:hover { text-decoration: underline; }
 
@@ -1278,7 +1278,7 @@ defineExpose({ handleQuery })
 
 .modal-tip { color: var(--text-3); font-size: 12px; line-height: 1.7; padding-left: 8px; }
 
-pre { background: var(--surface-sunken); padding: 10px; border-radius: 4px; font-size: 12px; max-height: 240px; overflow: auto; margin: 0; }
+pre { background: var(--surface-sunken); padding: 10px; border-radius: var(--radius-xs); font-size: 12px; max-height: 240px; overflow: auto; margin: 0; }
 
 /* 响应式 */
 @media (max-width: 768px) {

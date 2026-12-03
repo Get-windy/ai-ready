@@ -234,6 +234,8 @@ watch(() => props.modelValue, () => {
 
 .ss-native-input:focus {
   background: var(--brand-50) !important;
+  /* 输入框自身去掉了 outline，这里用内阴影保留键盘焦点反馈 */
+  box-shadow: inset 0 0 0 1px var(--brand-500);
 }
 
 .ss-native-input::placeholder {
@@ -250,8 +252,8 @@ watch(() => props.modelValue, () => {
   overflow-y: auto;
   background: var(--surface);
   border: 1px solid var(--border-default);
-  border-radius: 2px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-popover);
   list-style: none;
   margin: 0;
   padding: 2px 0;
@@ -264,7 +266,7 @@ watch(() => props.modelValue, () => {
   cursor: pointer;
   font-size: 12px;
   color: var(--text-1);
-  transition: background 0.15s;
+  transition: background var(--motion-fast) var(--ease-standard);
 }
 
 .ss-search-item:hover,

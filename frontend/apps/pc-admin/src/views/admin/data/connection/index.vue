@@ -677,10 +677,10 @@ onMounted(fetchList)
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .cell-link { color: var(--brand-500); cursor: pointer; }
 .cell-link:hover { text-decoration: underline; }
-.btn-add { background: #fa8c16; border-color: #fa8c16; }
+.btn-add { background: var(--accent-orange-700); border-color: var(--warning-600); }
 /* ═══ 当前生效连接提示条 ═══ */
 .current-conn-bar { margin: 0 0 8px 0; }
 .current-conn-bar .cc-label { font-weight: 600; margin-right: 8px; }
 .current-conn-bar .cc-item { margin-left: 16px; }
-.current-conn-bar .cc-error { color: #cf1322; }
+.current-conn-bar .cc-error { color: var(--danger-600); }
 </style>

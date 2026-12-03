@@ -13,9 +13,11 @@
 
   /* ── Vant 主题变量（统一样式的主入口） ── */
   --van-primary-color: var(--brand-500);
-  --van-success-color: var(--success-500);
+
+  /* 实心按钮是白字，取 600 档保证 ≥4.5:1 */
+  --van-success-color: var(--success-600);
   --van-danger-color: var(--danger-500);
-  --van-warning-color: var(--warning-500);
+  --van-warning-color: var(--warning-600);
   --van-text-color: var(--text-1);
   --van-text-color-2: var(--text-2);
   --van-text-color-3: var(--text-3);
@@ -40,9 +42,9 @@
   --van-tabbar-height: 54px;
   --van-tabbar-item-active-color: var(--brand-500);
   --van-tabbar-item-text-font-size: 11px;
-  --van-tabbar-background: rgb(255 255 255 / 0.92);
+  --van-tabbar-background: var(--surface-glass);
   --van-nav-bar-height: 48px;
-  --van-nav-bar-background: rgb(255 255 255 / 0.92);
+  --van-nav-bar-background: var(--surface-glass);
   --van-nav-bar-title-font-size: 17px;
   --van-nav-bar-title-text-color: var(--text-1);
   --van-search-background: transparent;
@@ -222,10 +224,24 @@ button,
   color: var(--text-3);
 }
 
-.ar-price {
+.ar-price,
+.ar-num {
   font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
   font-weight: 700;
   color: var(--text-1);
+}
+
+.ar-num {
+  font-weight: inherit;
+}
+
+/* 以 div/span 承载的按钮：点击区足够大且有键盘焦点 */
+[role='button']:focus-visible,
+[tabindex]:not([tabindex='-1']):focus-visible {
+  outline: 2px solid var(--brand-500);
+  outline-offset: 2px;
+  box-shadow: var(--focus-ring);
 }
 
 /* 状态色（与 PC 语义色一致） */
@@ -237,6 +253,14 @@ button,
 /* ── Vant 细节统一 ── */
 .van-cell-group--inset {
   margin: 0;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+/* 业务卡片：司机任务、审批单等用 van-card 承载，统一卡片气质 */
+.van-card {
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
 }
@@ -314,8 +338,8 @@ button,
     --van-text-color-4: var(--text-4);
     --van-border-color: var(--border-default);
     --van-active-color: var(--surface-hover);
-    --van-tabbar-background: rgb(15 23 42 / 0.9);
-    --van-nav-bar-background: rgb(15 23 42 / 0.9);
+    --van-tabbar-background: var(--surface-glass);
+    --van-nav-bar-background: var(--surface-glass);
     --van-search-content-background: var(--surface-raised);
   }
 }
@@ -330,8 +354,8 @@ button,
   --van-text-color-4: var(--text-4);
   --van-border-color: var(--border-default);
   --van-active-color: var(--surface-hover);
-  --van-tabbar-background: rgb(15 23 42 / 0.9);
-  --van-nav-bar-background: rgb(15 23 42 / 0.9);
+  --van-tabbar-background: var(--surface-glass);
+  --van-nav-bar-background: var(--surface-glass);
   --van-search-content-background: var(--surface-raised);
 }
 
@@ -342,6 +366,7 @@ button,
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
   }
 
   /* 减少动态：点击缩放反馈也一并去掉，避免仍产生位移感 */

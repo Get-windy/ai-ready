@@ -752,7 +752,7 @@ watch(
 
 .card {
   background: var(--surface);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   padding: 14px;
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
 
@@ -787,7 +787,7 @@ watch(
   .content {
     margin: 10px 0 0;
     padding-top: 8px;
-    border-top: 1px solid #f1f5f9;
+    border-top: 1px solid var(--border-subtle);
     font-size: 14px;
     line-height: 1.6;
     color: var(--text-1);

@@ -179,7 +179,7 @@
         @ok="confirmComplete"
         :confirm-loading="completeLoading"
       >
-        <p style="color:#722ed1;font-size:12px;">
+        <p style="color:#6d5ef8;font-size:12px;">
           确认执行退还供应商操作？此操作将从出库仓库减少库存。
         </p>
       </a-modal>

@@ -551,6 +551,6 @@ onBeforeUnmount(() => {
 
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .doc-no { color: var(--text-1); }
-.qty-out { color: #cf1322; }
-.amount-out { color: #cf1322; }
+.qty-out { color: var(--danger-600); }
+.amount-out { color: var(--danger-600); }
 </style>

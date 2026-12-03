@@ -227,7 +227,7 @@ const submit = async () => {
 }
 
 .banner {
-  background: linear-gradient(135deg, #2f6bff 0%, #4b7dff 60%, #6d5ef8 100%);
+  background: var(--brand-gradient);
   color: #fff;
   padding: 16px 20px 18px;
 

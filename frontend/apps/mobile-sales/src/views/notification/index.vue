@@ -206,7 +206,7 @@ const onRemove = (item: any) => {
 
 .msg-card {
   background: var(--surface);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   padding: 14px;
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
   width: 100%;
@@ -294,7 +294,7 @@ const onRemove = (item: any) => {
     font-size: 12px;
     color: var(--text-3);
     padding-bottom: 12px;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid var(--border-subtle);
   }
 
   .detail-content {

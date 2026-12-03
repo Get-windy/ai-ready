@@ -275,7 +275,7 @@ onMounted(() => {
 .action-add-btn { color: var(--brand-500); padding: 0; font-size: 14px; }
 .action-del-btn { color: var(--danger-500); padding: 0; font-size: 14px; }
 .table-summary-row { display: flex; align-items: center; padding: 6px 12px; background: var(--surface-sunken); border-top: 1px solid var(--border-subtle); font-size: 12px; font-weight: 600; flex-shrink: 0; }
-.summary-label { font-weight: 700; color: #262626; min-width: 60px; }
+.summary-label { font-weight: 700; color: var(--text-1); min-width: 60px; }
 .summary-red { color: var(--danger-500); font-weight: 700; min-width: 50px; text-align: right; }
 .remark-section { padding: 4px 0; }
 .remark-row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }

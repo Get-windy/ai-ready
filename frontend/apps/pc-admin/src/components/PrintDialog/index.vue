@@ -1002,10 +1002,10 @@ defineExpose({ open, appliedBehavior: () => printBehavior.value })
   margin-top: 8px;
   font-size: 12px;
   line-height: 1.6;
-  color: #d46b08;
+  color: var(--warning-600);
   background: var(--warning-50);
-  border: 1px solid #ffe7ba;
-  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--warning-500) 30%, transparent);
+  border-radius: var(--radius-xs);
   padding: 6px 8px;
 }
 
@@ -1026,10 +1026,10 @@ defineExpose({ open, appliedBehavior: () => printBehavior.value })
 .option-hint {
   padding: 6px 8px;
   background: var(--success-50);
-  border: 1px solid #d9f7be;
-  border-radius: 4px;
+  border: 1px solid #bfe8cd;
+  border-radius: var(--radius-xs);
   font-size: 12px;
-  color: #389e0d;
+  color: var(--success-600);
   line-height: 1.7;
 }
 
@@ -1040,7 +1040,7 @@ defineExpose({ open, appliedBehavior: () => printBehavior.value })
 .option-hint--muted {
   background: #fafafa;
   border-color: var(--border-subtle);
-  color: #8c8c8c;
+  color: var(--text-3);
 }
 
 .option-footer {
@@ -1053,7 +1053,7 @@ defineExpose({ open, appliedBehavior: () => printBehavior.value })
   flex: 1;
   min-width: 0;
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface-sunken);
   overflow: auto;
   max-height: min(72vh, 760px);
@@ -1114,7 +1114,7 @@ defineExpose({ open, appliedBehavior: () => printBehavior.value })
 
 .print-dialog-wrap .ant-modal-header {
   background: #303030 !important;
-  border-radius: 8px 8px 0 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   padding: 14px 24px;
   margin-bottom: 0;
 }

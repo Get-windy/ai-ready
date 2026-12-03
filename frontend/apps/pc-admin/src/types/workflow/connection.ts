@@ -78,7 +78,7 @@ export const DEFAULT_CONNECTION_STYLE: ConnectionStyle = {
   type: 'bezier',
   showArrow: true,
   arrowSize: 8,
-  selectedColor: '#1890ff'
+  selectedColor: '#2f6bff'
 }
 
 /** 连线类型标签 */

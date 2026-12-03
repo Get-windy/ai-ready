@@ -740,13 +740,13 @@ function moveAt(list: any[], idx: number, dir: number) {
   gap: 6px;
   padding: 4px 6px;
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface-sunken);
   cursor: pointer;
 }
 
 .entry-row:hover {
-  border-color: #91caff;
+  border-color: #c2d3ff;
 }
 
 .entry-row.active {
@@ -810,7 +810,7 @@ function moveAt(list: any[], idx: number, dir: number) {
   user-select: none;
   background: var(--surface-sunken);
   border: 1px solid var(--border-default);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .cw-cell {

@@ -54,7 +54,7 @@
       <rect
         width="100%"
         height="100%"
-        fill="#f5f5f5"
+        fill="#eef2f7"
       />
 
       <!-- 网格 -->
@@ -176,9 +176,9 @@ const defaultConfig: CanvasConfig = {
   grid: {
     show: true,
     size: 20,
-    color: '#d9d9d9',
+    color: '#cbd5e1',
     subSize: 5,
-    subColor: '#f0f0f0'
+    subColor: '#eef2f7'
   }
 }
 
@@ -361,14 +361,14 @@ defineExpose({
   right: 16px;
   background: rgba(255, 255, 255, 0.9);
   padding: 8px;
-  border-radius: 4px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  border-radius: var(--radius-xs);
+  box-shadow: var(--shadow-card);
 }
 
 .zoom-info {
   text-align: center;
   font-size: 12px;
-  color: rgba(0, 0, 0, 0.65);
+  color: var(--text-2);
   margin-top: 4px;
 }
 </style>

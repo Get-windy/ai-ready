@@ -203,7 +203,7 @@ const handleAddTemplate = () => {
       background: var(--brand-500);
       color: #fff;
       border: none;
-      border-radius: 4px;
+      border-radius: var(--radius-xs);
       cursor: pointer;
 
       &:hover {
@@ -240,7 +240,7 @@ const handleAddTemplate = () => {
       background: var(--success-500);
       color: #fff;
       font-size: 12px;
-      border-radius: 4px;
+      border-radius: var(--radius-xs);
     }
   }
 
@@ -267,7 +267,7 @@ const handleAddTemplate = () => {
     .btn {
       padding: 6px 12px;
       border: none;
-      border-radius: 4px;
+      border-radius: var(--radius-xs);
       cursor: pointer;
       font-size: 12px;
 

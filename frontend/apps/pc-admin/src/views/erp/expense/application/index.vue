@@ -66,7 +66,7 @@
                 title="待审批"
                 :value="stats.pendingCount"
                 :amount="stats.pendingAmount"
-                color="#faad14"
+                color="#b45309"
               />
             </a-card>
           </a-col>
@@ -76,7 +76,7 @@
                 title="已通过"
                 :value="stats.approvedCount"
                 :amount="stats.approvedAmount"
-                color="#52c41a"
+                color="#12823c"
               />
             </a-card>
           </a-col>
@@ -86,7 +86,7 @@
                 title="总金额(含其他)"
                 :value="stats.otherCount"
                 :amount="stats.totalAmountAll"
-                color="#722ed1"
+                color="#6d5ef8"
               />
             </a-card>
           </a-col>
@@ -505,7 +505,7 @@ onUnmounted(() => {
 
 <style scoped>
 .expense-layout { display: flex; gap: 12px; height: 100%; min-height: 0; }
-.expense-sidebar { width: 160px; min-width: 120px; background: var(--surface); border-radius: 6px; border: 1px solid var(--border-subtle); overflow: hidden; }
+.expense-sidebar { width: 160px; min-width: 120px; background: var(--surface); border-radius: var(--radius-sm); border: 1px solid var(--border-subtle); overflow: hidden; }
 .sidebar-section { padding: 8px 0; }
 .sidebar-title { font-weight: 600; font-size: 13px; color: var(--text-1); padding: 8px 16px; }
 .expense-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
@@ -549,13 +549,13 @@ onUnmounted(() => {
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
   border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  box-shadow: 0 1px 0 #cbd5e1;
   line-height: 18px;
 }
 

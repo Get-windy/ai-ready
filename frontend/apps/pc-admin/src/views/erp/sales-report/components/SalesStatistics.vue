@@ -508,25 +508,25 @@ defineExpose({ handleQuery, printData })
   align-items: center;
   padding: 16px;
   background: var(--surface);
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
   transition: all 0.3s;
 }
 
 .stat-card:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow-popover);
   transform: translateY(-2px);
 }
 
 .stat-card.warning {
   background: linear-gradient(135deg, #fff1f0 0%, #ffe7e6 100%);
-  border: 1px solid #ffa39e;
+  border: 1px solid color-mix(in srgb, var(--danger-500) 30%, transparent);
 }
 
 .stat-icon {
   width: 48px;
   height: 48px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -549,7 +549,7 @@ defineExpose({ handleQuery, printData })
   font-size: 24px;
   font-weight: 600;
   color: var(--text-1);
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
@@ -590,7 +590,7 @@ defineExpose({ handleQuery, printData })
 
 
 .amount-cell {
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   color: var(--danger-500);
   font-weight: 500;

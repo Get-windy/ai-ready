@@ -182,7 +182,7 @@
                   v-if="!record.__ghost"
                   :percent="Number(record.probability) || 0"
                   size="small"
-                  :stroke-color="Number(record.probability) >= 70 ? '#52c41a' : '#1890ff'"
+                  :stroke-color="Number(record.probability) >= 70 ? '#12823c' : '#2f6bff'"
                 />
               </template>
 

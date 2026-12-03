@@ -54,7 +54,7 @@
           <div class="summary-card">
             <div
               class="summary-icon"
-              style="background: linear-gradient(135deg, #1890ff 0%, #096dd9 100%);"
+              style="background: var(--gradient-brand-solid);"
             >
               <FileTextOutlined />
             </div>
@@ -72,7 +72,7 @@
           <div class="summary-card">
             <div
               class="summary-icon"
-              style="background: linear-gradient(135deg, #faad14 0%, #d48806 100%);"
+              style="background: linear-gradient(135deg, #f59e0b 0%, #b45309 100%);"
             >
               <ClockCircleOutlined />
             </div>
@@ -90,7 +90,7 @@
           <div class="summary-card">
             <div
               class="summary-icon"
-              style="background: linear-gradient(135deg, #52c41a 0%, #389e0d 100%);"
+              style="background: var(--gradient-success-solid);"
             >
               <CheckCircleOutlined />
             </div>
@@ -108,7 +108,7 @@
           <div class="summary-card highlight">
             <div
               class="summary-icon"
-              style="background: linear-gradient(135deg, #f5222d 0%, #cf1322 100%);"
+              style="background: var(--gradient-danger-solid);"
             >
               <CloseCircleOutlined />
             </div>
@@ -1082,25 +1082,25 @@ defineExpose({ handleQuery: loadData })
   align-items: center;
   padding: 16px;
   background: var(--surface);
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
   transition: all 0.3s;
 }
 
 .summary-card:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow-popover);
   transform: translateY(-2px);
 }
 
 .summary-card.highlight {
-  background: linear-gradient(135deg, #fff1f0 0%, #ffccc7 100%);
-  border: 1px solid #ffa39e;
+  background: var(--gradient-danger-soft);
+  border: 1px solid color-mix(in srgb, var(--danger-500) 30%, transparent);
 }
 
 .summary-icon {
   width: 48px;
   height: 48px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1123,7 +1123,7 @@ defineExpose({ handleQuery: loadData })
   font-size: 24px;
   font-weight: 600;
   color: var(--text-1);
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1154,7 +1154,7 @@ defineExpose({ handleQuery: loadData })
     }
 
     &.decrease {
-      color: #3f8600;
+      color: var(--success-600);
     }
   }
 }
@@ -1170,7 +1170,7 @@ defineExpose({ handleQuery: loadData })
 }
 
 .decrease {
-  color: #3f8600;
+  color: var(--success-600);
   font-weight: 500;
 }
 
@@ -1189,7 +1189,7 @@ defineExpose({ handleQuery: loadData })
 
 .table-empty-icon {
   font-size: 48px;
-  color: #d9d9d9;
+  color: var(--border-strong);
   margin-bottom: 12px;
 }
 
@@ -1222,13 +1222,13 @@ defineExpose({ handleQuery: loadData })
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
   border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  box-shadow: 0 1px 0 #cbd5e1;
   line-height: 18px;
 }
 

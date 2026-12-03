@@ -98,7 +98,7 @@ const handleCollect = () => router.push(`/delivery/${taskId.value}/collect`)
 
     <div v-if="task" class="detail-content">
       <div class="status-section">
-        <Steps :active="stepActive" active-color="#ff976a">
+        <Steps :active="stepActive" active-color="#b45309">
           <Step>待分配</Step>
           <Step>已接单</Step>
           <Step>取货中</Step>

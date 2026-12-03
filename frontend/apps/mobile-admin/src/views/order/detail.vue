@@ -144,7 +144,7 @@
       </van-cell-group>
     </div>
 
-    <div v-if="orderDetail" class="print-bar">
+    <div v-if="orderDetail && canPrint" class="print-bar">
       <van-button block round type="primary" icon="printer" aria-label="打印订单" @click="printDialogRef?.open()">
         打印
       </van-button>
@@ -236,6 +236,18 @@ const hasPerm = (code: string) => {
   if (userStore.hasPermission(code)) return true
   return permissionCodes.value.includes(code) || permissionCodes.value.includes('*')
 }
+
+/**
+ * 打印入口：本地预览只依赖 print:format:view（render 接口守卫），
+ * 打印链/任务权限只影响「发送到打印客户端」，不再拿它们挡住整个入口。
+ */
+const canPrint = computed(
+  () =>
+    hasPerm('print:format:view') ||
+    (hasPerm('print:task:execute') &&
+      hasPerm('print:template:list') &&
+      hasPerm('print:chain:list'))
+)
 
 /** 后端真实校验的状态（SaleOrderServiceImpl）：提交仅草稿；审批仅待审核；发货 2/3 */
 const orderStatus = computed<number | null>(() => {

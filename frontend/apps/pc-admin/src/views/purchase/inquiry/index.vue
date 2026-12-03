@@ -187,11 +187,11 @@ const stats = ref<Record<string, number>>({ draft: 0, published: 0, quoting: 0, 
 
 const statCardConfig: StatCardConfigMap = {
   'all.list': [
-    { label: '草稿', valueKey: 'draft', color: '#d9d9d9' },
-    { label: '已发布', valueKey: 'published', color: '#1890ff' },
-    { label: '报价中', valueKey: 'quoting', color: '#faad14' },
-    { label: '已决策', valueKey: 'decided', color: '#13c2c2' },
-    { label: '已完成', valueKey: 'completed', color: '#52c41a' },
+    { label: '草稿', valueKey: 'draft', color: '#cbd5e1' },
+    { label: '已发布', valueKey: 'published', color: '#2f6bff' },
+    { label: '报价中', valueKey: 'quoting', color: '#b45309' },
+    { label: '已决策', valueKey: 'decided', color: '#0f766e' },
+    { label: '已完成', valueKey: 'completed', color: '#12823c' },
   ],
 }
 

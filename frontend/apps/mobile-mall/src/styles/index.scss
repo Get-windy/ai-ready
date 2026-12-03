@@ -1,20 +1,5 @@
 // ========== Design Tokens ==========
-// 2026 统一视觉：与 @ai-ready/styles/tokens.css 保持同源
-$primary-color: #2f6bff;
-$danger-color: #e5484d;
-$warning-color: #f59e0b;
-$success-color: #16a34a;
-$text-color: #0f172a;
-$text-secondary: #64748b;
-$text-muted: #94a3b8;
-$bg-color: #eef2f7;
-$bg-white: #fff;
-$border-color: #eef2f7;
-$font-size-base: 14px;
-$font-size-sm: 12px;
-$font-size-lg: 16px;
-$font-size-xl: 18px;
-$border-radius: 8px;
+// 颜色/圆角/阴影统一由 @ai-ready/styles/tokens.css 提供；这里只保留移动端重置与布局兜底
 
 // ========== Safe Area Variables ==========
 :root {
@@ -34,7 +19,7 @@ $border-radius: 8px;
 }
 
 html {
-  font-size: $font-size-base;
+  font-size: var(--font-size-body);
   -webkit-text-size-adjust: 100%;
   -ms-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -46,9 +31,9 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB",
     "Microsoft YaHei", sans-serif;
-  font-size: $font-size-base;
-  color: $text-color;
-  background-color: $bg-color;
+  font-size: var(--font-size-body);
+  color: var(--text-1);
+  background-color: var(--surface-sunken);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -165,19 +150,19 @@ body,
 
 // Text utilities
 .text-primary {
-  color: $primary-color;
+  color: var(--brand-500);
 }
 
 .text-danger {
-  color: $danger-color;
+  color: var(--danger-600);
 }
 
 .text-muted {
-  color: $text-muted;
+  color: var(--text-3);
 }
 
 .text-secondary {
-  color: $text-secondary;
+  color: var(--text-2);
 }
 
 .text-center {
@@ -204,19 +189,19 @@ body,
 
 // Font sizes
 .fs-sm {
-  font-size: $font-size-sm;
+  font-size: var(--font-size-caption);
 }
 
 .fs-base {
-  font-size: $font-size-base;
+  font-size: var(--font-size-body);
 }
 
 .fs-lg {
-  font-size: $font-size-lg;
+  font-size: var(--font-size-title);
 }
 
 .fs-xl {
-  font-size: $font-size-xl;
+  font-size: var(--font-size-h4);
 }
 
 // Font weights
@@ -291,16 +276,16 @@ body,
 
 // Background
 .bg-white {
-  background-color: $bg-white;
+  background-color: var(--surface);
 }
 
 .bg-gray {
-  background-color: $bg-color;
+  background-color: var(--surface-sunken);
 }
 
 // Border radius
 .rounded {
-  border-radius: $border-radius;
+  border-radius: var(--radius-lg);
 }
 
 .rounded-sm {
@@ -360,7 +345,7 @@ body,
     left: 0;
     right: 0;
     height: 1px;
-    background-color: $border-color;
+    background-color: var(--border-subtle);
     transform: scaleY(0.5);
     transform-origin: 0 0;
   }
@@ -376,7 +361,7 @@ body,
     left: 0;
     right: 0;
     height: 1px;
-    background-color: $border-color;
+    background-color: var(--border-subtle);
     transform: scaleY(0.5);
     transform-origin: 0 100%;
   }

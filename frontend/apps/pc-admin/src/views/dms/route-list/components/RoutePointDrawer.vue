@@ -668,7 +668,7 @@ function openMap() {
     lng: Number(p.longitude),
     label: String(p.pointOrder ?? ''),
     type: 'point',
-    color: p.status === 'DELIVERED' ? '#52c41a' : p.status === 'FAILED' ? '#ff4d4f' : '#1890ff',
+    color: p.status === 'DELIVERED' ? '#12823c' : p.status === 'FAILED' ? '#d93a3f' : '#2f6bff',
   }))
   mapPolyline.value = located.map(p => ({ lat: Number(p.latitude), lng: Number(p.longitude) }))
   mapVisible.value = true

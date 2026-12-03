@@ -334,7 +334,7 @@
                   :src="record.imageUrl"
                   :width="36"
                   :height="36"
-                  style="border-radius: 4px; object-fit: cover;"
+                  style="border-radius: var(--radius-xs); object-fit: cover;"
                   :preview="({ mask: false } as any)"
                   fallback="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
                 />
@@ -1757,11 +1757,11 @@ onUnmounted(() => {
 /* 资料模块统一橙色新增按钮 */
 .btn-add {
   background: var(--accent-orange) !important;
-  border-color: #ff6b35 !important;
+  border-color: var(--accent-orange-700) !important;
 }
 .btn-add:hover {
   background: var(--accent-orange-600) !important;
-  border-color: #e55a2b !important;
+  border-color: var(--accent-orange-600) !important;
 }
 .table-holder {
   display: flex;

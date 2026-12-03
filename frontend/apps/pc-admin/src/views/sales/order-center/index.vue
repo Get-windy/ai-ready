@@ -527,22 +527,22 @@ const stats = ref<Record<string, number>>({
 })
 const statCardConfig: StatCardConfigMap = {
   'all.byDoc': [
-    { label: '订单总数', valueKey: 'totalOrders', color: '#1890ff' },
-    { label: '待出库', valueKey: 'pendingOutbound', color: '#fa8c16' },
-    { label: '待发货', valueKey: 'pendingShip', color: '#fa8c16' },
-    { label: '已出库', valueKey: 'outboundCount', color: '#722ed1' },
-    { label: '发货完成', valueKey: 'shippedCount', color: '#13c2c2' },
-    { label: '交易完成', valueKey: 'completedCount', color: '#52c41a' },
+    { label: '订单总数', valueKey: 'totalOrders', color: 'var(--brand-500)' },
+    { label: '待出库', valueKey: 'pendingOutbound', color: 'var(--accent-orange-700)' },
+    { label: '待发货', valueKey: 'pendingShip', color: 'var(--accent-orange-700)' },
+    { label: '已出库', valueKey: 'outboundCount', color: 'var(--accent-violet-700)' },
+    { label: '发货完成', valueKey: 'shippedCount', color: 'var(--accent-teal-700)' },
+    { label: '交易完成', valueKey: 'completedCount', color: 'var(--success-600)' },
   ],
-  'all.byDate': [ { label: '订单总数', valueKey: 'totalOrders', color: '#1890ff' } ],
-  'all.byRoute': [ { label: '订单总数', valueKey: 'totalOrders', color: '#1890ff' } ],
-  'all.byCustomer': [ { label: '订单总数', valueKey: 'totalOrders', color: '#1890ff' } ],
+  'all.byDate': [ { label: '订单总数', valueKey: 'totalOrders', color: 'var(--brand-500)' } ],
+  'all.byRoute': [ { label: '订单总数', valueKey: 'totalOrders', color: 'var(--brand-500)' } ],
+  'all.byCustomer': [ { label: '订单总数', valueKey: 'totalOrders', color: 'var(--brand-500)' } ],
   'all.fulfillment': [
-    { label: '订单总数', valueKey: 'totalOrders', color: '#1890ff' },
-    { label: '发货完成', valueKey: 'shippedCount', color: '#13c2c2' },
-    { label: '交易完成', valueKey: 'completedCount', color: '#52c41a' },
+    { label: '订单总数', valueKey: 'totalOrders', color: 'var(--brand-500)' },
+    { label: '发货完成', valueKey: 'shippedCount', color: 'var(--accent-teal-700)' },
+    { label: '交易完成', valueKey: 'completedCount', color: 'var(--success-600)' },
   ],
-  'pending': [ { label: '待审核', valueKey: 'pendingReview', color: '#fa8c16' } ],
+  'pending': [ { label: '待审核', valueKey: 'pendingReview', color: 'var(--accent-orange-700)' } ],
   // 拣货/发货阶段无统计卡片：对齐 ql361 实测（该视图只有查询区 + 表格 + 合计行），
   // 金额/数量口径统一由服务端「合计行」承载（与查询条件同源，不会与筛选脱节）。
   'picking': [],
@@ -1463,7 +1463,7 @@ onUnmounted(() => {
   margin-top: 4px;
   padding: 8px 12px;
   background: var(--surface-sunken);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   color: var(--text-3);
   font-size: 12px;
   line-height: 1.6;

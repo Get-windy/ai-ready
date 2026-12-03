@@ -508,7 +508,7 @@
                     <span class="dist-label">自动调度</span>
                     <a-progress
                       :percent="percent(stat.autoCount)"
-                      :stroke-color="'#52c41a'"
+                      :stroke-color="'#12823c'"
                       size="small"
                     />
                     <span class="dist-num">{{ stat.autoCount }} 单</span>
@@ -517,7 +517,7 @@
                     <span class="dist-label">手工指派</span>
                     <a-progress
                       :percent="percent(stat.manualCount)"
-                      :stroke-color="'#1890ff'"
+                      :stroke-color="'#2f6bff'"
                       size="small"
                     />
                     <span class="dist-num">{{ stat.manualCount }} 单</span>
@@ -526,7 +526,7 @@
                     <span class="dist-label">抢单</span>
                     <a-progress
                       :percent="percent(stat.grabCount)"
-                      :stroke-color="'#faad14'"
+                      :stroke-color="'#b45309'"
                       size="small"
                     />
                     <span class="dist-num">{{ stat.grabCount }} 单（归口《订单池》）</span>
@@ -535,7 +535,7 @@
                     <span class="dist-label">竞价</span>
                     <a-progress
                       :percent="percent(stat.bidCount)"
-                      :stroke-color="'#722ed1'"
+                      :stroke-color="'#5b4ce0'"
                       size="small"
                     />
                     <span class="dist-num">{{ stat.bidCount }} 单（归口《订单池》）</span>
@@ -544,7 +544,7 @@
                     <span class="dist-label">其他方式</span>
                     <a-progress
                       :percent="percent(stat.otherCount)"
-                      :stroke-color="'#d9d9d9'"
+                      :stroke-color="'#cbd5e1'"
                       size="small"
                     />
                     <span class="dist-num">{{ stat.otherCount }} 单（未记方式的历史数据）</span>
@@ -553,7 +553,7 @@
                     <span class="dist-label">超时在途</span>
                     <a-progress
                       :percent="percent(stat.overdueCount)"
-                      :stroke-color="'#ff4d4f'"
+                      :stroke-color="'#d93a3f'"
                       size="small"
                     />
                     <span class="dist-num">{{ stat.overdueCount }} 单 / 在途 {{ stat.activeCount }} 单</span>
@@ -1298,10 +1298,10 @@ onMounted(() => {
 
 .section-card {
   background: var(--surface);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 16px 24px 8px;
   margin-bottom: 12px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+  box-shadow: var(--shadow-xs);
 }
 .section-head {
   display: flex;
@@ -1312,7 +1312,7 @@ onMounted(() => {
   padding-bottom: 8px;
   border-bottom: 1px solid var(--border-subtle);
 }
-.section-title { font-size: 14px; font-weight: 600; color: #262626; }
+.section-title { font-size: 14px; font-weight: 600; color: var(--text-1); }
 .section-tip { font-size: 12px; color: var(--text-3); }
 
 .stat-bar {
@@ -1327,10 +1327,10 @@ onMounted(() => {
 }
 .stat-item { display: flex; align-items: baseline; gap: 6px; }
 .stat-label { font-size: 12px; color: var(--text-3); }
-.stat-value { font-size: 16px; font-weight: 600; color: #262626; }
-.stat-ok { color: #389e0d; }
-.stat-warn { color: #d46b08; }
-.stat-danger { color: #cf1322; }
+.stat-value { font-size: 16px; font-weight: 600; color: var(--text-1); }
+.stat-ok { color: var(--success-600); }
+.stat-warn { color: var(--warning-600); }
+.stat-danger { color: var(--danger-600); }
 
 .dist-row { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
 .dist-item { display: flex; align-items: center; gap: 12px; }
@@ -1339,14 +1339,14 @@ onMounted(() => {
 .dist-num { width: 140px; font-size: 12px; color: var(--text-3); text-align: right; }
 
 .binding-tip { margin-bottom: 8px; }
-.warn-inline { margin-left: 8px; color: #d46b08; }
+.warn-inline { margin-left: 8px; color: var(--warning-600); }
 .sub-text { font-size: 12px; color: var(--text-3); margin-left: 4px; }
-.fail-text { font-size: 12px; color: #cf1322; }
+.fail-text { font-size: 12px; color: var(--danger-600); }
 .rule-text { font-size: 12px; color: var(--text-2); }
-.assign-head { margin-bottom: 10px; font-size: 13px; color: #262626; }
+.assign-head { margin-bottom: 10px; font-size: 13px; color: var(--text-1); }
 
-.btn-run { background: #ff6b35 !important; border-color: #ff6b35 !important; }
-.btn-run:hover { background: #e55a2b !important; border-color: #e55a2b !important; }
+.btn-run { background: var(--accent-orange-700) !important; border-color: var(--accent-orange-700) !important; }
+.btn-run:hover { background: var(--accent-orange-800) !important; border-color: var(--accent-orange-600) !important; }
 
 :deep(.ant-form-item) { margin-bottom: 12px; }
 :deep(.ant-form-item-label > label) { font-size: 13px; color: var(--text-2); }

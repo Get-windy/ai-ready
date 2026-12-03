@@ -159,5 +159,5 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.currency-value { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-variant-numeric: tabular-nums; }
+.currency-value { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 </style>

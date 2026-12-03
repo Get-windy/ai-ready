@@ -132,20 +132,20 @@ describe('交互反馈测试', () => {
   describe('视觉反馈', () => {
     it('应该在验证失败时高亮字段', () => {
       const errorStyling = {
-        borderColor: '#ff4d4f',
+        borderColor: '#d93a3f',
         backgroundColor: '#fff2f0'
       }
       
-      expect(errorStyling.borderColor).toBe('#ff4d4f')
+      expect(errorStyling.borderColor).toBe('#d93a3f')
     })
 
     it('应该在验证成功时显示成功状态', () => {
       const successStyling = {
-        borderColor: '#52c41a',
+        borderColor: '#12823c',
         icon: 'check-circle'
       }
       
-      expect(successStyling.borderColor).toBe('#52c41a')
+      expect(successStyling.borderColor).toBe('#12823c')
     })
 
     it('应该在加载时显示加载状态', () => {

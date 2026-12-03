@@ -138,7 +138,7 @@ const handleQuantityChange = (val: number) => {
     <div v-if="product" class="detail-content">
       <Swipe v-if="images.length" class="product-swipe" :autoplay="3000" indicator-color="white">
         <SwipeItem v-for="(image, index) in images" :key="index">
-          <img :src="image" class="swipe-image" />
+          <img :src="image" class="swipe-image" :alt="`${product.productName || product.name || '商品'} 图片 ${index + 1}`" />
         </SwipeItem>
       </Swipe>
       <div v-else class="product-swipe product-swipe--empty">
@@ -277,7 +277,7 @@ const handleQuantityChange = (val: number) => {
       margin-right: 8px;
       
       &.hot {
-        background: #fff1e6;
+        background: var(--warning-50);
         color: var(--warning-500);
       }
       
@@ -287,7 +287,7 @@ const handleQuantityChange = (val: number) => {
       }
       
       &.promotion {
-        background: #ffe6e6;
+        background: var(--danger-50);
         color: var(--danger-500);
       }
     }

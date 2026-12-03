@@ -609,7 +609,7 @@ onUnmounted(() => {
   cursor: default;
 }
 .num-value {
-  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 .subject-link {

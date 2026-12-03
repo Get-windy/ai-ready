@@ -929,7 +929,7 @@ const chartOption = computed(() => ({
     type: 'bar',
     name: '销售额',
     data: rows.value.map(r => Number(r.saleAmount) || 0),
-    itemStyle: { color: '#1677ff' }
+    itemStyle: { color: '#2f6bff' }
   }]
 }))
 

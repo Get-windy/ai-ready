@@ -403,7 +403,7 @@
                         @error="onThumbError"
                       >
                       <span class="image-grid-check">
-                        <CheckCircleFilled v-if="selectedMaterialIds.includes(m.id)" style="color:#ff6b35" />
+                        <CheckCircleFilled v-if="selectedMaterialIds.includes(m.id)" style="color:var(--warning-600)" />
                         <span
                           v-else
                           class="unchecked-circle"
@@ -514,7 +514,7 @@
                   @error="onThumbError"
                 >
                 <span class="image-grid-check">
-                  <CheckCircleFilled v-if="pickSelectedId === m.id" style="color:#ff6b35" />
+                  <CheckCircleFilled v-if="pickSelectedId === m.id" style="color:var(--warning-600)" />
                   <span
                     v-else
                     class="unchecked-circle"
@@ -557,8 +557,8 @@
       >
         <div class="match-result">
           <p>参与匹配素材：<b>{{ matchResult.total }}</b> 张</p>
-          <p>匹配成功：<b style="color:#52c41a">{{ matchResult.matched }}</b> 张</p>
-          <p>匹配到多个商品跳过：<b style="color:#faad14">{{ matchResult.ambiguous }}</b> 张</p>
+          <p>匹配成功：<b style="color:var(--success-600)">{{ matchResult.matched }}</b> 张</p>
+          <p>匹配到多个商品跳过：<b style="color:var(--warning-600)">{{ matchResult.ambiguous }}</b> 张</p>
           <p>未匹配：<b style="color:var(--text-4)">{{ matchResult.unmatched }}</b> 张</p>
         </div>
       </a-modal>
@@ -1047,11 +1047,11 @@ onMounted(() => {
 
 .btn-orange {
   background: var(--accent-orange) !important;
-  border-color: #ff6b35 !important;
+  border-color: var(--accent-orange-700) !important;
 }
 .btn-orange:hover {
   background: var(--accent-orange-600) !important;
-  border-color: #e55a2b !important;
+  border-color: var(--accent-orange-600) !important;
 }
 
 /* Tab1 表格区：BillDetailTable 依赖 flex 链撑高 */
@@ -1079,7 +1079,7 @@ onMounted(() => {
   height: 100px;
   object-fit: cover;
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface-sunken);
 }
 .image-cell-actions {
@@ -1142,7 +1142,7 @@ onMounted(() => {
 .space-tip {
   flex: 1;
   font-size: 12px;
-  color: #d46b08;
+  color: var(--warning-600);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1167,7 +1167,7 @@ onMounted(() => {
 .image-grid-item {
   cursor: pointer;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 4px;
   transition: border-color 0.2s;
 }
@@ -1175,7 +1175,7 @@ onMounted(() => {
   border-color: #ffd8bf;
 }
 .image-grid-item.selected {
-  border-color: #ff6b35;
+  border-color: var(--accent-orange-700);
   background: #fff7f0;
 }
 .image-grid-thumb {
@@ -1186,7 +1186,7 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   background: var(--surface-sunken);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   overflow: hidden;
 }
 .image-grid-thumb img {

@@ -137,7 +137,7 @@ onMounted(async () => {
 
 .user-header {
   padding: 20px 16px;
-  background: linear-gradient(135deg, var(--brand-500), #4facfe);
+  background: var(--brand-gradient);
   color: #fff;
 
   .avatar-fallback {
@@ -171,7 +171,7 @@ onMounted(async () => {
           font-size: 12px;
           padding: 2px 8px;
           background: rgba(255, 255, 255, 0.2);
-          border-radius: 4px;
+          border-radius: var(--radius-xs);
         }
       }
     }
@@ -205,7 +205,7 @@ onMounted(async () => {
   padding: 16px;
   background: var(--surface);
   margin: -20px 16px 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   
   .stat-item {
     text-align: center;

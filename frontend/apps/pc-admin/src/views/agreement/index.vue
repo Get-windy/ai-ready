@@ -1048,9 +1048,9 @@ onMounted(() => {
 .search-field-item :deep(.ant-input-affix-wrapper) { width: 100%; font-size: 13px; }
 .search-field-item :deep(.ant-select) { width: 100%; }
 .search-field-item :deep(.ant-picker) { width: 100%; }
-.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default); border-radius: 4px; background: var(--surface); }
-.search-select-wrap:hover { border-color: #4096ff; }
-.search-select-label { font-size: 13px; color: rgba(0, 0, 0, 0.65); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
+.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default); border-radius: var(--radius-xs); background: var(--surface); }
+.search-select-wrap:hover { border-color: #6d8eff; }
+.search-select-label { font-size: 13px; color: var(--text-2); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
 .search-select-wrap :deep(.ant-select) { flex: 1; min-width: 0; }
 .search-select-wrap :deep(.ant-select .ant-select-selector) {
   border: none !important; border-radius: 0 !important; box-shadow: none !important;
@@ -1070,11 +1070,11 @@ onMounted(() => {
 .type-group-title { font-size: 13px; font-weight: 600; color: var(--text-1); margin-bottom: 6px; }
 .type-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
 .type-card {
-  border: 1px solid var(--border-default); border-radius: 6px; padding: 10px 12px;
+  border: 1px solid var(--border-default); border-radius: var(--radius-sm); padding: 10px 12px;
   cursor: pointer; background: var(--surface); transition: all 0.2s; min-height: 84px;
 }
-.type-card:hover { border-color: #4096ff; }
-.type-card.active { border-color: var(--brand-500); background: var(--brand-50); box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.12); }
+.type-card:hover { border-color: #6d8eff; }
+.type-card.active { border-color: var(--brand-500); background: var(--brand-50); box-shadow: var(--focus-ring); }
 .type-card-head { display: flex; align-items: center; justify-content: space-between; font-weight: 600; font-size: 13px; color: var(--text-1); margin-bottom: 4px; }
 .type-card-head :deep(.anticon) { color: var(--brand-500); }
 .type-card-desc { font-size: 12px; line-height: 1.6; color: var(--text-2); }

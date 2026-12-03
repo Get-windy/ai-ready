@@ -555,7 +555,7 @@ const handleResetKey = (record: PrintClientVO) => {
               h('div', {
                 style: {
                   padding: '10px 14px',
-                  background: '#f5f5f5',
+                  background: '#eef2f7',
                   borderRadius: '4px',
                   fontFamily: "'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace",
                   fontSize: '14px',
@@ -564,7 +564,7 @@ const handleResetKey = (record: PrintClientVO) => {
                 }
               }, newKey),
               h('p', {
-                style: { marginTop: '14px', color: '#999', fontSize: '12px' }
+                style: { marginTop: '14px', color: '#5b6a80', fontSize: '12px' }
               }, '请妥善保管此密钥，关闭后将无法再次查看。')
             ]),
             okText: '已复制，关闭',
@@ -739,19 +739,19 @@ defineExpose({ handleQuery: fetchData })
   justify-content: space-between;
   align-items: center;
   padding: 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 
-.stat-total { background: linear-gradient(135deg, #e6f7ff 0%, #bae7ff 100%); }
-.stat-online { background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%); }
-.stat-offline { background: linear-gradient(135deg, #f5f5f5 0%, #e8e8e8 100%); }
-.stat-disabled { background: linear-gradient(135deg, #fff2f0 0%, #ffccc7 100%); }
+.stat-total { background: var(--gradient-brand-soft); }
+.stat-online { background: var(--gradient-success-soft); }
+.stat-offline { background: var(--gradient-neutral-soft); }
+.stat-disabled { background: var(--gradient-danger-soft); }
 
 .stat-card-body { flex: 1; }
 .stat-card-value {
   font-size: 20px;
   font-weight: 600;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   color: var(--text-1);
 }
 .stat-card-label {
@@ -761,7 +761,7 @@ defineExpose({ handleQuery: fetchData })
 }
 .stat-card-icon {
   font-size: 28px;
-  color: rgba(0, 0, 0, 0.15);
+  color: color-mix(in srgb, var(--text-1) 15%, transparent);
 }
 
 /* 状态指示圆点 */
@@ -774,12 +774,12 @@ defineExpose({ handleQuery: fetchData })
   vertical-align: middle;
 }
 .status-dot--online { background: var(--success-500); }
-.status-dot--offline { background: #d9d9d9; }
+.status-dot--offline { background: #cbd5e1; }
 .status-dot--disabled { background: var(--danger-500); }
 
 /* 代码文本 */
 .code-text {
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
 }
 .code-text.masked {
@@ -830,13 +830,13 @@ defineExpose({ handleQuery: fetchData })
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
   border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  box-shadow: 0 1px 0 #cbd5e1;
   line-height: 18px;
 }
 
@@ -864,7 +864,7 @@ defineExpose({ handleQuery: fetchData })
   font-size: 12px;
   color: var(--text-3);
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface-sunken);
   user-select: none;
 }

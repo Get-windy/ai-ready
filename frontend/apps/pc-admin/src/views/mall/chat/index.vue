@@ -377,21 +377,21 @@ onBeforeUnmount(stopPolling)
   height: calc(100vh - 100px);
   min-height: 520px;
   background: var(--surface);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
 }
 
 .side {
   width: 300px;
-  border-right: 1px solid #f0f1f3;
+  border-right: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
 }
 
 .side__head {
   padding: 12px;
-  border-bottom: 1px solid #f5f6f8;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .side__title {
@@ -423,7 +423,7 @@ onBeforeUnmount(stopPolling)
 
 .conv {
   padding: 10px 12px;
-  border-bottom: 1px solid #f5f6f8;
+  border-bottom: 1px solid var(--border-subtle);
   cursor: pointer;
 }
 
@@ -479,7 +479,7 @@ onBeforeUnmount(stopPolling)
   align-items: center;
   justify-content: space-between;
   padding: 12px 16px;
-  border-bottom: 1px solid #f0f1f3;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .pane__name {
@@ -522,14 +522,14 @@ onBeforeUnmount(stopPolling)
 .msg__bubble {
   max-width: 70%;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--text-1);
   font-size: 14px;
   line-height: 1.6;
   white-space: pre-wrap;
   word-break: break-word;
-  border: 1px solid #eef0f3;
+  border: 1px solid var(--border-subtle);
 }
 
 .msg--out .msg__bubble {
@@ -543,7 +543,7 @@ onBeforeUnmount(stopPolling)
   gap: 8px;
   align-items: flex-end;
   padding: 12px 16px;
-  border-top: 1px solid #f0f1f3;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .pane__empty {

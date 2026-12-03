@@ -746,10 +746,10 @@ onBeforeUnmount(() => {
 .search-label { color: var(--text-2); font-size: 13px; white-space: nowrap; }
 .search-actions { margin-left: auto; }
 .required-mark { color: var(--danger-500); margin-left: 2px; }
-.search-tip { color: #fa8c16; font-size: 12px; white-space: nowrap; }
+.search-tip { color: var(--warning-600); font-size: 12px; white-space: nowrap; }
 
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .zero-stock { color: var(--danger-500); }
-.cell-image { color: #1677ff; }
+.cell-image { color: var(--brand-500); }
 .cell-empty { color: var(--text-4); }
 </style>

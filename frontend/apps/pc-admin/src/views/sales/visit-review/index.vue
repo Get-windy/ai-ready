@@ -407,9 +407,9 @@ const statCards = computed<StatCardItem[]>(() => [
   { label: '本周拜访', value: stats.value?.weekCount ?? 0, suffix: '次' },
   { label: '计划覆盖率', value: Number(stats.value?.coverage ?? 0), precision: 2, suffix: '%' },
   { label: '拜访总数', value: reviewSummary.value?.total ?? 0, suffix: '次' },
-  { label: '有意向', value: reviewSummary.value?.interested ?? 0, suffix: '次', valueStyle: { color: '#52c41a' } },
-  { label: '一般', value: reviewSummary.value?.normal ?? 0, suffix: '次', valueStyle: { color: '#faad14' } },
-  { label: '无意向', value: reviewSummary.value?.noIntention ?? 0, suffix: '次', valueStyle: { color: '#ff4d4f' } }
+  { label: '有意向', value: reviewSummary.value?.interested ?? 0, suffix: '次', valueStyle: { color: 'var(--success-600)' } },
+  { label: '一般', value: reviewSummary.value?.normal ?? 0, suffix: '次', valueStyle: { color: 'var(--warning-600)' } },
+  { label: '无意向', value: reviewSummary.value?.noIntention ?? 0, suffix: '次', valueStyle: { color: '#d93a3f' } }
 ])
 
 /** 计划覆盖率的分子/分母（接口已返回，旧实现只用了 coverage，看不到 5/10 还是 1/2） */
@@ -456,7 +456,7 @@ const trendChartOption = computed(() => ({
     name: '拜访次数',
     type: 'bar',
     barMaxWidth: 28,
-    itemStyle: { color: '#1890ff' },
+    itemStyle: { color: '#2f6bff' },
     data: trendData.value.map(p => p.cnt)
   }]
 }))
@@ -635,7 +635,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 .stats-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 0 2px; font-size: 12px; flex-shrink: 0; }
 .meta-item { display: flex; align-items: center; gap: 4px; }
 .meta-label { color: #888; }
-.meta-value { color: #262626; font-weight: 600; }
+.meta-value { color: var(--text-1); font-weight: 600; }
 .meta-tip { color: var(--warning-500); }
 
 .chart-row { flex-shrink: 0; }

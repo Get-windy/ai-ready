@@ -346,9 +346,9 @@ function handleConfirm() {
     okType: 'danger',
     cancelText: '取消',
     content: h('div', { style: 'line-height:1.7' }, [
-      h('div', { style: 'color:#cf1322;font-weight:600;margin-bottom:8px' }, warningText.value),
+      h('div', { style: 'color:#b3262b;font-weight:600;margin-bottom:8px' }, warningText.value),
       h('div', `将清除 ${selectedRows.value.length} 项：${selectedRows.value.map(r => r.name).join('、')}`),
-      h('div', { style: 'color:#8c8c8c;margin-top:6px' }, '此操作不可恢复，且需要重新登录后进行系统开账。'),
+      h('div', { style: 'color:#5b6a80;margin-top:6px' }, '此操作不可恢复，且需要重新登录后进行系统开账。'),
     ]),
     onOk: doExecute,
   })
@@ -396,13 +396,13 @@ onMounted(loadOptions)
 /* ⚠️ 插槽内容的样式必须自备（布局组件的 .search-row 等类名不作用于页面注入的内容） */
 .rebuild-head { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .rebuild-alert { margin-bottom: 8px; }
-.rebuild-tip { color: #fa8c16; font-size: 12px; line-height: 1.6; }
+.rebuild-tip { color: var(--warning-600); font-size: 12px; line-height: 1.6; }
 
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 
 .option-name { font-weight: 500; }
 .option-flag { margin-left: 6px; font-size: 12px; color: var(--text-4); }
-.estimate { margin-left: 6px; color: #fa8c16; font-size: 12px; }
+.estimate { margin-left: 6px; color: var(--warning-600); font-size: 12px; }
 .row-note {
   margin-left: 6px; font-size: 12px; color: var(--brand-500);
   border-bottom: 1px dashed var(--brand-500); cursor: help;
@@ -422,14 +422,14 @@ onMounted(loadOptions)
 .scope-list li { line-height: 1.8; }
 .scope-desc { color: var(--text-3); font-size: 12px; }
 .modal-note { color: var(--text-3); font-size: 12px; }
-.modal-tip { margin-top: 12px; color: #fa8c16; font-size: 12px; line-height: 1.6; }
+.modal-tip { margin-top: 12px; color: var(--warning-600); font-size: 12px; line-height: 1.6; }
 .result-list { max-height: 300px; overflow: auto; }
 .result-row {
   display: flex; align-items: baseline; gap: 8px;
   padding: 6px 0; border-bottom: 1px dashed var(--border-subtle);
 }
 .result-name { width: 110px; flex-shrink: 0; font-weight: 500; }
-.result-rows { width: 80px; flex-shrink: 0; color: #cf1322; text-align: right; }
+.result-rows { width: 80px; flex-shrink: 0; color: var(--danger-600); text-align: right; }
 .result-zero { color: var(--text-3); }
 .result-detail { font-size: 12px; color: var(--text-2); word-break: break-all; }
 </style>

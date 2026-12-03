@@ -14,7 +14,7 @@
     <path
       v-if="isCreatingConnection"
       :d="tempConnectionPath"
-      stroke="#1890ff"
+      stroke="#2f6bff"
       stroke-width="2"
       fill="none"
       stroke-dasharray="5,5"

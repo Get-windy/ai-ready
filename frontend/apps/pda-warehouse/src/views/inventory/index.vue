@@ -50,7 +50,11 @@ const handleSearch = async () => {
 
     <div class="content">
       <div v-if="!searched" class="hint">
-        <div class="hint-icon">&#128269;</div>
+        <van-icon
+          name="search"
+          class="hint-icon"
+          aria-hidden="true"
+        />
         <div class="hint-text">输入条码或商品编码查询库存</div>
       </div>
 

@@ -1046,33 +1046,33 @@ onMounted(reload)
 .term-semantics {
   display: flex; align-items: flex-start; gap: 6px; margin-top: 6px;
   font-size: 12px; color: var(--text-2); background: #f6ffed;
-  border: 1px solid #b7eb8f; border-radius: 4px; padding: 6px 8px; line-height: 1.6;
+  border: 1px solid color-mix(in srgb, var(--success-500) 32%, transparent); border-radius: var(--radius-xs); padding: 6px 8px; line-height: 1.6;
 }
 .term-semantics-icon { color: var(--success-500); margin-top: 2px; }
 .block-reason {
   margin-top: 10px; font-size: 12px; color: #d4380d;
-  background: #fff2e8; border: 1px solid #ffbb96; border-radius: 4px; padding: 6px 8px; line-height: 1.6;
+  background: #fff2e8; border: 1px solid color-mix(in srgb, var(--accent-orange) 30%, transparent); border-radius: var(--radius-xs); padding: 6px 8px; line-height: 1.6;
 }
-.ready-hint { font-size: 12px; color: #389e0d; }
+.ready-hint { font-size: 12px; color: var(--success-600); }
 
 /* 双签区 */
-.sign-card { border: 1px solid var(--border-subtle); border-radius: 6px; padding: 10px 12px; background: var(--surface-sunken); }
+.sign-card { border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 10px 12px; background: var(--surface-sunken); }
 .sign-side { font-size: 13px; font-weight: 600; color: var(--text-1); margin-bottom: 6px; }
-.sign-ok { color: #389e0d; font-size: 13px; display: flex; align-items: center; gap: 4px; }
-.sign-wait { color: #fa8c16; font-size: 13px; }
+.sign-ok { color: var(--success-600); font-size: 13px; display: flex; align-items: center; gap: 4px; }
+.sign-wait { color: var(--warning-600); font-size: 13px; }
 .sign-meta { font-size: 12px; color: var(--text-2); line-height: 1.7; }
 .sign-actions { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
 
 /* 快照弹窗 */
 .snapshot-meta { font-size: 12px; color: var(--text-2); line-height: 1.9; margin-bottom: 10px; }
 .snapshot-terms { display: flex; flex-direction: column; gap: 8px; }
-.snapshot-term { border: 1px solid var(--border-subtle); border-radius: 4px; padding: 8px 10px; }
+.snapshot-term { border: 1px solid var(--border-subtle); border-radius: var(--radius-xs); padding: 8px 10px; }
 .snapshot-term-name { font-size: 13px; font-weight: 600; color: var(--text-1); }
 .snapshot-term-value { font-size: 13px; color: var(--brand-500); margin-top: 2px; }
 .snapshot-raw { margin-top: 10px; }
 .snapshot-pre {
   max-height: 260px; overflow: auto; font-size: 12px; line-height: 1.6;
-  background: var(--surface-sunken); border-radius: 4px; padding: 8px; margin: 0;
+  background: var(--surface-sunken); border-radius: var(--radius-xs); padding: 8px; margin: 0;
 }
 
 /* 协议生命周期分组 Tab */

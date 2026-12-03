@@ -230,7 +230,7 @@ const goBack = () => {
       padding: 8px 16px;
       background: var(--surface-hover);
       border: none;
-      border-radius: 4px;
+      border-radius: var(--radius-xs);
       cursor: pointer;
 
       &:hover {
@@ -280,7 +280,7 @@ const goBack = () => {
   padding: 16px;
   background: var(--warning-50);
   color: var(--danger-500);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .action-buttons {
@@ -291,7 +291,7 @@ const goBack = () => {
   .btn {
     padding: 12px 24px;
     border: none;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     cursor: pointer;
 
     &.primary {

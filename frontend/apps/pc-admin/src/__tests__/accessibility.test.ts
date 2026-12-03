@@ -108,7 +108,7 @@ describe('可访问性测试 - WCAG 2.1 合规性', () => {
           hasOutline: true,
           outlineWidth: '2px',
           outlineOffset: '2px',
-          outlineColor: '#1890ff'
+          outlineColor: '#2f6bff'
         }
         
         expect(focusIndicator.hasOutline).toBe(true)
@@ -377,8 +377,8 @@ describe('可访问性测试 - WCAG 2.1 合规性', () => {
 
     it('应该满足WCAG AA标准 - UI组件', () => {
       const uiComponentPairs = [
-        { foreground: '#1890ff', background: '#ffffff', ratio: 4.5 },
-        { foreground: '#52c41a', background: '#ffffff', ratio: 3.1 }
+        { foreground: '#2f6bff', background: '#ffffff', ratio: 4.5 },
+        { foreground: '#12823c', background: '#ffffff', ratio: 3.1 }
       ]
       
       uiComponentPairs.forEach(pair => {

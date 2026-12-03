@@ -625,15 +625,15 @@ onBeforeUnmount(() => document.removeEventListener('keydown', handleKeydown))
 /* 与资料模块金标准（views/md/logistics/form.vue）一致的表单外壳 */
 .form-page-wrapper { display: flex; flex-direction: column; height: 100%; overflow: hidden; background: var(--surface-sunken); }
 .page-header { padding: 10px 16px; flex-shrink: 0; background: var(--surface); border-bottom: 1px solid var(--border-subtle); }
-.page-title { font-size: 15px; font-weight: 600; color: #262626; }
+.page-title { font-size: 15px; font-weight: 600; color: var(--text-1); }
 
 .form-scroll-area { flex: 1; overflow-y: auto; padding: 12px 16px; min-height: 0; }
 
 .date-with-hint { display: flex; align-items: center; gap: 8px; }
 .cert-hint { font-size: 12px; white-space: nowrap; }
-.cert-expired { color: #cf1322; font-weight: 600; }
-.cert-warning { color: #d46b08; }
-.cert-normal { color: #389e0d; }
+.cert-expired { color: var(--danger-600); font-weight: 600; }
+.cert-warning { color: var(--warning-600); }
+.cert-normal { color: var(--success-600); }
 
 .form-footer {
   background: var(--surface);

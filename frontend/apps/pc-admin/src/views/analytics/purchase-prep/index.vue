@@ -939,6 +939,6 @@ onBeforeUnmount(() => {
 .quick-dates { margin-left: 8px; }
 
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-.cell-image { color: #1677ff; }
+.cell-image { color: var(--brand-500); }
 .cell-empty { color: var(--text-4); }
 </style>

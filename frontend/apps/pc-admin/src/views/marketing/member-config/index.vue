@@ -1230,7 +1230,7 @@ onMounted(() => {
 .signin-calendar {
   width: 240px;
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   overflow: hidden;
 }
 .signin-calendar__head {
@@ -1262,11 +1262,11 @@ onMounted(() => {
   min-width: 120px;
   height: 32px;
   background: var(--accent-orange);
-  border-color: #ff6b35;
+  border-color: var(--accent-orange-700);
 }
 .btn-save:hover {
   background: var(--accent-orange-600);
-  border-color: #e55a2b;
+  border-color: var(--accent-orange-600);
 }
 .detail-toolbar {
   display: flex;
@@ -1286,6 +1286,6 @@ onMounted(() => {
 }
 .btn-add {
   background: var(--accent-orange) !important;
-  border-color: #ff6b35 !important;
+  border-color: var(--accent-orange-700) !important;
 }
 </style>

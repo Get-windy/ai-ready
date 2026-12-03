@@ -235,7 +235,7 @@ const handleConfirmReceive = async (order: NormalizedOrder) => {
           <div class="order-actions">
             <Tag
               v-if="order.status === 'pending' && paymentStatusText(order)"
-              :color="paymentOf(order)?.status === 'CONFIRMED' ? '#07c160' : '#ff976a'"
+              :color="paymentOf(order)?.status === 'CONFIRMED' ? '#16a34a' : '#b45309'"
               class="pay-status-tag"
             >
               {{ paymentStatusText(order) }}

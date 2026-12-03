@@ -1008,9 +1008,9 @@ onMounted(() => {
 .honesty-list { margin: 0; padding-left: 18px; font-size: 12px; line-height: 20px; }
 .honesty-list code { padding: 0 4px; font-size: 11px; background: var(--surface-sunken); border-radius: 2px; }
 /* 置灰字段旁的「本页不生效」说明：跟着表单项走，不与 label 抢层级 */
-.form-extra-warn { font-size: 12px; line-height: 18px; color: #d46b08; }
+.form-extra-warn { font-size: 12px; line-height: 18px; color: var(--warning-600); }
 .cell-empty { color: var(--text-3); }
-.btn-add { background: #fa8c16; border-color: #fa8c16; }
+.btn-add { background: var(--accent-orange-700); border-color: var(--warning-600); }
 
 /* ── 回滚清空弹窗（2026-10-03）── */
 .purge-alert { margin-bottom: 12px; }

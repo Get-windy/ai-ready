@@ -433,7 +433,7 @@ onMounted(() => {
 .search-item :deep(.ant-input), .search-item :deep(.ant-select) { font-size: 13px; }
 .search-label { font-size: 13px; color: var(--text-2); white-space: nowrap; }
 .table-area { flex: 1; min-height: 0; overflow: hidden; }
-.num-value { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-variant-numeric: tabular-nums; }
+.num-value { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),
 :deep(.ant-select-single.ant-select-sm .ant-select-selector),

@@ -202,7 +202,7 @@
                 :show-batch-delete="false"
               >
                 <template #varianceRateCell="{ record }">
-                  <span :style="{ color: record.varianceRate > 0 ? '#ff4d4f' : record.varianceRate < 0 ? '#52c41a' : undefined }">
+                  <span :style="{ color: record.varianceRate > 0 ? '#d93a3f' : record.varianceRate < 0 ? '#12823c' : undefined }">
                     {{ (record.varianceRate || 0).toFixed(2) }}%
                   </span>
                 </template>
@@ -292,7 +292,7 @@ const initCharts = () => {
       grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
       xAxis: { type: 'category', data: [] },
       yAxis: { type: 'value', name: '金额 (元)' },
-      series: [{ name: '预算总额', type: 'bar', data: [], itemStyle: { color: '#1890ff' } }, { name: '已使用', type: 'bar', data: [], itemStyle: { color: '#52c41a' } }],
+      series: [{ name: '预算总额', type: 'bar', data: [], itemStyle: { color: '#2f6bff' } }, { name: '已使用', type: 'bar', data: [], itemStyle: { color: '#12823c' } }],
     })
   }
   if (subjectChartRef.value) {
@@ -311,7 +311,7 @@ const initCharts = () => {
       grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
       xAxis: { type: 'category', data: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'] },
       yAxis: { type: 'value', name: '金额 (元)' },
-      series: [{ name: '月度使用', type: 'line', smooth: true, data: [], areaStyle: { opacity: 0.3 }, itemStyle: { color: '#1890ff' } }],
+      series: [{ name: '月度使用', type: 'line', smooth: true, data: [], areaStyle: { opacity: 0.3 }, itemStyle: { color: '#2f6bff' } }],
     })
   }
 }
@@ -483,7 +483,7 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   font-size: 12px;
   color: var(--text-3);
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface-sunken);
   user-select: none;
 }
@@ -509,18 +509,18 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   justify-content: space-between;
   align-items: center;
   padding: 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 
-.stat-count { background: linear-gradient(135deg, #e6f7ff 0%, #bae7ff 100%); }
-.stat-amount { background: linear-gradient(135deg, #f9f0ff 0%, #efdbff 100%); }
-.stat-used { background: linear-gradient(135deg, #fff7e6 0%, #ffe7ba 100%); }
-.stat-rate { background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%); }
+.stat-count { background: var(--gradient-brand-soft); }
+.stat-amount { background: var(--gradient-violet-soft); }
+.stat-used { background: var(--gradient-warning-soft); }
+.stat-rate { background: var(--gradient-success-soft); }
 
 .stat-card-value {
   font-size: 20px;
   font-weight: 600;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   color: var(--text-1);
 }
 
@@ -532,25 +532,25 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 
 .stat-card-icon {
   font-size: 28px;
-  color: rgba(0, 0, 0, 0.15);
+  color: color-mix(in srgb, var(--text-1) 15%, transparent);
 }
 
 .filter-card, .chart-card, .table-card {
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 
 .search-area { margin-bottom: 0; }
 .mt-2 { margin-top: 16px; }
 
 .amount-cell {
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   color: var(--danger-500);
   font-weight: 500;
 }
 
 .rate-cell {
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
@@ -605,13 +605,13 @@ function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
   border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  box-shadow: 0 1px 0 #cbd5e1;
   line-height: 18px;
 }
 

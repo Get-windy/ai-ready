@@ -663,9 +663,9 @@ onBeforeUnmount(() => {
 
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .trace-alert { margin-bottom: 8px; flex-shrink: 0; }
-.name-expired { color: #fa8c16; }
+.name-expired { color: var(--warning-600); }
 .name-disabled { color: var(--danger-500); }
-.cell-image { color: #1677ff; }
+.cell-image { color: var(--brand-500); }
 .cell-empty { color: var(--text-4); }
 .cell-disabled { color: var(--text-4); cursor: not-allowed; }
 </style>

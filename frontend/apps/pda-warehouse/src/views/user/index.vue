@@ -108,7 +108,7 @@ const handleMenuClick = (item: { path?: string }) => {
 
 .user-header {
   padding: 20px 16px;
-  background: linear-gradient(135deg, var(--success-500), #39b54a);
+  background: var(--gradient-success-solid);
   color: #fff;
 
   .user-info {
@@ -131,7 +131,7 @@ const handleMenuClick = (item: { path?: string }) => {
           font-size: 12px;
           padding: 2px 8px;
           background: rgba(255, 255, 255, 0.2);
-          border-radius: 4px;
+          border-radius: var(--radius-xs);
         }
       }
     }
@@ -177,7 +177,7 @@ const handleMenuClick = (item: { path?: string }) => {
   margin: -20px 16px 16px;
   padding: 16px;
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
 
   .stats-header {
     font-size: 14px;

@@ -28,10 +28,10 @@ const loading = ref(false)
 const advancingId = ref<string>('')
 
 const STATUS_MAP: Record<number, { label: string; color: string }> = {
-  1: { label: '已分配', color: 'var(--text-4)' },
-  2: { label: '已接单', color: 'var(--brand-500)' },
-  3: { label: '取货中', color: 'var(--warning-500)' },
-  4: { label: '配送中', color: 'var(--success-500)' },
+  1: { label: '已分配', color: 'var(--text-3)' },
+  2: { label: '已接单', color: 'var(--brand-600)' },
+  3: { label: '取货中', color: 'var(--warning-600)' },
+  4: { label: '配送中', color: 'var(--success-600)' },
 }
 
 const statusOf = (status: number) => STATUS_MAP[status] || { label: '待处理', color: 'var(--text-4)' }
@@ -201,7 +201,7 @@ const qty = (v: any) => (v == null || v === '' ? '0' : String(Number(v)))
   min-height: 100vh;
   min-height: 100dvh;
   background: var(--surface-sunken);
-  padding-bottom: 60px;
+  padding-bottom: calc(var(--van-tabbar-height, 54px) + var(--safe-area-bottom, 0px) + 8px);
 }
 
 .delivery-skeleton {

@@ -619,7 +619,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 .search-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .search-label { font-size: 13px; color: var(--text-2); white-space: nowrap; }
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-.promote-img { width: 48px; height: 48px; object-fit: cover; border-radius: 4px; }
+.promote-img { width: 48px; height: 48px; object-fit: cover; border-radius: var(--radius-xs); }
 .share-tip { margin-top: 8px; font-size: 12px; color: var(--text-3); }
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),

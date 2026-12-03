@@ -632,7 +632,7 @@ const trendOption = computed(() => {
       type: 'line',
       smooth: true,
       symbolSize: 8,
-      itemStyle: { color: '#fa541c' },
+      itemStyle: { color: '#c2410c' },
       data: prices,
     }],
   }
@@ -784,10 +784,10 @@ onMounted(() => {
 .search-area { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
 .date-shortcuts { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
 .date-shortcut {
-  font-size: 12px; color: #606266; padding: 2px 8px; border-radius: 4px; cursor: pointer; background: var(--surface-sunken);
+  font-size: 12px; color: var(--text-2); padding: 2px 8px; border-radius: var(--radius-xs); cursor: pointer; background: var(--surface-sunken);
 }
-.date-shortcut:hover { color: var(--brand-500); background: #e6f4ff; }
-.date-shortcut.active { background: #fff1f0; color: #fa541c; font-weight: 600; }
+.date-shortcut:hover { color: var(--brand-500); background: #eef3ff; }
+.date-shortcut.active { background: #fff1f0; color: var(--warning-600); font-weight: 600; }
 .search-grid { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-grid :deep(.ant-input-affix-wrapper),
 .search-grid :deep(.ant-select) { font-size: 13px; }
@@ -795,6 +795,6 @@ onMounted(() => {
   margin-top: 8px; font-size: 12px; color: var(--text-3); display: flex; align-items: center; gap: 6px;
 }
 .trend-hint-dot {
-  display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #fa541c;
+  display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-orange-700);
 }
 </style>

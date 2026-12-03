@@ -324,7 +324,7 @@ onMounted(async () => {
 .voucher-thumb {
   width: 48px;
   height: 48px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   object-fit: cover;
 }
 </style>

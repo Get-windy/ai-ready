@@ -78,7 +78,7 @@
                   <template v-if="hasError">
                     <WarningOutlined
                       class="empty-state-icon"
-                      style="color: #faad14"
+                      style="color: var(--warning-600)"
                     />
                     <p class="empty-state-text">
                       加载失败
@@ -440,7 +440,7 @@ onUnmounted(() => { /* useWmsTable handles cleanup */ })
 .page-header__left h2 { font-size: 18px; font-weight: 600; color: var(--text-1); margin: 0; }
 .page-header__right { display: flex; align-items: center; gap: 12px; }
 .update-time { font-size: 12px; color: var(--text-3); }
-.auto-refresh-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-3); padding: 2px 8px; border-radius: 4px; background: var(--surface-sunken); user-select: none; }
+.auto-refresh-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-3); padding: 2px 8px; border-radius: var(--radius-xs); background: var(--surface-sunken); user-select: none; }
 .page-body { padding: 0; }
 :deep(.ant-input-sm), :deep(.ant-input-number-sm), :deep(.ant-select-single.ant-select-sm .ant-select-selector), :deep(.ant-picker-small), :deep(.ant-btn-sm) { height: 28px; line-height: 28px; }
 :deep(.ant-select-single.ant-select-sm .ant-select-selector) { line-height: 26px; }
@@ -470,19 +470,19 @@ onUnmounted(() => { /* useWmsTable handles cleanup */ })
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
   border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  box-shadow: 0 1px 0 #cbd5e1;
   line-height: 18px;
 }
 
 /* ── 空状态 ──────────────────────── */
 .empty-state-wrapper { display: flex; flex-direction: column; align-items: center; padding: 48px 0; }
-.empty-state-icon { font-size: 48px; color: #d9d9d9; }
+.empty-state-icon { font-size: 48px; color: var(--border-strong); }
 .empty-state-text { color: var(--text-3); margin-top: 12px; }
 .empty-state-action { margin-top: 12px; }
 

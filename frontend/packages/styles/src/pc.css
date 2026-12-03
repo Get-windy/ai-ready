@@ -66,6 +66,14 @@ body {
   border-radius: var(--radius-xs);
 }
 
+/* 以 div 承载的按钮（菜单项、统计卡、列表行）必须自带焦点视觉 */
+[role='button']:focus-visible,
+[tabindex]:not([tabindex='-1']):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--brand-500) 70%, transparent);
+  outline-offset: 2px;
+  box-shadow: var(--focus-ring);
+}
+
 /* ── 分类树缩进（分类面板内）──
  * Ant Design Vue 4 的 Tree 没有 indentSize 属性；原生 indent 单元在 flex 行里
  * 会被压缩或被箭头/叶子占位宽度抵消，实测调 width 不可靠。
@@ -195,6 +203,33 @@ body {
   align-items: center;
   gap: var(--space-2);
   flex-wrap: wrap;
+}
+
+/* 金额/数量：等宽数字，纵向对齐不跳动 */
+.ar-num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+  letter-spacing: 0;
+}
+
+/* 各业务页沿用的统计值类名：不逐页改造也能保证数字不抖动、宽度稳定 */
+.stat-value,
+.stat-number,
+.metric-value,
+.kpi-value,
+.amount,
+.amount-text {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+/* 小号全大写眉题：用于卡片上方的一行说明，弱化存在感 */
+.ar-eyebrow {
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-4);
 }
 
 /* ── Ant Design Vue：组件质感统一（token 已管大部分，这里补细节） ── */

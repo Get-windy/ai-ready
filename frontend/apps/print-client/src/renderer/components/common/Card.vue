@@ -20,7 +20,7 @@ defineProps<{
 <style scoped>
 .card {
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
   overflow: hidden;
 }

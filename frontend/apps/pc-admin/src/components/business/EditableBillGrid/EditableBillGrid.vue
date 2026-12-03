@@ -255,7 +255,7 @@ defineExpose({ handleProductChange })
   gap: 8px;
   margin-bottom: 8px;
 }
-.scanner-label { font-size: 12px; color: #606266; }
+.scanner-label { font-size: 12px; color: var(--text-2); }
 .scanner-hint { font-size: 12px; color: var(--text-3); }
 .money-cell {
   font-variant-numeric: tabular-nums;

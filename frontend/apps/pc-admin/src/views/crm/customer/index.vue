@@ -256,7 +256,7 @@
                     <div class="stat-card stat-card-purple">
                       <div
                         class="stat-icon"
-                        style="background: linear-gradient(135deg, #ff4d4f 0%, #f5222d 100%);"
+                        style="background: linear-gradient(135deg, #d93a3f 0%, #d93a3f 100%);"
                       >
                         <CrownOutlined />
                       </div>
@@ -277,7 +277,7 @@
                     <div class="stat-card stat-card-orange">
                       <div
                         class="stat-icon"
-                        style="background: linear-gradient(135deg, #faad14 0%, #d48806 100%);"
+                        style="background: linear-gradient(135deg, #f59e0b 0%, #b45309 100%);"
                       >
                         <StarOutlined />
                       </div>
@@ -298,7 +298,7 @@
                     <div class="stat-card stat-card-blue">
                       <div
                         class="stat-icon"
-                        style="background: linear-gradient(135deg, #1890ff 0%, #096dd9 100%);"
+                        style="background: var(--gradient-brand-solid);"
                       >
                         <UserOutlined />
                       </div>
@@ -319,7 +319,7 @@
                     <div class="stat-card stat-card-green">
                       <div
                         class="stat-icon"
-                        style="background: linear-gradient(135deg, #52c41a 0%, #389e0d 100%);"
+                        style="background: var(--gradient-success-solid);"
                       >
                         <UsergroupAddOutlined />
                       </div>
@@ -1046,7 +1046,7 @@ const INDUSTRY_OPTIONS = [
   { label: '批发零售', value: 3 },
   { label: '其他', value: 4 }
 ]
-const LEVEL_COLOR_MAP: Record<number, string> = { 1: '#ff4d4f', 2: '#faad14', 3: '#1890ff', 4: '#52c41a' }
+const LEVEL_COLOR_MAP: Record<number, string> = { 1: '#d93a3f', 2: '#b45309', 3: '#2f6bff', 4: '#12823c' }
 const LEVEL_TEXT_MAP: Record<number, string> = { 1: 'VIP客户', 2: '重要客户', 3: '普通客户', 4: '潜在客户' }
 const INDUSTRY_TEXT_MAP: Record<number, string> = { 1: '食品加工', 2: '餐饮服务', 3: '批发零售', 4: '其他' }
 const CUSTOMER_TYPE_TEXT_MAP: Record<number, string> = { 1: '经销商', 2: '零售商', 3: '餐饮店', 4: '其他' }
@@ -1055,7 +1055,7 @@ const CUSTOMER_SOURCE_TEXT_MAP: Record<number, string> = { 1: '自主开发', 2:
 const FOLLOW_UP_TYPE_TEXT: Record<number, string> = { 1: '电话', 2: '拜访', 3: '邮件', 4: '微信', 5: '其他' }
 const FOLLOW_UP_RESULT_TEXT: Record<number, string> = { 1: '有意向', 2: '无意向', 3: '待跟进' }
 
-function getLevelColor(level: number): string { return LEVEL_COLOR_MAP[level] || '#999' }
+function getLevelColor(level: number): string { return LEVEL_COLOR_MAP[level] || '#5b6a80' }
 function getLevelName(level: number): string { return LEVEL_TEXT_MAP[level] || '未知' }
 function getIndustryName(v: number | string | undefined): string {
   if (v === undefined || v === null || v === '') return '-'
@@ -1807,40 +1807,40 @@ defineExpose({ handleQuery: fetchData })
   align-items: center;
   padding: 16px;
   background: var(--surface);
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
   transition: all 0.3s;
 }
 
 .stat-card:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow-popover);
   transform: translateY(-2px);
 }
 
 .stat-card.stat-card-blue {
-  background: linear-gradient(135deg, #e6f7ff 0%, #bae7ff 100%);
-  border: 1px solid #91d5ff;
+  background: var(--gradient-brand-soft);
+  border: 1px solid color-mix(in srgb, var(--brand-500) 28%, transparent);
 }
 
 .stat-card.stat-card-green {
-  background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%);
-  border: 1px solid #b7eb8f;
+  background: var(--gradient-success-soft);
+  border: 1px solid color-mix(in srgb, var(--success-500) 32%, transparent);
 }
 
 .stat-card.stat-card-orange {
-  background: linear-gradient(135deg, #fff7e6 0%, #ffe7ba 100%);
-  border: 1px solid #ffd591;
+  background: var(--gradient-warning-soft);
+  border: 1px solid color-mix(in srgb, var(--warning-500) 35%, transparent);
 }
 
 .stat-card.stat-card-purple {
-  background: linear-gradient(135deg, #f9f0ff 0%, #efdbff 100%);
-  border: 1px solid #d3adf7;
+  background: var(--gradient-violet-soft);
+  border: 1px solid color-mix(in srgb, var(--accent-violet) 30%, transparent);
 }
 
 .stat-icon {
   width: 48px;
   height: 48px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1863,7 +1863,7 @@ defineExpose({ handleQuery: fetchData })
   font-size: 24px;
   font-weight: 600;
   color: var(--text-1);
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
+  font-family: var(--font-mono);
 }
 
 .stat-desc {
@@ -1904,7 +1904,7 @@ defineExpose({ handleQuery: fetchData })
   flex: 1;
   min-width: 280px;
   background-color: var(--surface-sunken);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   display: flex;
   flex-direction: column;
 }
@@ -1913,7 +1913,7 @@ defineExpose({ handleQuery: fetchData })
   padding: 12px 16px;
   background-color: var(--surface);
   border-bottom: 1px solid var(--border-subtle);
-  border-radius: 8px 8px 0 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1947,7 +1947,7 @@ defineExpose({ handleQuery: fetchData })
 
 .kanban-card {
   background-color: var(--surface);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 12px;
   margin-bottom: 8px;
   cursor: pointer;
@@ -1956,7 +1956,7 @@ defineExpose({ handleQuery: fetchData })
 }
 
 .kanban-card:hover {
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow-card);
   border-color: var(--brand-500);
 }
 
@@ -2008,11 +2008,11 @@ defineExpose({ handleQuery: fetchData })
 /* ── 橙色新增按钮（CRM 模块统一） ──────────── */
 .btn-add {
   background: var(--accent-orange) !important;
-  border-color: #ff6b35 !important;
+  border-color: var(--accent-orange-700) !important;
 }
 .btn-add:hover {
   background: var(--accent-orange-600) !important;
-  border-color: #e55a2b !important;
+  border-color: var(--accent-orange-600) !important;
 }
 
 /* ── 紧凑尺寸覆盖：28px 输入框 ──────────────── */
@@ -2055,13 +2055,13 @@ defineExpose({ handleQuery: fetchData })
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
   border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  box-shadow: 0 1px 0 #cbd5e1;
   line-height: 18px;
 }
 
@@ -2073,7 +2073,7 @@ defineExpose({ handleQuery: fetchData })
   font-size: 12px;
   color: var(--text-3);
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface-sunken);
   user-select: none;
 }
@@ -2083,6 +2083,6 @@ defineExpose({ handleQuery: fetchData })
   padding: 24px;
   margin: 12px 16px;
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 </style>

@@ -162,7 +162,7 @@
             >
               <div
                 class="summary-icon"
-                style="background: linear-gradient(135deg, #1890ff 0%, #096dd9 100%);"
+                style="background: var(--gradient-brand-solid);"
               >
                 <DollarOutlined />
               </div>
@@ -203,7 +203,7 @@
                     <polyline
                       :points="getSparklinePoints(summary.amountSparkline)"
                       :fill="(currentGrowth.amount ?? 0) >= 0 ? 'none' : 'none'"
-                      :stroke="(currentGrowth.amount ?? 0) >= 0 ? '#52c41a' : '#f5222d'"
+                      :stroke="(currentGrowth.amount ?? 0) >= 0 ? '#12823c' : '#d93a3f'"
                       stroke-width="1.5"
                       stroke-linecap="round"
                       stroke-linejoin="round"
@@ -221,7 +221,7 @@
             >
               <div
                 class="summary-icon"
-                style="background: linear-gradient(135deg, #52c41a 0%, #389e0d 100%);"
+                style="background: var(--gradient-success-solid);"
               >
                 <ShoppingOutlined />
               </div>
@@ -259,7 +259,7 @@
                     <polyline
                       :points="getSparklinePoints(summary.ordersSparkline)"
                       fill="none"
-                      :stroke="(currentGrowth.orders ?? 0) >= 0 ? '#52c41a' : '#f5222d'"
+                      :stroke="(currentGrowth.orders ?? 0) >= 0 ? '#12823c' : '#d93a3f'"
                       stroke-width="1.5"
                       stroke-linecap="round"
                       stroke-linejoin="round"
@@ -277,7 +277,7 @@
             >
               <div
                 class="summary-icon"
-                style="background: linear-gradient(135deg, #722ed1 0%, #531dab 100%);"
+                style="background: var(--gradient-violet-solid);"
               >
                 <TeamOutlined />
               </div>
@@ -314,7 +314,7 @@
             >
               <div
                 class="summary-icon"
-                style="background: linear-gradient(135deg, #faad14 0%, #d48806 100%);"
+                style="background: linear-gradient(135deg, #f59e0b 0%, #b45309 100%);"
               >
                 <RiseOutlined />
               </div>
@@ -1421,7 +1421,7 @@ function exportAsExcel(data: ReturnType<typeof buildExportData>, filename: strin
   ]
   const html = [
     '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">',
-    '<head><meta charset="UTF-8"><style>td{text-align:right;padding:4px 8px}td:first-child{text-align:left;font-weight:bold}th{text-align:center;padding:4px 8px;background:#f0f0f0}</style></head>',
+    '<head><meta charset="UTF-8"><style>td{text-align:right;padding:4px 8px}td:first-child{text-align:left;font-weight:bold}th{text-align:center;padding:4px 8px;background:#eef2f7}</style></head>',
     '<body><table>',
     `<tr><td colspan="5">导出时间: ${data.metadata.exportTime}</td></tr>`,
     `<tr><td colspan="5">日期范围: ${data.metadata.dateRange.join(' ~ ') || '全部'}</td></tr>`,
@@ -1581,7 +1581,7 @@ onUnmounted(() => {
   font-size: 12px;
   color: var(--text-3);
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface-sunken);
   user-select: none;
 }
@@ -1598,8 +1598,8 @@ onUnmounted(() => {
   align-items: flex-start;
   padding: 16px;
   background: var(--surface);
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
   transition: all 0.3s;
   animation: slideUpFadeIn 0.4s ease-out both;
 }
@@ -1610,7 +1610,7 @@ onUnmounted(() => {
 .summary-card:nth-child(4) { animation-delay: 0.24s; }
 
 .summary-card:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow-popover);
   transform: translateY(-2px);
 }
 
@@ -1620,7 +1620,7 @@ onUnmounted(() => {
 
 .summary-card.clickable:active {
   transform: translateY(0);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-xs);
 }
 
 .summary-card.active {
@@ -1629,8 +1629,8 @@ onUnmounted(() => {
 }
 
 .summary-card.highlight {
-  background: linear-gradient(135deg, #fff7e6 0%, #ffe7ba 100%);
-  border: 1px solid #ffd591;
+  background: var(--gradient-warning-soft);
+  border: 1px solid color-mix(in srgb, var(--warning-500) 35%, transparent);
 }
 
 .summary-card.highlight.active {
@@ -1641,7 +1641,7 @@ onUnmounted(() => {
 .summary-icon {
   width: 48px;
   height: 48px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1666,7 +1666,7 @@ onUnmounted(() => {
   font-size: 24px;
   font-weight: 600;
   color: var(--text-1);
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   transition: color 0.3s;
 }
@@ -1751,13 +1751,13 @@ onUnmounted(() => {
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
   border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  box-shadow: 0 1px 0 #cbd5e1;
   line-height: 18px;
 }
 
@@ -1790,7 +1790,7 @@ onUnmounted(() => {
   font-size: 12px;
   color: var(--warning-500);
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--warning-50);
   animation: pulse-warning 2s ease-in-out infinite;
 }
@@ -1805,8 +1805,8 @@ onUnmounted(() => {
   margin: 8px 0 12px;
   padding: 16px;
   background: var(--surface);
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
 }
 
 .barchart-header {

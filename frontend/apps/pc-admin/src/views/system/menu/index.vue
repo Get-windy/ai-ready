@@ -1657,7 +1657,7 @@ function handleError(error: any) {
 }
 .footer-item b {
   color: var(--brand-500);
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
 }
 .footer-right {
   display: flex;
@@ -1673,18 +1673,18 @@ function handleError(error: any) {
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
   border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  box-shadow: 0 1px 0 #cbd5e1;
 }
 
 /* ═══ 单元格 ═══ */
 .row-no {
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   color: var(--text-3);
 }
 .menu-icon {
@@ -1717,7 +1717,7 @@ function handleError(error: any) {
   flex-shrink: 0;
 }
 .tree-expand-icon:hover {
-  background: #e8e8e8;
+  background: #e2e8f0;
 }
 .tree-expand-placeholder {
   display: inline-block;

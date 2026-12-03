@@ -6,6 +6,8 @@
     <div
       ref="tabsScrollRef"
       class="tabs-scroll"
+      role="tablist"
+      aria-label="已打开页面"
     >
       <div
         v-for="tab in tabsStore.tabs"
@@ -16,26 +18,43 @@
           pinned: tab.pinned,
           dirty: tab.dirty
         }"
+        role="tab"
+        :aria-selected="tabsStore.activeTabPath === tab.path"
+        :tabindex="tabsStore.activeTabPath === tab.path ? 0 : -1"
+        :data-path="tab.path"
         draggable="false"
         @click="switchTab(tab)"
+        @keydown.enter.prevent="switchTab(tab)"
+        @keydown.space.prevent="switchTab(tab)"
         @mouseup.middle="handleMiddleClick(tab)"
       >
         <LoadingOutlined
           v-if="tab.loading"
           class="tab-loading"
+          aria-hidden="true"
+        />
+        <PushpinFilled
+          v-if="tab.pinned"
+          class="tab-pin"
+          aria-hidden="true"
         />
         <div class="tab-title">
           <span class="tab-title-text">{{ tab.title }}</span>
           <span
             v-if="tab.dirty"
             class="tab-dirty-dot"
+            aria-label="有未保存修改"
           >●</span>
         </div>
-        <CloseOutlined
+        <button
           v-if="!tab.pinned"
+          type="button"
           class="tab-close"
+          :aria-label="`关闭 ${tab.title}`"
           @click.stop="closeTab(tab)"
-        />
+        >
+          <CloseOutlined aria-hidden="true" />
+        </button>
       </div>
     </div>
 
@@ -79,7 +98,8 @@ import {
   FileTextOutlined,
   ArrowRightOutlined,
   DeleteOutlined,
-  PushpinOutlined
+  PushpinOutlined,
+  PushpinFilled
 } from '@ant-design/icons-vue'
 import { useTabsStore, type TabItem } from '@/stores/tabs'
 
@@ -219,9 +239,10 @@ function handleContextAction({ key }: Record<string, any>) {
   border-color: var(--brand-100);
 }
 
-.tabs-tab.pinned .tab-title-text::before {
-  content: '📌 ';
-  font-size: 11px;
+.tab-pin {
+  font-size: 10px;
+  color: var(--brand-500);
+  transform: rotate(-20deg);
 }
 
 .tab-title {
@@ -252,13 +273,17 @@ function handleContextAction({ key }: Record<string, any>) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   margin-left: 2px;
+  padding: 0;
   font-size: 10px;
   line-height: 1;
   color: var(--text-4);
+  background: transparent;
+  border: 0;
   border-radius: var(--radius-xs);
+  cursor: pointer;
   opacity: 0;
   transition: opacity var(--motion-fast) var(--ease-standard),
     background var(--motion-fast) var(--ease-standard),
@@ -266,7 +291,8 @@ function handleContextAction({ key }: Record<string, any>) {
 }
 
 .tabs-tab:hover .tab-close,
-.tabs-tab.active .tab-close {
+.tabs-tab.active .tab-close,
+.tabs-tab:focus-within .tab-close {
   opacity: 1;
 }
 

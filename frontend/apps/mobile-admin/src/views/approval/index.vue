@@ -498,7 +498,7 @@ const confirmReject = async () => {
 .approval-icon {
   width: 40px;
   height: 40px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -506,22 +506,22 @@ const confirmReject = async () => {
   font-size: 18px;
 
   &.type-purchase {
-    background: #e8f4ff;
+    background: var(--brand-50);
     color: var(--brand-500);
   }
 
   &.type-sale {
-    background: #f0e8ff;
-    color: #7232dd;
+    background: color-mix(in srgb, var(--accent-violet) 10%, var(--surface));
+    color: var(--accent-violet);
   }
 
   &.type-expense {
-    background: #fff7e8;
+    background: var(--warning-50);
     color: var(--warning-500);
   }
 
   &.type-contract {
-    background: #e8ffea;
+    background: var(--success-50);
     color: var(--success-500);
   }
 
@@ -531,13 +531,13 @@ const confirmReject = async () => {
   }
 
   &.type-payment {
-    background: #ffe8e8;
+    background: var(--danger-50);
     color: var(--danger-500);
   }
 
   &.type-quotation {
-    background: #f0e8ff;
-    color: #7232dd;
+    background: color-mix(in srgb, var(--accent-violet) 10%, var(--surface));
+    color: var(--accent-violet);
   }
 }
 

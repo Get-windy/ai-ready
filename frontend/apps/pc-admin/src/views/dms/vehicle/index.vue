@@ -1198,21 +1198,21 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 
 /* 证件到期告警色 */
 .cert-text { font-size: 12px; }
-.cert-expired { color: #cf1322; font-weight: 600; }
-.cert-warning { color: #d46b08; }
-.cert-normal { color: #389e0d; }
+.cert-expired { color: var(--danger-600); font-weight: 600; }
+.cert-warning { color: var(--warning-600); }
+.cert-normal { color: var(--success-600); }
 
 .expiring-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13px; color: var(--text-2); }
-.modal-tip { font-size: 12px; color: #fa8c16; line-height: 1.6; padding-left: 4px; }
+.modal-tip { font-size: 12px; color: var(--warning-600); line-height: 1.6; padding-left: 4px; }
 
 /* 橙色新增按钮（资料模块统一） */
 .btn-add {
   background: var(--accent-orange) !important;
-  border-color: #ff6b35 !important;
+  border-color: var(--accent-orange-700) !important;
 }
 .btn-add:hover {
   background: var(--accent-orange-600) !important;
-  border-color: #e55a2b !important;
+  border-color: var(--accent-orange-600) !important;
 }
 
 :deep(.ant-input-sm),

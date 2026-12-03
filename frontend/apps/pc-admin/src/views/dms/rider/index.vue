@@ -1120,9 +1120,9 @@ onMounted(async () => {
 .cell-link:hover { text-decoration: underline; }
 .cell-empty { color: var(--text-4); }
 .text-danger { color: var(--danger-500); }
-.qualify-tip { color: #fa8c16; font-size: 12px; }
+.qualify-tip { color: var(--warning-600); font-size: 12px; }
 .detail-block { margin-top: 16px; }
-.modal-tip { color: #fa8c16; font-size: 12px; line-height: 1.6; }
+.modal-tip { color: var(--warning-600); font-size: 12px; line-height: 1.6; }
 
 :deep(.ant-input-sm),
 :deep(.ant-input-number-sm),

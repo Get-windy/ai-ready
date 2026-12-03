@@ -304,7 +304,7 @@ const onTenantSelect = async (action: any) => {
   width: 82px;
   height: 30px;
   cursor: pointer;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   object-fit: contain;
   background: var(--surface);
 }

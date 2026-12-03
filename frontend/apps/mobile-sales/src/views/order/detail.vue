@@ -14,7 +14,7 @@
       <van-cell-group inset title="订单信息">
         <van-cell title="订单编号" :value="detail.orderNo" />
         <van-cell title="下单日期" :value="detail.orderDate" />
-        <van-cell title="业务员" :value="detail.salesmanName" />
+        <van-cell title="业务员" :value="salesmanText" />
         <van-cell title="制单人" :value="detail.creatorName" />
         <van-cell title="备注" :value="detail.remark" />
       </van-cell-group>
@@ -50,6 +50,35 @@
         <van-cell title="已收金额" :value="detail.receivedAmount" />
       </van-cell-group>
 
+      <van-cell-group v-if="canViewOutbounds" inset title="出库单">
+        <van-cell
+          v-for="o in outbounds"
+          :key="o.id"
+          :title="o.outboundNo || '—'"
+          :label="`${fmtDate(o.outboundDate)}${o.generationMethod ? ' · ' + o.generationMethod : ''}`"
+        >
+          <template #value>
+            <van-button
+              v-if="Number(o.status) === 0 && canSubmitOutbound"
+              size="mini"
+              type="primary"
+              plain
+              :loading="outboundSubmittingId === String(o.id)"
+              @click.stop="submitOutbound(o)"
+            >
+              提交审批
+            </van-button>
+            <span v-else>{{ o.statusDesc || statusOfOutbound(o.status) }}</span>
+          </template>
+        </van-cell>
+        <van-cell v-if="!outbounds.length" title="暂无出库单" />
+        <van-cell
+          v-if="canCreateOutbound"
+          title="说明"
+          label="生成的出库单为草稿，需提交审批后才能出库"
+        />
+      </van-cell-group>
+
       <van-cell-group v-if="canViewReceipts" inset title="收款信息">
         <van-cell
           v-for="r in receipts"
@@ -61,12 +90,12 @@
         <van-cell v-if="!receipts.length" title="暂无收款记录" />
       </van-cell-group>
 
-      <p v-if="!canPrint && !canSubmit && !canCancel" class="readonly-tip">
+      <p v-if="!canPrint && !canSubmit && !canCancel && !canCreateOutbound && !canCopyOrder" class="readonly-tip">
         当前角色没有可用的订单操作权限
       </p>
     </div>
 
-    <div v-if="detail && (canPrint || canSubmit || canCancel)" class="action-bar">
+    <div v-if="detail && (canPrint || canSubmit || canCancel || canCreateOutbound || canCopyOrder)" class="action-bar">
       <van-button
         v-if="canPrint"
         size="small"
@@ -77,6 +106,15 @@
         打印
       </van-button>
       <van-button
+        v-if="canCopyOrder"
+        size="small"
+        plain
+        type="primary"
+        @click="copyOrder"
+      >
+        再来一单
+      </van-button>
+      <van-button
         v-if="canSubmit"
         size="small"
         type="primary"
@@ -84,6 +122,16 @@
         @click="onSubmit"
       >
         提交审核
+      </van-button>
+      <van-button
+        v-if="canCreateOutbound"
+        size="small"
+        type="primary"
+        :loading="creatingOutbound"
+        :disabled="creatingOutbound"
+        @click="onCreateOutbound"
+      >
+        生成出库单
       </van-button>
       <van-button
         v-if="canCancel"
@@ -167,18 +215,42 @@ const RECEIPT_STATUS: Record<number, string> = {
 
 const statusOfReceipt = (s: any) => RECEIPT_STATUS[Number(s)] || '—'
 
+/** 出库单状态：OutboundStatus 枚举 */
+const OUTBOUND_STATUS: Record<number, string> = {
+  0: '草稿',
+  1: '待审批',
+  2: '已审批',
+  3: '待拣货',
+  4: '拣货中',
+  5: '已拣货',
+  6: '待打包',
+  7: '打包中',
+  8: '已打包',
+  9: '待发货',
+  10: '已发货',
+  11: '已完成',
+  12: '已取消'
+}
+const statusOfOutbound = (s: any) => OUTBOUND_STATUS[Number(s)] || '—'
+
 const detail = ref<any>(null)
 const receipts = ref<any[]>([])
+const outbounds = ref<any[]>([])
 const loading = ref(false)
 const acting = ref(false)
+const creatingOutbound = ref(false)
 const printRef = ref<any>(null)
 
-/** 打印链/模板/执行都要权限；无权限直接不显示入口，避免点了必然 403 */
+/**
+ * 打印入口：本地预览只需要 print:format:view（后端 render 接口的守卫），
+ * 没有打印链/模板权限时仍可预览，只是不能远程打印。
+ */
 const canPrint = computed(
   () =>
-    userStore.hasPermission('print:task:execute') &&
-    userStore.hasPermission('print:template:list') &&
-    userStore.hasPermission('print:chain:list')
+    userStore.hasPermission('print:format:view') ||
+    (userStore.hasPermission('print:task:execute') &&
+      userStore.hasPermission('print:template:list') &&
+      userStore.hasPermission('print:chain:list'))
 )
 /** 后端 submit 只接受草稿(0) */
 const canSubmit = computed(
@@ -191,6 +263,31 @@ const canCancel = computed(() => {
 })
 /** 收款单详情守卫是 finance:receipt:detail，销售员没有；无权限不请求也不展示 */
 const canViewReceipts = computed(() => userStore.hasPermission('finance:receipt:detail'))
+
+/**
+ * 出库单：列表看 sale:outbound:detail；生成要求订单已审批且仍有待发量。
+ * 2=待发货、3=部分发货 才可能有未清数量；4/5 已发完，点后端也只会报「没有待出库明细」。
+ */
+const canViewOutbounds = computed(() => userStore.hasPermission('sale:outbound:detail'))
+const canCreateOutbound = computed(() => {
+  const s = Number(detail.value?.status)
+  return [2, 3].includes(s) && userStore.hasPermission('sale:outbound:create')
+})
+/** 草稿出库单可提交审批；审批/发货由主管与仓库执行 */
+const canSubmitOutbound = computed(() => userStore.hasPermission('sale:outbound:submit'))
+/** 再来一单：复用原单开新单 */
+const canCopyOrder = computed(() => userStore.hasPermission('sale:order:create'))
+const outboundSubmittingId = ref('')
+
+/** 新建订单的后端目前不落 salesman_name 快照，本人经手时用当前账号昵称兜底 */
+const salesmanText = computed(() => {
+  const d = detail.value
+  if (!d) return '—'
+  if (d.salesmanName && d.salesmanName !== '—') return d.salesmanName
+  return String(d.salesmanId) === String(userStore.user?.id)
+    ? (userStore.user?.nickname || '—')
+    : '—'
+})
 
 const dash = (v: any) => (v === null || v === undefined || v === '' ? '—' : String(v))
 
@@ -219,6 +316,7 @@ const loadDetail = async () => {
       statusName: o.statusName || STATUS_TEXT[Number(o.status)] || '—',
       orderNo: dash(o.orderNo),
       orderDate: fmtDate(o.orderDate),
+      salesmanId: o.salesmanId ?? null,
       salesmanName: dash(o.salesmanName),
       creatorName: dash(o.creatorName),
       remark: dash(o.remark),
@@ -260,6 +358,20 @@ const loadReceipts = async () => {
     receipts.value = Array.isArray(rv) ? rv : pageRecords(rv)
   } catch {
     receipts.value = []
+  }
+}
+
+/** 订单已生成的出库单；后端直接返回列表 */
+const loadOutbounds = async () => {
+  if (!canViewOutbounds.value) {
+    outbounds.value = []
+    return
+  }
+  try {
+    const rv: any = unwrap(await api.outbound.byOrder(orderId.value))
+    outbounds.value = Array.isArray(rv) ? rv : pageRecords(rv)
+  } catch {
+    outbounds.value = []
   }
 }
 
@@ -317,15 +429,98 @@ const onCancel = async () => {
   }
 }
 
-// 权限码晚于页面到达时，补拉一次收款信息
+/** 按订单未出库数量生成一张草稿出库单（重复点击不会重复占用已生成的量） */
+const onCreateOutbound = async () => {
+  if (creatingOutbound.value) return
+  const ok = await showDialog({
+    title: '生成出库单',
+    message: '按该订单的未出库数量生成一张草稿出库单？',
+    showCancelButton: true,
+    confirmButtonText: '生成',
+    cancelButtonText: '取消'
+  })
+    .then(() => true)
+    .catch(() => false)
+  if (!ok) return
+  creatingOutbound.value = true
+  try {
+    const res: any = unwrap(await api.outbound.createFromOrder(orderId.value)) || {}
+    let submitFailed = ''
+    if (canSubmitOutbound.value && Number(res.status) === 0 && res.id) {
+      const submitNow = await showDialog({
+        title: '提交出库单',
+        message: `已生成草稿出库单${res.outboundNo ? ` ${res.outboundNo}` : ''}，是否立即提交审批？`,
+        showCancelButton: true,
+        confirmButtonText: '提交审批',
+        cancelButtonText: '稍后'
+      })
+        .then(() => true)
+        .catch(() => false)
+      if (submitNow) {
+        try {
+          await api.outbound.submit(String(res.id))
+        } catch (e: any) {
+          submitFailed = errMsg(e)
+        }
+      }
+    }
+    if (submitFailed) {
+      showToast(`出库单已生成，但提交失败：${submitFailed}`)
+    } else {
+      showToast({
+        type: 'success',
+        message: res.outboundNo ? `已生成出库单 ${res.outboundNo}` : '已生成草稿出库单'
+      })
+    }
+    await loadOutbounds()
+  } catch (e: any) {
+    showToast(errMsg(e))
+  } finally {
+    creatingOutbound.value = false
+  }
+}
+
+const submitOutbound = async (outbound: any) => {
+  if (outboundSubmittingId.value) return
+  const ok = await showDialog({
+    title: '提交出库单',
+    message: `确认提交出库单 ${outbound.outboundNo || ''} 审批？`,
+    showCancelButton: true,
+    confirmButtonText: '提交',
+    cancelButtonText: '取消'
+  })
+    .then(() => true)
+    .catch(() => false)
+  if (!ok) return
+  outboundSubmittingId.value = String(outbound.id)
+  try {
+    await api.outbound.submit(String(outbound.id))
+    showToast({ type: 'success', message: '出库单已提交审批' })
+    await loadOutbounds()
+  } catch (e: any) {
+    showToast(errMsg(e))
+  } finally {
+    outboundSubmittingId.value = ''
+  }
+}
+
+const copyOrder = () => {
+  router.push({ path: '/order/create', query: { copyFrom: orderId.value } })
+}
+
+// 权限码晚于页面到达时，补拉一次收款/出库信息
 watch(canViewReceipts, (allowed) => {
   if (allowed) loadReceipts()
+})
+watch(canViewOutbounds, (allowed) => {
+  if (allowed) loadOutbounds()
 })
 
 // App.vue 用 keep-alive 缓存页面；用 activated 保证每次进入（含切换不同订单）都重新取数
 onActivated(() => {
   loadDetail()
   loadReceipts()
+  loadOutbounds()
 })
 </script>
 
@@ -372,7 +567,7 @@ onActivated(() => {
   justify-content: space-between;
   gap: 12px;
   padding: 10px 16px;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--border-subtle);
 
   &:last-child {
     border-bottom: none;
@@ -429,6 +624,7 @@ onActivated(() => {
   right: 0;
   bottom: 0;
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
   padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
@@ -437,8 +633,8 @@ onActivated(() => {
   z-index: 20;
 }
 
-// 底部固定操作条留出安全距离（无操作条时多出的空白不影响阅读）
+// 底部固定操作条留出安全距离（按两行按钮预留，无操作条时多出的空白不影响阅读）
 .page {
-  padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px));
 }
 </style>

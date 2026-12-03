@@ -2158,7 +2158,7 @@ onUnmounted(() => {
   background: var(--surface);
   border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  box-shadow: var(--shadow-xs);
   z-index: 10;
 }
 
@@ -2213,7 +2213,7 @@ onUnmounted(() => {
 }
 
 .create-tabs-left :deep(.ant-tabs-tab:hover) {
-  background: #e6f4ff;
+  background: #eef3ff;
   color: var(--brand-500);
 }
 
@@ -2244,7 +2244,7 @@ onUnmounted(() => {
 
 .create-card {
   margin-bottom: 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
 }
 
@@ -2317,13 +2317,13 @@ onUnmounted(() => {
 .image-space-item {
   width: 110px;
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 4px;
   cursor: pointer;
   transition: border-color .2s, box-shadow .2s;
 }
 .image-space-item:hover {
-  border-color: #91caff;
+  border-color: #c2d3ff;
 }
 .image-space-item.is-active {
   border-color: var(--brand-500);
@@ -2362,7 +2362,7 @@ onUnmounted(() => {
 .image-upload-preview {
   width: 120px;
   height: 120px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
   border: 1px solid var(--border-subtle);
   position: relative;
@@ -2405,7 +2405,7 @@ onUnmounted(() => {
   width: 120px;
   height: 120px;
   border: 1px dashed var(--border-default);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2419,7 +2419,7 @@ onUnmounted(() => {
 .image-upload-trigger:hover {
   border-color: var(--brand-500);
   color: var(--brand-500);
-  background: #e6f4ff;
+  background: #eef3ff;
 }
 
 .image-upload-trigger .anticon {
@@ -2440,7 +2440,7 @@ onUnmounted(() => {
 
 .video-upload-preview {
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 8px;
   display: inline-block;
 }
@@ -2449,7 +2449,7 @@ onUnmounted(() => {
   width: 160px;
   height: 100px;
   border: 1px dashed var(--border-default);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2484,14 +2484,14 @@ onUnmounted(() => {
   gap: 4px;
   padding: 4px 8px;
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface-sunken);
   transition: all 0.15s;
 }
 
 .tag-item:hover {
   border-color: var(--brand-500);
-  background: #e6f4ff;
+  background: #eef3ff;
 }
 
 .tag-item :deep(.ant-checkbox-wrapper) {
@@ -2551,13 +2551,13 @@ onUnmounted(() => {
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
   border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  box-shadow: 0 1px 0 #cbd5e1;
   line-height: 18px;
 }
 

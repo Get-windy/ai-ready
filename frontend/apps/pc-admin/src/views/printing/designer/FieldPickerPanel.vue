@@ -95,7 +95,7 @@ const activeKeys = ref<string[]>([props.groups[0]?.key].filter(Boolean) as strin
   margin-bottom: 8px;
   padding: 4px;
   border: 1px dashed transparent;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .field-group:hover {
   border-color: #bae0ff;
@@ -103,7 +103,7 @@ const activeKeys = ref<string[]>([props.groups[0]?.key].filter(Boolean) as strin
 }
 .field-group-title {
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--text-3);
   margin-bottom: 4px;
 }
 .field-picker-list {
@@ -115,7 +115,7 @@ const activeKeys = ref<string[]>([props.groups[0]?.key].filter(Boolean) as strin
   display: flex;
   align-items: center;
   padding: 2px 4px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   cursor: grab;
   font-size: 12px;
 }
@@ -130,7 +130,7 @@ const activeKeys = ref<string[]>([props.groups[0]?.key].filter(Boolean) as strin
 }
 .form-hint {
   font-size: 12px;
-  color: #bfbfbf;
+  color: #cbd5e1;
   padding: 2px 4px;
 }
 </style>

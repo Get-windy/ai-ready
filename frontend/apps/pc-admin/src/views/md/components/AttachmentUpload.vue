@@ -40,11 +40,11 @@
         <div class="attach-icon">
           <FilePdfOutlined
             v-if="item.fileType?.includes('pdf')"
-            style="color:#f5222d"
+            style="color:#d93a3f"
           />
           <FileImageOutlined
             v-else-if="item.fileType?.startsWith('image')"
-            style="color:#52c41a"
+            style="color:var(--success-600)"
           />
           <FileWordOutlined
             v-else-if="item.fileType?.includes('word') || item.fileType?.includes('document')"
@@ -56,11 +56,11 @@
           />
           <FileExcelOutlined
             v-else-if="item.fileType?.includes('sheet') || item.fileName?.endsWith('.xlsx') || item.fileName?.endsWith('.xls')"
-            style="color:#52c41a"
+            style="color:var(--success-600)"
           />
           <FileOutlined
             v-else
-            style="color:#8c8c8c"
+            style="color:#5b6a80"
           />
         </div>
         <div class="attach-info">
@@ -211,18 +211,18 @@ defineExpose({ load })
 </script>
 
 <style scoped>
-.section-title { font-size: 14px; font-weight: 600; color: #262626; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border-subtle); }
+.section-title { font-size: 14px; font-weight: 600; color: var(--text-1); margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border-subtle); }
 .attach-toolbar { margin-bottom: 12px; }
-.attach-empty { text-align: center; padding: 20px; color: var(--text-4); background: var(--surface-sunken); border-radius: 6px; }
+.attach-empty { text-align: center; padding: 20px; color: var(--text-4); background: var(--surface-sunken); border-radius: var(--radius-sm); }
 .attach-list { display: flex; flex-direction: column; gap: 6px; }
 .attach-item {
   display: flex; align-items: center; gap: 12px;
-  padding: 8px 12px; background: var(--surface-sunken); border-radius: 6px; border: 1px solid var(--border-subtle);
+  padding: 8px 12px; background: var(--surface-sunken); border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);
 }
 .attach-item:hover { background: var(--surface-sunken); }
 .attach-icon { font-size: 20px; flex-shrink: 0; }
 .attach-info { flex: 1; min-width: 0; }
-.attach-name { font-size: 13px; color: #262626; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attach-name { font-size: 13px; color: var(--text-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .attach-meta { font-size: 12px; color: var(--text-4); }
 .attach-actions { display: flex; gap: 4px; flex-shrink: 0; }
 </style>

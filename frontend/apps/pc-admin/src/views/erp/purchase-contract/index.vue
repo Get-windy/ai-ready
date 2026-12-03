@@ -60,7 +60,7 @@
           <div class="summary-card">
             <div
               class="summary-icon"
-              style="background: linear-gradient(135deg, #1890ff 0%, #096dd9 100%);"
+              style="background: var(--gradient-brand-solid);"
             >
               <FileTextOutlined />
             </div>
@@ -78,7 +78,7 @@
           <div class="summary-card">
             <div
               class="summary-icon"
-              style="background: linear-gradient(135deg, #d9d9d9 0%, #8c8c8c 100%);"
+              style="background: linear-gradient(135deg, #cbd5e1 0%, #5b6a80 100%);"
             >
               <EditOutlined />
             </div>
@@ -96,7 +96,7 @@
           <div class="summary-card">
             <div
               class="summary-icon"
-              style="background: linear-gradient(135deg, #faad14 0%, #d48806 100%);"
+              style="background: linear-gradient(135deg, #f59e0b 0%, #b45309 100%);"
             >
               <ClockCircleOutlined />
             </div>
@@ -114,7 +114,7 @@
           <div class="summary-card">
             <div
               class="summary-icon"
-              style="background: linear-gradient(135deg, #52c41a 0%, #389e0d 100%);"
+              style="background: var(--gradient-success-solid);"
             >
               <CheckCircleOutlined />
             </div>
@@ -132,7 +132,7 @@
           <div class="summary-card">
             <div
               class="summary-icon"
-              style="background: linear-gradient(135deg, #722ed1 0%, #531dab 100%);"
+              style="background: var(--gradient-violet-solid);"
             >
               <DollarOutlined />
             </div>
@@ -150,7 +150,7 @@
           <div class="summary-card">
             <div
               class="summary-icon"
-              style="background: linear-gradient(135deg, #13c2c2 0%, #08979c 100%);"
+              style="background: linear-gradient(135deg, #14b8a6 0%, #08979c 100%);"
             >
               <AuditOutlined />
             </div>
@@ -784,8 +784,8 @@ onUnmounted(() => {
   gap: 4px;
   padding: 2px 8px;
   background: var(--brand-50);
-  border: 1px solid #91d5ff;
-  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--brand-500) 28%, transparent);
+  border-radius: var(--radius-md);
   font-size: 12px;
   color: var(--brand-500);
 }
@@ -819,13 +819,13 @@ onUnmounted(() => {
   align-items: center;
   padding: 12px;
   background: var(--surface-sunken);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   transition: all 0.3s;
 }
 .summary-card:hover {
-  background: #f0f0f0;
+  background: #eef2f7;
   transform: translateY(-2px);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-card);
 }
 .summary-icon {
   display: flex;
@@ -833,7 +833,7 @@ onUnmounted(() => {
   justify-content: center;
   width: 48px;
   height: 48px;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   color: #fff;
   font-size: 20px;
   margin-right: 12px;

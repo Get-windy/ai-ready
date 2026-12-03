@@ -2164,7 +2164,7 @@ function onDrop(_index: number) {
   font-size: 15px;
   cursor: pointer;
   padding: 2px 4px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   transition: background 0.2s;
 }
 
@@ -2254,7 +2254,7 @@ function onDrop(_index: number) {
 }
 .ss-cell-editable:hover {
   background: var(--brand-50);
-  outline: 1px solid #91d5ff;
+  outline: 1px solid #c2d3ff;
 }
 .ss-cell-editable:focus-visible {
   outline: 1px solid var(--brand-500);
@@ -2280,6 +2280,7 @@ function onDrop(_index: number) {
 
 .ss-native-input:focus {
   background: var(--brand-50) !important;
+  box-shadow: inset 0 0 0 1px var(--brand-500);
 }
 
 .ss-native-input::placeholder {
@@ -2493,8 +2494,8 @@ function onDrop(_index: number) {
 .col-settings-panel {
   background: var(--surface);
   border: 1px solid var(--border-default);
-  border-radius: 6px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-popover);
   width: 360px;
   max-height: 70vh;
   display: flex;
@@ -2562,7 +2563,7 @@ function onDrop(_index: number) {
   height: 24px;
   font-size: 11px;
   border: 1px solid var(--border-default);
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   padding: 0 4px;
   color: var(--text-2);
   background: var(--surface);
@@ -2574,12 +2575,17 @@ function onDrop(_index: number) {
   border-color: var(--brand-500);
 }
 
+.col-freeze-select:focus-visible,
+.col-width-input:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
 .col-width-input {
   width: 55px;
   height: 24px;
   font-size: 11px;
   border: 1px solid var(--border-default);
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   padding: 0 6px;
   text-align: right;
   outline: none;
@@ -2588,6 +2594,11 @@ function onDrop(_index: number) {
 
 .col-width-input:focus {
   border-color: var(--brand-500);
+}
+
+.ss-native-select:focus-visible {
+  outline: 2px solid var(--brand-500);
+  outline-offset: 1px;
 }
 
 .col-panel-footer {
@@ -2631,7 +2642,7 @@ function onDrop(_index: number) {
   font-size: 12px;
   color: var(--text-2);
   background: var(--surface-sunken);
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

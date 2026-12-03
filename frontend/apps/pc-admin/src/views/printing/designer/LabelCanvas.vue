@@ -1003,7 +1003,7 @@ onUnmounted(() => {
   padding: 6px 10px;
   background: var(--surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   margin-bottom: 8px;
 }
 .sel-count {
@@ -1044,7 +1044,7 @@ onUnmounted(() => {
   border: 1px solid var(--border-subtle);
 }
 .paper-holder {
-  background: #e8e8e8;
+  background: #e2e8f0;
 }
 
 .label-paper {
@@ -1215,7 +1215,7 @@ onUnmounted(() => {
   position: absolute;
   z-index: 9;
   pointer-events: none;
-  background: #ff4d4f;
+  background: var(--danger-500);
 }
 .snap-line.v {
   top: 0;

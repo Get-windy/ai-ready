@@ -38,16 +38,16 @@ const scannedBatchNo = ref('')
 
 // 状态色一律引用设计 token（var(--xxx)），暗色主题下自动跟随，不再写死十六进制
 const statusMap: Record<string, { label: string; color: string }> = {
-  ACTIVE: { label: '正常', color: 'var(--success-500)' },
-  EXPIRED: { label: '已过期', color: 'var(--danger-500)' },
-  QUARANTINED: { label: '隔离中', color: 'var(--warning-500)' },
+  ACTIVE: { label: '正常', color: 'var(--success-600)' },
+  EXPIRED: { label: '已过期', color: 'var(--danger-600)' },
+  QUARANTINED: { label: '隔离中', color: 'var(--warning-600)' },
   CANCELLED: { label: '已取消', color: 'var(--text-3)' },
 }
 
 const qualityMap: Record<string, { label: string; color: string }> = {
-  NORMAL: { label: '正常', color: 'var(--success-500)' },
-  QUARANTINED: { label: '待检', color: 'var(--warning-500)' },
-  DEFECTIVE: { label: '不合格', color: 'var(--danger-500)' },
+  NORMAL: { label: '正常', color: 'var(--success-600)' },
+  QUARANTINED: { label: '待检', color: 'var(--warning-600)' },
+  DEFECTIVE: { label: '不合格', color: 'var(--danger-600)' },
 }
 
 const statusOf = (status: string) => statusMap[status] || { label: status || '-', color: 'var(--text-3)' }
@@ -357,8 +357,9 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
   h1 {
     flex: 1;
     margin-left: 8px;
-    font-size: 18px;
-    font-weight: 600;
+    font-size: var(--font-size-h4);
+    font-weight: 650;
+    letter-spacing: var(--letter-spacing-tight);
     color: var(--text-1);
   }
 
@@ -384,9 +385,10 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
     background: var(--brand-500);
     color: #fff;
     border: none;
-    border-radius: 4px;
+    border-radius: var(--radius-control);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--brand-500) 26%, transparent);
     cursor: pointer;
-    
+
     &:active {
       background: var(--brand-600);
     }
@@ -401,28 +403,33 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
   .search-input {
     flex: 1;
     padding: 10px 12px;
+    background: var(--surface);
     border: 1px solid var(--border-default);
-    border-radius: 4px;
+    border-radius: var(--radius-control);
     font-size: 14px;
-    
+    transition: border-color var(--motion-fast) var(--ease-standard),
+      box-shadow var(--motion-fast) var(--ease-standard);
+
     &:focus {
       border-color: var(--brand-500);
+      box-shadow: var(--focus-ring);
+      outline: none;
     }
   }
-  
+
   .status-filter {
     padding: 10px 12px;
-    border: 1px solid var(--border-default);
-    border-radius: 4px;
     background: var(--surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-control);
   }
-  
+
   .search-btn {
     padding: 10px 20px;
     background: var(--brand-500);
     color: #fff;
     border: none;
-    border-radius: 4px;
+    border-radius: var(--radius-control);
     cursor: pointer;
   }
 }
@@ -434,14 +441,18 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
   
   .stat-item {
     flex: 1;
-    padding: 12px;
+    padding: var(--space-3);
     background: var(--surface);
-    border-radius: 8px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
     text-align: center;
-    
+
     .stat-value {
       font-size: 24px;
-      font-weight: 600;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+      font-variant-numeric: tabular-nums;
     }
     
     .stat-label {
@@ -449,9 +460,9 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
       color: var(--text-3);
     }
     
-    &.normal .stat-value { color: var(--success-500); }
-    &.warning .stat-value { color: var(--warning-500); }
-    &.expired .stat-value { color: var(--danger-500); }
+    &.normal .stat-value { color: var(--success-600); }
+    &.warning .stat-value { color: var(--warning-600); }
+    &.expired .stat-value { color: var(--danger-600); }
     &.locked .stat-value { color: var(--text-3); }
   }
 }
@@ -459,7 +470,9 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
 .batch-list {
   .batch-card {
     background: var(--surface);
-    border-radius: 8px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
     margin-bottom: 12px;
     overflow: hidden;
     
@@ -519,12 +532,12 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
             font-size: 14px;
             color: var(--text-1);
             
-            &.warning { color: var(--warning-500); }
-            &.expired { color: var(--danger-500); }
-            
+            &.warning { color: var(--warning-600); }
+            &.expired { color: var(--danger-600); }
+
             .days-left {
               font-size: 14px;
-              color: var(--warning-500);
+              color: var(--warning-600);
             }
             
             &.quality {
@@ -543,10 +556,12 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
       
       .action-btn {
         flex: 1;
+        min-height: 44px;
         padding: 8px;
         border: none;
-        border-radius: 4px;
+        border-radius: var(--radius-control);
         font-size: 14px;
+        font-weight: 500;
         cursor: pointer;
         
         &.detail {
@@ -584,7 +599,8 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
   padding: 16px;
   margin-bottom: 12px;
   background: var(--surface);
-  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
 }
 
 .empty-state, .loading-state {
@@ -702,7 +718,7 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
       flex: 1;
       padding: 12px;
       border: 1px solid var(--border-default);
-      border-radius: 4px;
+      border-radius: var(--radius-xs);
     }
     
     button {
@@ -710,7 +726,7 @@ const formatDate = (date: string): string => (date ? date.replace(/-/g, '/') : '
       background: var(--brand-500);
       color: #fff;
       border: none;
-      border-radius: 4px;
+      border-radius: var(--radius-xs);
     }
   }
 }

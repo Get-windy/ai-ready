@@ -126,7 +126,7 @@ onUnmounted(() => {
 <style scoped>
 .locale-switcher-icon {
   font-size: 18px;
-  color: rgba(0, 0, 0, 0.65);
+  color: var(--text-2);
   cursor: pointer;
   transition: color 0.2s;
 }
@@ -143,8 +143,8 @@ onUnmounted(() => {
 /* 菜单样式 */
 .locale-menu {
   min-width: 160px;
-  border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-popover);
 }
 
 .locale-menu-item {

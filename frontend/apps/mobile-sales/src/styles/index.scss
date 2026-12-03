@@ -1,16 +1,5 @@
 // ========== Design Tokens ==========
-// 2026 统一视觉：与 @ai-ready/styles/tokens.css 保持同源
-$primary-color: #2f6bff;
-$danger-color: #e5484d;
-$warning-color: #f59e0b;
-$success-color: #16a34a;
-$text-color: #0f172a;
-$text-secondary: #64748b;
-$text-muted: #94a3b8;
-$bg-color: #eef2f7;
-$bg-white: #fff;
-$border-color: #eef2f7;
-$font-size-base: 14px;
+// 颜色/圆角/阴影统一由 @ai-ready/styles/tokens.css 提供；这里只保留移动端重置与布局兜底
 
 // ========== CSS Reset for Mobile ==========
 *,
@@ -21,7 +10,7 @@ $font-size-base: 14px;
 }
 
 html {
-  font-size: $font-size-base;
+  font-size: var(--font-size-body);
   -webkit-text-size-adjust: 100%;
 }
 
@@ -31,9 +20,9 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB",
     "Microsoft YaHei", sans-serif;
-  font-size: $font-size-base;
-  color: $text-color;
-  background-color: $bg-color;
+  font-size: var(--font-size-body);
+  color: var(--text-1);
+  background-color: var(--surface-sunken);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }

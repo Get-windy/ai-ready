@@ -443,7 +443,7 @@ watch(() => props.roleId, () => {
 }
 
 .tab-toolbar__dirty {
-  color: #d48806;
+  color: var(--warning-600);
 }
 
 .rule-value-none {

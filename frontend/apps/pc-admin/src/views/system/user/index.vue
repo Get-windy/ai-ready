@@ -678,7 +678,7 @@
                     size="small"
                   >
                     <template v-if="rolesError">
-                      <span style="color: #f5222d;">{{ rolesError }}</span>
+                      <span style="color: var(--danger-500);">{{ rolesError }}</span>
                       <a-button
                         type="link"
                         size="small"
@@ -763,7 +763,7 @@
             </a-button>
           </div>
           <div
-            :style="{ marginTop: '6px', fontSize: '12px', color: resetPwdError ? '#f5222d' : '#999' }"
+            :style="{ marginTop: '6px', fontSize: '12px', color: resetPwdError ? '#d93a3f' : '#5b6a80' }"
           >
             {{ resetPwdError || '至少 8 位，且包含字母、数字、特殊字符中的至少两种；请重置后立即告知用户' }}
           </div>
@@ -785,7 +785,7 @@
           </p>
           <div
             v-if="bindEmployeeCurrent"
-            style="margin-bottom: 12px; padding: 8px 12px; background: var(--surface-hover); border-radius: 4px;"
+            style="margin-bottom: 12px; padding: 8px 12px; background: var(--surface-hover); border-radius: var(--radius-xs);"
           >
             当前绑定：{{ bindEmployeeCurrent.employeeNo }} {{ bindEmployeeCurrent.employeeName }}
             <a-button
@@ -1727,7 +1727,7 @@ useRowDblclick(tableWrap, () => tableDataSource.value, handleView, 'id')
   width: 160px;
   flex-shrink: 0;
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 8px;
   max-height: 420px;
   overflow-y: auto;
@@ -1750,14 +1750,14 @@ useRowDblclick(tableWrap, () => tableDataSource.value, handleView, 'id')
   padding: 5px 8px;
   font-size: 13px;
   color: var(--text-1);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
 }
 .scope-dialog__categories li:hover {
   background: var(--surface-sunken);
 }
 .scope-dialog__categories li.active {
-  background: #e6f4ff;
+  background: #eef3ff;
   color: var(--brand-500);
   font-weight: 600;
 }
@@ -1789,7 +1789,7 @@ useRowDblclick(tableWrap, () => tableDataSource.value, handleView, 'id')
   flex: 1;
   overflow: auto;
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   max-height: 380px;
 }
 .scope-dialog__table {
@@ -1818,7 +1818,7 @@ useRowDblclick(tableWrap, () => tableDataSource.value, handleView, 'id')
 /* 主题的 colorBorder 是 #e2e8f0，白底弹窗里未选中的勾选框几乎看不见；
    这里只把数据权限弹窗的复选框边框加深，不改全局 token，沿用默认选中/悬停色。 */
 .scope-dialog__table :deep(.ant-checkbox-inner) {
-  border-color: #94a3b8;
+  border-color: var(--text-4);
 }
 .scope-dialog__table :deep(.ant-checkbox:hover .ant-checkbox-inner),
 .scope-dialog__table :deep(.ant-checkbox-wrapper:hover .ant-checkbox-inner) {
@@ -1868,7 +1868,7 @@ useRowDblclick(tableWrap, () => tableDataSource.value, handleView, 'id')
   font-size: 12px;
   color: var(--text-3);
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface-sunken);
   user-select: none;
 }
@@ -1908,17 +1908,17 @@ useRowDblclick(tableWrap, () => tableDataSource.value, handleView, 'id')
   justify-content: space-between;
   align-items: center;
   padding: 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 
-.stat-total { background: linear-gradient(135deg, #e6f7ff 0%, #bae7ff 100%); }
-.stat-active { background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%); }
-.stat-disabled { background: linear-gradient(135deg, #fff7e6 0%, #ffe7ba 100%); }
+.stat-total { background: var(--gradient-brand-soft); }
+.stat-active { background: var(--gradient-success-soft); }
+.stat-disabled { background: var(--gradient-warning-soft); }
 
 .stat-card-value {
   font-size: 20px;
   font-weight: 600;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   color: var(--text-1);
 }
 
@@ -1930,7 +1930,7 @@ useRowDblclick(tableWrap, () => tableDataSource.value, handleView, 'id')
 
 .stat-card-icon {
   font-size: 28px;
-  color: rgba(0, 0, 0, 0.15);
+  color: color-mix(in srgb, var(--text-1) 15%, transparent);
 }
 
 .user-name { font-weight: 500; }
@@ -2012,13 +2012,13 @@ useRowDblclick(tableWrap, () => tableDataSource.value, handleView, 'id')
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-default);
   border-radius: 3px;
-  box-shadow: 0 1px 0 #d0d5dd;
+  box-shadow: 0 1px 0 #cbd5e1;
   line-height: 18px;
 }
 

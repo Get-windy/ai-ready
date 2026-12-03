@@ -176,9 +176,9 @@
           <a-tag :color="resultColor(currentDetail?.inspectionResult)">{{ resultText(currentDetail?.inspectionResult) }}</a-tag>
         </a-descriptions-item>
         <a-descriptions-item label="合格 / 不合格">
-          <span :style="{ color: '#52c41a' }">{{ currentDetail?.passQuantity ?? 0 }}</span>
+          <span :style="{ color: 'var(--success-600)' }">{{ currentDetail?.passQuantity ?? 0 }}</span>
           /
-          <span :style="{ color: '#f5222d' }">{{ currentDetail?.failQuantity ?? 0 }}</span>
+          <span :style="{ color: '#d93a3f' }">{{ currentDetail?.failQuantity ?? 0 }}</span>
         </a-descriptions-item>
         <a-descriptions-item label="检验员">{{ currentDetail?.inspectorName || '-' }}</a-descriptions-item>
         <a-descriptions-item label="检验时间">{{ currentDetail?.inspectionTime || '-' }}</a-descriptions-item>
@@ -516,9 +516,9 @@ onMounted(() => {
 .search-field-item :deep(.ant-input-affix-wrapper) { width: 100%; font-size: 13px; }
 .search-field-item :deep(.ant-select) { width: 100%; }
 .search-field-item :deep(.ant-picker) { width: 100%; }
-.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default); border-radius: 4px; background: var(--surface); }
-.search-select-wrap:hover { border-color: #4096ff; }
-.search-select-label { font-size: 13px; color: rgba(0,0,0,0.65); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
+.search-select-wrap { display: flex; align-items: center; width: 100%; border: 1px solid var(--border-default); border-radius: var(--radius-xs); background: var(--surface); }
+.search-select-wrap:hover { border-color: #6d8eff; }
+.search-select-label { font-size: 13px; color: var(--text-2); white-space: nowrap; flex-shrink: 0; padding-left: 8px; }
 .search-select-wrap :deep(.ant-select) { flex: 1; min-width: 0; }
 .search-select-wrap :deep(.ant-select .ant-select-selector) { border: none !important; border-radius: 0 !important; box-shadow: none !important; }
 .search-action-item { flex-shrink: 0; }

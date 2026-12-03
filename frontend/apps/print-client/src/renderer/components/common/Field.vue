@@ -42,7 +42,7 @@ const emit = defineEmits<{
   height: 40px;
   padding: 0 12px;
   border: 1px solid var(--border-default);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   font-size: 14px;
   color: var(--text-1);
   outline: none;

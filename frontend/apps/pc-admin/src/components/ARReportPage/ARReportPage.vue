@@ -408,9 +408,9 @@ defineExpose({ reload, search: handleSearch, buildParams, clearSelection, select
 .search-area {
   background: var(--surface);
   padding: 16px 20px 0;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   margin-bottom: 16px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-card);
 }
 
 .chart-area {
@@ -420,8 +420,8 @@ defineExpose({ reload, search: handleSearch, buildParams, clearSelection, select
 .table-area {
   background: var(--surface);
   padding: 16px;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
 }
 
 .table-toolbar {
