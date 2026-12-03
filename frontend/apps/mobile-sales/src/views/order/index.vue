@@ -44,16 +44,33 @@
         <van-empty v-if="!loading && !list.length" description="暂无订单" />
       </van-list>
     </van-pull-refresh>
+
+    <van-button
+      v-if="canCreate"
+      class="create-fab"
+      round
+      type="primary"
+      icon="plus"
+      aria-label="新建销售订单"
+      @click="router.push('/order/create')"
+    >
+      开单
+    </van-button>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { showToast } from 'vant'
 import { api, pageRecords, pageTotal } from '@/api'
+import { useUserStore } from '@/stores/user'
 
 const router = useRouter()
+const userStore = useUserStore()
+
+/** 开单入口：后端 SaleOrderController#create 守卫 sale:order:create */
+const canCreate = computed(() => userStore.hasPermission('sale:order:create'))
 
 /**
  * 销售订单状态值域：0草稿 1待审核 2待发货 3部分发货 4发货完成 5交易完成 6已取消
@@ -156,7 +173,16 @@ const goDetail = (item: any) => {
   min-height: 100vh;
   min-height: 100dvh;
   background: var(--surface-sunken);
-  padding-bottom: 20px;
+  padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+}
+
+.create-fab {
+  position: fixed;
+  right: 16px;
+  bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  z-index: 20;
+  padding: 0 18px;
+  box-shadow: 0 6px 18px rgb(47 107 255 / 32%);
 }
 
 .order-skeleton {
@@ -178,7 +204,7 @@ const goDetail = (item: any) => {
 
 .card {
   background: var(--surface);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   padding: 14px;
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
 

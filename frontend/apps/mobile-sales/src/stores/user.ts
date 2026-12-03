@@ -110,8 +110,11 @@ export const useUserStore = defineStore('user', () => {
     }
   }
 
-  const hasPermission = (permission: string) =>
-    user.value?.permissions?.includes(permission) || false
+  const hasPermission = (permission: string) => {
+    const permissions = user.value?.permissions || []
+    // 租户超管在 UnifiedPermissionCacheService 里拿的是通配符 "*"，不是逐个权限码
+    return permissions.includes(permission) || permissions.includes('*')
+  }
 
   const init = () => {
     const savedToken = localStorage.getItem('token')

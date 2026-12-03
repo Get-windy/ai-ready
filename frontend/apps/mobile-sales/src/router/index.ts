@@ -69,6 +69,13 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '我的订单', showTabBar: true }
   },
   {
+    // 必须排在 /order/:id 之前，否则 "create" 会被当成订单 ID
+    path: '/order/create',
+    name: 'OrderCreate',
+    component: () => import('@/views/order/create.vue'),
+    meta: { title: '新建销售订单', showTabBar: false }
+  },
+  {
     path: '/order/:id',
     name: 'OrderDetail',
     component: () => import('@/views/order/detail.vue'),

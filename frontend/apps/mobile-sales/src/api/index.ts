@@ -91,6 +91,35 @@ export const api = {
       request.get('/erp/md/customer/search', { params: { keyword, partnerType: 'customer' } })
   },
 
+  /**
+   * 商品档案（开单选品）。ProductController:62 `GET /api/erp/product/page`
+   * 守卫 erp:product:list；返回 `{records}`，字段为 spec（不是 specification）。
+   */
+  product: {
+    page: (params: any) => request.get('/erp/product/page', { params }),
+  },
+
+  /**
+   * 库存（开单看可用量）。StockController:64 `GET /api/erp/stock/{productId}/{warehouseId}`
+   * 守卫 stock:detail；销售员角色已具备。无库存记录时后端返回失败结果，调用方按 0 处理。
+   */
+  stock: {
+    detail: (productId: string, warehouseId: string) =>
+      request.get(`/erp/stock/${encodeURIComponent(productId)}/${encodeURIComponent(warehouseId)}`)
+  },
+
+  /**
+   * 仓库（开单选发货仓库）。
+   * 主口径是 ERP 仓库档案（id 即订单 warehouse_id），守卫 wms:list；
+   * WMS 映射表为空时由页面回退到 `/wms/warehouse/list-all`（守卫 wms:warehouse:view）。
+   */
+  warehouse: {
+    /** WarehouseController:58 `GET /api/erp/warehouse/list` */
+    list: () => request.get('/erp/warehouse/list'),
+    /** WMS WarehouseController:78 `GET /api/wms/warehouse/list-all` */
+    listAll: () => request.get('/wms/warehouse/list-all'),
+  },
+
   customer: {
     /** CustomerController:37 `GET /api/crm/customer/page` — 支持 salesPersonId/keyword/status/pageNum/pageSize */
     page: (params: any) => request.get('/crm/customer/page', { params }),
@@ -188,6 +217,11 @@ export const api = {
     page: (params: any) => request.get('/erp/sale/order/page', { params }),
     /** SaleOrderController:91 */
     detail: (id: string) => request.get(`/erp/sale/order/${id}`),
+    /**
+     * SaleOrderController:104 `POST /api/erp/sale/order`，守卫 sale:order:create。
+     * 金额/单价由服务端 PricingService 重新解析；前端传的 unitPrice 只作无价格档案时的兜底。
+     */
+    create: (data: any) => request.post('/erp/sale/order', data),
     /** SaleOrderController:278 `GET /api/erp/sale/order/pending` */
     pending: (params?: any) => request.get('/erp/sale/order/pending', { params }),
     /** SaleOrderController:223 `POST /{id}/submit`，守卫 sale:order:submit；仅草稿可提交 */
@@ -195,6 +229,23 @@ export const api = {
     /** SaleOrderController:250 `POST /{id}/cancel?reason=`，守卫 sale:order:cancel；状态 0~3 可取消 */
     cancel: (id: string, reason?: string) =>
       request.post(`/erp/sale/order/${id}/cancel`, null, { params: { reason } })
+  },
+
+  /**
+   * 销售出库单（移动端只做「订单转出库」，不重做一套复杂出库表单）。
+   * 列表/创建分别守卫 sale:outbound:detail / sale:outbound:create。
+   */
+  outbound: {
+    /** SaleOutboundController:130 `GET /api/erp/sale/outbound/order/{orderId}` */
+    byOrder: (orderId: string) => request.get(`/erp/sale/outbound/order/${orderId}`),
+    /**
+     * SaleOutboundController:156 `POST /api/erp/sale/outbound/from-order/{orderId}`
+     * 按「订单量 − 已占用」生成草稿出库单；订单必须已审批(>=2)且未取消(6)。
+     */
+    createFromOrder: (orderId: string) =>
+      request.post(`/erp/sale/outbound/from-order/${orderId}`),
+    /** SaleOutboundController:178 `POST /api/erp/sale/outbound/{id}/submit`（草稿→待审批） */
+    submit: (id: string) => request.post(`/erp/sale/outbound/${id}/submit`)
   },
 
   receipt: {
@@ -208,8 +259,8 @@ export const api = {
 
   /**
    * 打印（与 PC/管理端同一套模板、打印链、任务接口）。
-   * 手机端只做「选模板 + 远程打印」，不提供模板编辑。
-   * 守卫权限：print:template:list / print:chain:list / print:task:execute。
+   * 手机端做「本地预览 + 远程打印」，不提供模板编辑；
+   * 预览只需 print:format:view，模板列表/打印链/执行各自另有权限。
    */
   print: {
     /** DocumentPrintController:59 `GET /v2/print/documents/{pageCode}/templates` */
@@ -220,6 +271,18 @@ export const api = {
       request.get('/v2/print/chains', { params }),
     /** PrintChainController:92 `GET /v2/print/chains/{id}`（含节点明细） */
     getChain: (id: string) => request.get(`/v2/print/chains/${id}`),
+    /**
+     * DocumentPrintController:119 `POST /v2/print/documents/{pageCode}/{id}/render`
+     * 手机端本地预览：后端按模板渲染完整 HTML，前端用 iframe 呈现，不经过打印客户端。
+     * 守卫权限是 print:format:view（基础打印权），不是 print:task:execute。
+     * 首次渲染可能触发模板按需补种，给到 30s 余量。
+     */
+    renderDocument: (pageCode: string, documentId: string, templateId?: number | null) =>
+      request.post(
+        `/v2/print/documents/${encodeURIComponent(pageCode)}/${encodeURIComponent(documentId)}/render`,
+        null,
+        { params: templateId ? { templateId } : {}, timeout: 30000 }
+      ),
     /**
      * PrintTaskV2Controller:31 `POST /v2/print/tasks/by-chain`
      * ⚠️ 后端要求 tenantId 与 userId 两个请求头**同时**提供，缺一即 400。
