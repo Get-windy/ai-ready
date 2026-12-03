@@ -771,15 +771,18 @@ class AiReadyTargetAdapter(TargetAdapter):
                 "  AND o.deleted = 0 AND so.deleted = 0 "
                 "  AND o.order_id IS NULL AND o.order_no IS NOT NULL AND o.order_no = so.order_no"
             )
+            # ⚠️ 不能在 FROM 的 JOIN ON 里引用 UPDATE 目标别名（oi）——
+            #    PostgreSQL 会报 "对于表 oi 的 FROM 子句项的引用无效"。
+            #    商品/行号的匹配条件必须放到 WHERE（那里才允许引用目标表）。
             item_sql = (
                 "UPDATE erp_sale_outbound_item oi SET order_item_id = soi.id "
                 "FROM erp_sale_outbound o "
                 "JOIN erp_sale_order so ON so.tenant_id = o.tenant_id "
                 "  AND so.order_no = o.order_no AND so.deleted = 0 "
                 "JOIN erp_sale_order_item soi ON soi.order_id = so.id "
-                "  AND soi.product_id = oi.product_id AND soi.line_no = oi.line_no "
                 "WHERE oi.tenant_id = :tid AND oi.deleted = 0 AND oi.order_item_id IS NULL "
-                "  AND oi.outbound_id = o.id AND o.deleted = 0"
+                "  AND oi.outbound_id = o.id AND o.deleted = 0 "
+                "  AND soi.product_id = oi.product_id AND soi.line_no = oi.line_no"
             )
         else:  # 501
             header_sql = (
@@ -789,15 +792,16 @@ class AiReadyTargetAdapter(TargetAdapter):
                 "  AND p.deleted = 0 AND po.deleted = 0 "
                 "  AND p.order_id IS NULL AND p.order_no IS NOT NULL AND p.order_no = po.order_no"
             )
+            # 同 601：目标别名 pi 不能出现在 FROM 的 JOIN ON 里，匹配条件移到 WHERE。
             item_sql = (
                 "UPDATE erp_purchase_inbound_item pi SET order_item_id = poi.id "
                 "FROM erp_purchase_inbound p "
                 "JOIN erp_purchase_order po ON po.tenant_id = p.tenant_id "
                 "  AND po.order_no = p.order_no AND po.deleted = 0 "
                 "JOIN erp_purchase_order_item poi ON poi.order_id = po.id "
-                "  AND poi.product_id = pi.product_id AND poi.line_no = pi.line_no "
                 "WHERE pi.tenant_id = :tid AND pi.deleted = 0 AND pi.order_item_id IS NULL "
-                "  AND pi.inbound_id = p.id AND p.deleted = 0"
+                "  AND pi.inbound_id = p.id AND p.deleted = 0 "
+                "  AND poi.product_id = pi.product_id AND poi.line_no = pi.line_no"
             )
         h = await session.execute(text(header_sql), {"tid": tenant_id})
         i = await session.execute(text(item_sql), {"tid": tenant_id})

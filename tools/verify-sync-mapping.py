@@ -118,6 +118,13 @@ def main() -> None:
           clipped.get("dept_name") == merged.get("bfullname") and
           clipped.get("salesman_name") != merged.get("bfullname"),
           f"dept_name={clipped.get('dept_name')}, salesman_name={clipped.get('salesman_name')}")
+    # 经手人 = 我方业务员 `cfullname`；`dutyofficer` 是**客户联系人**（与 contactor 同值），
+    # 旧映射把它写成 salesman_name，导致「销售订单的经手人变成客户联系人」。
+    check("经手人取 cfullname，不是对方联系人 dutyofficer",
+          clipped.get("salesman_name") == merged.get("cfullname") and
+          (not merged.get("dutyofficer") or clipped.get("salesman_name") != merged.get("dutyofficer")),
+          f"salesman_name={clipped.get('salesman_name')}, "
+          f"cfullname={merged.get('cfullname')}, dutyofficer={merged.get('dutyofficer')}")
     check("详情头独有字段进来（结算方式）", clipped.get("settlement_method") is not None,
           str(clipped.get("settlement_method")))
 

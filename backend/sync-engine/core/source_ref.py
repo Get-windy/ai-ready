@@ -98,6 +98,23 @@ SOURCE_NUMBER_ROUTES: Dict[str, SourceNumberRoute] = {
     ]
 }
 
+# 源系统已删除、无法再同步回来的历史源单。
+#
+# 2026-12-03 巡检：`erp_sale_return_doc` 有 16 个（17 行）来源单号指向
+# `XSTHSQD-*`（销售退货申请单），但 ql361 的 605 全量同步 `source_total=2`，
+# 这些历史申请单在源系统已不存在。它们不是「导入顺序错」，重同步也补不回来；
+# 继续按悬空告警只会每天刷一条 ERROR。
+#
+# 只登记**已核实源端不存在**的单号；不要凭推测往里加 —— 新出现的悬空仍要告警。
+KNOWN_HISTORICAL_SOURCE_ORDERS: set[str] = {
+    "XSTHSQD-20230323-001", "XSTHSQD-20230401-001", "XSTHSQD-20230405-001",
+    "XSTHSQD-20230503-001", "XSTHSQD-20230627-001", "XSTHSQD-20230704-001",
+    "XSTHSQD-20230709-001", "XSTHSQD-20230711-001", "XSTHSQD-20230727-001",
+    "XSTHSQD-20230909-001", "XSTHSQD-20231210-001", "XSTHSQD-20231210-002",
+    "XSTHSQD-20240102-001", "XSTHSQD-20240121-001", "XSTHSQD-20240426-001",
+    "XSTHSQD-20240524-001",
+}
+
 # 告警通道：优先本模块专用 webhook，留空时复用死信告警通道（两者都是同步引擎的运维告警）。
 _WEBHOOK_SETTING = "SOURCE_REF_ALERT_WEBHOOK"
 
@@ -313,15 +330,16 @@ async def scan_dangling_source_refs(
     检查「`source_order` 有值、但 `source_order_id` 仍为空」的行，并区分成因：
       · `resolvable`    —— 目标单据已在库，补全没跑到（应随下次同步自动消除）；
       · `dangling`      —— 目标单据不在库（源单未同步 / 导入顺序错，**唯一可观测的导入顺序错**）；
-      · `unknown_prefix`—— 单号前缀未登记路由（需人工确认后补 `SOURCE_NUMBER_ROUTES`）。
+      · `unknown_prefix`—— 单号前缀未登记路由（需人工确认后补 `SOURCE_NUMBER_ROUTES`）；
+      · `historical`    —— 源系统已删除的历史单（见 `KNOWN_HISTORICAL_SOURCE_ORDERS`，不计入告警）。
 
     Returns:
         {"candidates": 候选行数, "resolvable": n, "dangling": n, "unknown_prefix": n,
-         "by_prefix": {前缀: 悬空数}, "details": [前 limit 条明细]}
+         "historical": n, "by_prefix": {前缀: 悬空数}, "details": [前 limit 条明细]}
     """
     out: Dict[str, Any] = {
         "candidates": 0, "resolvable": 0, "dangling": 0, "unknown_prefix": 0,
-        "by_prefix": {}, "details": [],
+        "historical": 0, "by_prefix": {}, "details": [],
     }
     factory = get_session_factory()
     async with factory() as session:
@@ -362,6 +380,10 @@ async def scan_dangling_source_refs(
                     if exists_cache[cache_key]:
                         out["resolvable"] += 1
                         reason = "目标单据已在库，待下次补全"
+                    elif source_no in KNOWN_HISTORICAL_SOURCE_ORDERS:
+                        # 源系统已删除、重同步也补不回来的历史单：不参与告警。
+                        out["historical"] += 1
+                        reason = "源单已删除（历史数据，已确认）"
                     else:
                         out["dangling"] += 1
                         reason = "目标单据不在库（源单未同步/导入顺序错）"
@@ -425,9 +447,9 @@ async def check_and_alert_dangling_source_refs(
         # 恢复后清空签名：同一批悬空行下次再出现时仍会重新告警。
         _last_dangling_alert_signature = None
         logger.debug(
-            "来源引用巡检正常：候选 {} 行（可补 {} / 悬空 {} / 未登记前缀 {}）",
+            "来源引用巡检正常：候选 {} 行（可补 {} / 悬空 {} / 历史已删除 {} / 未登记前缀 {}）",
             result["candidates"], result["resolvable"],
-            result["dangling"], result["unknown_prefix"],
+            result["dangling"], result["historical"], result["unknown_prefix"],
         )
         return result
 

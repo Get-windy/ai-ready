@@ -150,6 +150,23 @@ public class SyncConfigController {
         return ResponseEntity.ok(ApiResponse.success(body));
     }
 
+    /**
+     * 查询引擎侧异步任务状态（更新/更新全部的后台进度）。
+     *
+     * <p>引擎返回 status=running / success / partial / failed；前端据此判断
+     * 「一轮同步是否结束」，而不是靠猜同步历史有没有新行。</p>
+     */
+    @GetMapping("/engine/jobs/{jobId}")
+    @Operation(summary = "查询引擎异步任务状态（更新进度/完成状态）")
+    @SaCheckPermission("system:dataimport:list")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> engineJob(@PathVariable String jobId) {
+        if (jobId == null || !jobId.matches("[A-Za-z0-9_-]{1,64}")) {
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
+                    "success", false, "message", "jobId 非法")));
+        }
+        return ResponseEntity.ok(ApiResponse.success(syncEngineLauncher.getJob(jobId)));
+    }
+
     @PostMapping("/{id}/verify-counts")
     @Operation(summary = "核对总数（全量总数 vs 按年切片累加 vs 本地实际行数）")
     @SaCheckPermission("system:dataimport:list")

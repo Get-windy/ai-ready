@@ -515,6 +515,7 @@ async def _run_update_all_job(job: Dict[str, Any], config: Dict[str, Any],
     task_begin()
     try:
         for bt in bill_types:
+            job["currentBillType"] = bt
             try:
                 # ① 本地补漏（不访问源系统）
                 repair = await asyncio.to_thread(
@@ -545,10 +546,17 @@ async def _run_update_all_job(job: Dict[str, Any], config: Dict[str, Any],
                 logger.exception("更新全部 [{}] 失败", bt)
 
         # ③ 基础资料增量（最近 24h 成功过的项会自动跳过）
+        job["currentBillType"] = None
         master = await orchestrator.sync_master(config_id, trigger_type="manual",
                                                 incremental=True)
         job["master"] = {"success": master.get("success")}
-        job["status"] = "success"
+        # 单类失败不阻断其余类型，但整轮不能还报 success —— 否则前端无法区分
+        # 「全部成功」和「跑完了，但有几类失败」。
+        has_failure = any(
+            ("error" in info) or info.get("syncSuccess") is False
+            for info in job["progress"].values()
+        )
+        job["status"] = "partial" if has_failure else "success"
     except Exception as e:                              # noqa: BLE001
         logger.exception("更新全部失败")
         job["status"] = "failed"
@@ -565,6 +573,7 @@ async def _run_update_job(job: Dict[str, Any], config: Dict[str, Any],
     from core.repair import repair_status_from_records
 
     task_begin()
+    job["currentBillType"] = bill_type
     try:
         # ① 本地补齐：不改源系统，只 UPDATE 不一致的 status；
         #    走安全闸门，本地审核/审批改过的行不会被回退（见 core/repair.py）
@@ -599,6 +608,7 @@ async def _run_update_job(job: Dict[str, Any], config: Dict[str, Any],
         job["status"] = "failed"
         job["error"] = str(e)
     finally:
+        job["currentBillType"] = None
         job["finishedAt"] = datetime.now().isoformat(timespec="seconds")
         task_end()
 
@@ -872,6 +882,15 @@ async def list_active(request: web.Request) -> web.Response:
     from core.orchestrator import active_config_ids
 
     running = set(active_config_ids())
+    # 「更新」任务在**本地补漏阶段**还没拿到 orchestrator 的 _config_locks，
+    # 但作业确实已经在跑；只看锁会让前端在这 1~2 分钟里误判为空闲、允许再点。
+    # 把 _JOBS 里 running 的配置一并算进来。
+    for job in _JOBS.values():
+        if job.get("status") == "running":
+            try:
+                running.add(int(job.get("configId")))
+            except (TypeError, ValueError):
+                pass
     configs = await get_tenant_configs()
     active = [
         {

@@ -141,10 +141,12 @@ class NameResolver:
         #   · **只解析、不自动建档**（auto_create=False）：财务账户是含银行账号、科目、
         #     余额的主数据，凭一个名字凭空建一条会污染余额与对账；
         #     匹配不上就让它留空 —— 账户名本身仍在 `pay_account_name` 里，页面照样看得见。
-        # 单据上的「人」：经手人 / 开单人 / 审核人 / 记账人 / 部门经手人。
-        # ql361 在单据里只给**名字**（dutyofficer / creatorfullname / auditorfullname /
-        # postorfullname / bfullname），我们落 `*_name` 文本列之外还有一个 id 列
-        # （erp_sale_order.salesman_id / auditor_id 等）。
+        # 单据上的「人」：经手人 / 开单人 / 审核人 / 记账人 / 部门。
+        # ql361 在单据里只给**名字**：经手人是 `cfullname`（我方业务员），
+        # 开单人 `creatorfullname`、审核人 `auditorfullname`、记账人 `postorfullname`、
+        # 部门 `bfullname`；`dutyofficer` 是**对方联系人**（不是经手人）。
+        # 我们落 `*_name` 文本列之外还有 id 列
+        # （erp_sale_order.salesman_id / erp_sale_outbound.sales_person_id 等）。
         #
         # ⚠️ **只解析、绝不自动建档**（auto_create=False）：员工是**人**，
         #    凭一个名字凭空建一条"张三"的档案毫无意义，还会污染员工名册与权限分配。
@@ -559,11 +561,14 @@ NAME_FK_RULES: List[Tuple[str, str, str]] = [
     # 单据上的「人」→ hr_employee（只解析已有档案，见 _ENTITY_CONFIG["employee"]）。
     # 目标表没有对应 id 列时（如 erp_sale_order 只有 creator_name、没有 creator_id），
     # resolve_record_fks 会自然跳过，名字列本身保留 —— 不会报错。
-    ("salesman_name", "salesman_id", "employee"),      # 经手人
-    ("handler_name", "handler_id", "employee"),        # 经手人（另一套列名）
-    ("auditor_name", "auditor_id", "employee"),        # 审核人
-    ("bookkeeper_name", "bookkeeper_id", "employee"),  # 记账人 / 过账人
-    ("creator_name", "creator_id", "employee"),        # 开单人
+    ("salesman_name", "salesman_id", "employee"),          # 经手人（销售订单）
+    ("sales_person_name", "sales_person_id", "employee"),  # 经手人（销售出库 / 收款单）
+    ("handler_name", "handler_id", "employee"),            # 经手人（退货 / 换货 / 预收 / 费用…）
+    ("purchaser_name", "purchaser_id", "employee"),        # 经手人（采购入库 / 退货 / 付款单）
+    ("buyer_name", "buyer_id", "employee"),                # 采购员（采购订单）
+    ("auditor_name", "auditor_id", "employee"),            # 审核人
+    ("bookkeeper_name", "bookkeeper_id", "employee"),      # 记账人 / 过账人
+    ("creator_name", "creator_id", "employee"),            # 开单人
 ]
 
 

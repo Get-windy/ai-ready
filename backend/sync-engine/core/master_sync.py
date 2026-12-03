@@ -318,7 +318,8 @@ MASTER_ORDER = [
     #     其他往来单位可能都有经手人字段要管理」。
     #   两处依赖它，顺序错了就落不上：
     #     · 往来单位档案的 `defaultcfullname`（默认经手人）→ biz_party.default_handler_id
-    #     · 业务单据的经手人/开单人/审核人 → salesman_id / creator_id / auditor_id
+    #     · 业务单据的经手人（源 `cfullname`，不是 `dutyofficer`）/ 开单人 / 审核人
+    #       → salesman_id / sales_person_id / handler_id / purchaser_id / creator_id / auditor_id
     "clerk",
     "grade", "pricegrade", "gradeprice",     # 等级 + 价格等级 + 两者关联
     "goods", "category",                     # 商品 → 分类（分类会回填商品）

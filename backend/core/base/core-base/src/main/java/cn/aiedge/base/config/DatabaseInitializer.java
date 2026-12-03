@@ -722,7 +722,10 @@ public class DatabaseInitializer implements CommandLineRunner {
 
         // 预订货单主表索引
         safeCreateIndex("erp_sale_pre_order", "idx_pre_order_tenant", "tenant_id, deleted", false);
-        safeCreateIndex("erp_sale_pre_order", "uk_pre_order_no", "tenant_id, order_no", true);  // 唯一约束：同一租户下订单号唯一
+        // 唯一约束：同一租户下订单号唯一；带上 source_id 才能容纳 ql361 的红冲单/原单（同号两张）。
+        // COALESCE 让本系统手工单（source_id 为 NULL）仍按 0 参与唯一性判定。
+        safeCreateIndex("erp_sale_pre_order", "uk_pre_order_no_src",
+                        "tenant_id, order_no, COALESCE(source_id, 0)", true);
         safeCreateIndex("erp_sale_pre_order", "idx_pre_order_customer", "tenant_id, customer_id, order_date", false);
         safeCreateIndex("erp_sale_pre_order", "idx_pre_order_status", "tenant_id, status, order_date", false);
         safeCreateIndex("erp_sale_pre_order", "idx_pre_order_date", "tenant_id, order_date", false);

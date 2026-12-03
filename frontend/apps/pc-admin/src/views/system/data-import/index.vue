@@ -40,6 +40,10 @@
             <a-tag :color="syncServiceRunning ? 'green' : 'default'">
               {{ syncServiceRunning ? '外链同步：运行中' : '外链同步：已停止' }}
             </a-tag>
+            <!-- 正在跑的异步任务：一轮是否结束以引擎 job.status 为准（见 watchSyncJob） -->
+            <a-tag v-if="syncJobText" color="processing" style="margin-left: 8px">
+              {{ syncJobText }}
+            </a-tag>
             <a-button
               v-if="!syncServiceRunning"
               size="small"
@@ -50,9 +54,14 @@
             >
               启动同步
             </a-button>
+            <!--
+              有空闲/忙两种停止路径：
+                · 没有同步作业 → 直接停止，不弹确认（用户明确要求）；
+                · 有同步作业在跑 → 弹确认，避免误中断正在落库的同步。
+            -->
             <a-popconfirm
-              v-else
-              title="停止外链同步服务？正在跑的同步会被中断（已落库的数据不会丢）；同步配置与同步历史都会保留。"
+              v-else-if="engineHasActiveJob"
+              title="当前有同步正在执行，停止会中断它（已落库的数据不会丢）；同步配置与同步历史都会保留。确定停止？"
               ok-text="停止"
               cancel-text="取消"
               @confirm="stopEngine"
@@ -65,6 +74,15 @@
                 停止同步
               </a-button>
             </a-popconfirm>
+            <a-button
+              v-else
+              size="small"
+              danger
+              :loading="engineBusy"
+              @click="requestStop"
+            >
+              停止同步
+            </a-button>
             <!--
               速率**动态可调**（用户口径 2026-10-15：「可以动态么！」）：
               速率是看对方脸色调的 —— 嫌久就快一点、对方吃力就慢一点，
@@ -73,7 +91,7 @@
               ⚠️ 位置刻意放在启停按钮**之后**：它们是 v-if/v-else 成对的，
               中间插任何东西都会把配对打断（v-else 找不到相邻的 v-if，编译直接报错）。
             -->
-            <span style="margin-left: 8px; color: #8c8c8c">速率</span>
+            <span style="margin-left: 8px; color: var(--text-3)">速率</span>
             <a-input-number
               v-model:value="syncRps"
               :min="0.5"
@@ -161,7 +179,7 @@
             <a-badge
               v-if="deadLetterUnresolvedCount > 0"
               :count="deadLetterUnresolvedCount"
-              :number-style="{ backgroundColor: '#f5222d' }"
+              :number-style="{ backgroundColor: '#d93a3f' }"
               class="dead-letter-tab-badge"
             />
           </template>
@@ -279,8 +297,10 @@
                       size="small"
                       type="primary"
                       :loading="syncingId === selectedConfig.id"
-                      :disabled="selectedConfig.status !== 1 || !hasCredentials(selectedConfig)"
-                      :title="hasCredentials(selectedConfig) ? '' : '尚未配置同步账号与口令，填好之后才能同步'"
+                      :disabled="selectedConfig.status !== 1 || !hasCredentials(selectedConfig) || engineHasActiveJob"
+                      :title="engineHasActiveJob
+                        ? '引擎正在执行其它同步作业，请等待当前作业完成'
+                        : (hasCredentials(selectedConfig) ? '' : '尚未配置同步账号与口令，填好之后才能同步')"
                       @click="syncNow(selectedConfig)"
                     >
                       <template #icon>
@@ -296,8 +316,10 @@
                     <a-button
                       size="small"
                       :loading="updateAllBusy"
-                      :disabled="selectedConfig.status !== 1"
-                      title="更新所有已启用单据类型：补本地遗漏 + 增量拉新；不重灌历史（全量请用「重跑」）"
+                      :disabled="selectedConfig.status !== 1 || engineHasActiveJob"
+                      :title="engineHasActiveJob
+                        ? '引擎正在执行其它同步作业，请等待当前作业完成'
+                        : '更新所有已启用单据类型：补本地遗漏 + 增量拉新；不重灌历史（全量请用「重跑」）'"
                       @click="updateAll(selectedConfig)"
                     >
                       <template #icon>
@@ -790,8 +812,8 @@
                     <template v-if="column.key === 'records'">
                       <!-- 执行中：给"已同步 X / 源系统共 Y"的实时进度，而不是干等一个"执行中" -->
                       <span v-if="record.status === 'running'">
-                        {{ record.recordsSynced || 0 }}<span style="color: #8c8c8c"> / {{ record.sourceTotal || '?' }}</span>
-                        <span v-if="record.pagesFetched" style="color: #8c8c8c">（已 {{ record.pagesFetched }} 页）</span>
+                        {{ record.recordsSynced || 0 }}<span style="color: var(--text-3)"> / {{ record.sourceTotal || '?' }}</span>
+                        <span v-if="record.pagesFetched" style="color: var(--text-3)">（已 {{ record.pagesFetched }} 页）</span>
                       </span>
                       <!--
                         已跳过 = 跳过之前**核对过总数**（源报告 N 条 vs 已落库 M 条，一致），
@@ -805,8 +827,8 @@
                       </span>
                       <span v-else>
                         共{{ record.recordsTotal || 0 }}条，
-                        成功<span style="color: #52c41a">{{ record.recordsSynced || 0 }}</span>，
-                        失败<span style="color: #f5222d">{{ record.recordsFailed || 0 }}</span>
+                        成功<span style="color: var(--success-600)">{{ record.recordsSynced || 0 }}</span>，
+                        失败<span style="color: var(--danger-500)">{{ record.recordsFailed || 0 }}</span>
                         <!--
                           ⚠️ 这里**刻意不下"已全量"的结论**（2026-10-15 教训）：
                           源系统的 total 是**它自己报的**，不是事实。"源说 N、本地落 N" 只能证明
@@ -830,7 +852,7 @@
                       -->
                       <span
                         v-if="record.status === 'skipped' && record.errorMessage"
-                        style="color: #8c8c8c"
+                        style="color: var(--text-3)"
                       >{{ record.errorMessage }}</span>
                       <a-tooltip
                         v-else-if="record.errorMessage"
@@ -893,7 +915,7 @@
                       </a-space>
                       <span
                         v-else
-                        style="color: #8c8c8c"
+                        style="color: var(--text-3)"
                       >-</span>
                     </template>
                   </template>
@@ -1353,7 +1375,7 @@
 
 <script setup lang="ts">
 import ArVxeTable from '@/components/ArVxeTable/index.vue'
-import { ref, reactive, onMounted, computed, h } from 'vue'
+import { ref, reactive, onMounted, onUnmounted, computed, h } from 'vue'
 import { useRoute } from 'vue-router'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import PageTabs from '@/components/PageTabs/PageTabs.vue'
@@ -2209,6 +2231,104 @@ function hasCredentials(cfg: any): boolean {
 const syncServiceRunning = ref(false)
 /** 启停请求进行中（按钮 loading，避免连点） */
 const engineBusy = ref(false)
+/**
+ * 当前正在跑的同步配置。
+ *
+ * 引擎是**全局单飞**的：同一时刻只能有一个同步作业。之前页面只在点按钮的
+ * HTTP 请求期间置 loading，请求一返回（作业其实还在后台跑）按钮就恢复可点 ——
+ * 用户再点一次只会拿到「引擎正在执行其它同步作业」的报错。
+ * 这里轮询引擎的 active 列表，有作业时把「立即同步 / 更新全部」置灰。
+ */
+const engineActiveConfigs = ref<any[]>([])
+const engineHasActiveJob = computed(() => engineActiveConfigs.value.length > 0)
+let engineActiveTimer: ReturnType<typeof setInterval> | null = null
+
+async function loadEngineActive() {
+  try {
+    const res: any = await request.get('/v1/sync-config/engine/active')
+    engineActiveConfigs.value = Array.isArray(res) ? res : []
+  } catch {
+    // 查询失败不 disabling：这只是防重复点击的提示，不该因为接口抖动把按钮锁死
+    engineActiveConfigs.value = []
+  }
+}
+
+/**
+ * 当前正在跟踪的异步任务（「更新 / 更新全部」）。
+ *
+ * 一轮同步**结束的唯一判据**是引擎 job.status 从 running 变成终态
+ * （success / partial / failed），而不是「同步历史里有没有新行」——
+ * 增量没拉到新数据时本来就不会新增行。
+ */
+const syncJob = ref<any>(null)
+let syncJobTimer: ReturnType<typeof setInterval> | null = null
+
+function stopSyncJobWatch() {
+  if (syncJobTimer !== null) {
+    clearInterval(syncJobTimer)
+    syncJobTimer = null
+  }
+}
+
+const syncJobText = computed(() => {
+  const j = syncJob.value
+  if (!j || j.status !== 'running') return ''
+  const total = Array.isArray(j.billTypes) ? j.billTypes.length : 0
+  const done = j.progress ? Object.keys(j.progress).length : 0
+  if (total > 1) {
+    const cur = j.currentBillType ? `，当前 ${getBillTypeLabel(j.currentBillType)}` : ''
+    return `${j.label || '同步'}：已处理 ${done}/${total} 类${cur}`
+  }
+  const cur = j.currentBillType ? `（${getBillTypeLabel(j.currentBillType)}）` : ''
+  return `${j.label || '同步'}：正在执行${cur}`
+})
+
+/** 轮询引擎任务，直到 status 离开 running；完成时提示并刷新历史/配置。 */
+async function watchSyncJob(jobId: string, label: string) {
+  stopSyncJobWatch()
+  syncJob.value = { jobId, label, status: 'running', progress: {} }
+  let failures = 0
+  const poll = async () => {
+    try {
+      const res: any = await request.get(`/v1/sync-config/engine/jobs/${jobId}`)
+      const job = res?.job || res
+      if (!job || !job.status) {
+        failures += 1
+        if (failures >= 5) {
+          stopSyncJobWatch()
+          message.warning('无法查询同步任务状态，请稍后刷新「同步历史」查看结果')
+        }
+        return
+      }
+      failures = 0
+      syncJob.value = { ...syncJob.value, ...job, label }
+      if (job.status === 'running') return
+
+      stopSyncJobWatch()
+      if (job.status === 'success') {
+        message.success(`${label} 已完成`)
+      } else if (job.status === 'partial') {
+        message.warning(`${label} 已结束，但存在失败记录，请查看「同步历史」`)
+      } else if (job.status === 'skipped') {
+        message.warning(`${label} 未执行：${job.error || '引擎忙或没有可同步的类型'}`)
+      } else {
+        message.error(`${label} 失败：${job.error || '未知错误'}`)
+      }
+      await loadSyncHistory()
+      await loadConfigs()
+    } catch {
+      // 引擎重启 / 后端还没带上任务查询接口 / 网络抖动：
+      // 连续失败 5 次就停止轮询，避免进度标签永远转圈。
+      failures += 1
+      if (failures >= 5) {
+        stopSyncJobWatch()
+        message.warning('无法查询同步任务状态，请稍后刷新「同步历史」查看结果')
+      }
+    }
+  }
+  await poll()
+  syncJobTimer = setInterval(poll, 2000)
+}
 
 /** 查引擎状态。**不弹错** —— 引擎没起是正常状态（"已停止"），不该报错吓人 */
 async function loadEngineStatus() {
@@ -2352,7 +2472,7 @@ async function purgeAll() {
         content: h('div', [
           h('p', `租户 ${tid}：将删除 ${plan.totalRows || 0} 行（业务+基础资料+同步台账），`
             + '以及该租户已下载的全部商品图片文件。'),
-          h('p', { style: 'color: #f5222d' }, '此操作不可撤销；其它租户的数据不受影响。'),
+          h('p', { style: 'color: var(--danger-500)' }, '此操作不可撤销；其它租户的数据不受影响。'),
           h('pre', {
             style: 'max-height: 260px; overflow: auto; font-size: 12px; margin-top: 8px',
           }, detail || '（当前没有可清的数据）'),
@@ -2509,6 +2629,27 @@ function onPickPlatform(s: any) {
  * 引擎不在跑时后端直接返回成功（幂等），所以这里不用先查状态。
  * 停止走的是引擎的**优雅退出**（关调度器、断连接池），不是 kill。
  */
+/**
+ * 空闲态的「停止同步」入口：先实时确认一次引擎是否真的有作业。
+ *
+ * 按钮的 v-if 用的是 5 秒轮询结果，可能刚好在“轮询说空闲、实际刚起作业”
+ * 的窗口里；直接停会绕过确认。这里再查一次 active，有作业就补弹确认框。
+ */
+async function requestStop() {
+  await loadEngineActive()
+  if (!engineHasActiveJob.value) {
+    await stopEngine()
+    return
+  }
+  Modal.confirm({
+    title: '当前有同步正在执行',
+    content: '停止会中断正在跑的同步（已落库的数据不会丢）；同步配置与同步历史都会保留。确定停止？',
+    okText: '停止',
+    cancelText: '取消',
+    onOk: () => stopEngine(),
+  })
+}
+
 async function stopEngine() {
   engineBusy.value = true
   try {
@@ -2533,17 +2674,42 @@ async function stopEngine() {
  */
 async function updateAll(cfg: any) {
   if (!cfg) return
+  // 引擎全局单飞：已知有作业在跑就直接提示，不再发一次注定被拒的请求。
+  if (engineHasActiveJob.value) {
+    message.warning('引擎正在执行其它同步作业，请等待当前作业完成')
+    void loadEngineActive()
+    return
+  }
   updateAllBusy.value = true
   try {
     const res: any = await request.post(`/v1/sync-config/${cfg.id}/update-all`)
     if (res?.success === false) {
-      message.error(res?.message || '更新启动失败')
+      const text = res?.message || '更新启动失败'
+      if (String(text).includes('其它同步作业')) {
+        message.warning(text)
+        await loadEngineActive()
+      } else {
+        message.error(text)
+      }
       return
     }
     message.success(res?.message || '更新已启动：正在补本地遗漏并增量拉取新数据')
-    setTimeout(() => loadConfigs(), 15000)
+    // 作业在后台跑，HTTP 请求一返回按钮就会恢复；主动回读 active 让它保持置灰。
+    setTimeout(loadEngineActive, 800)
+    if (res?.jobId) {
+      // 以引擎 job.status 为唯一完成判据；完成时 watchSyncJob 会弹提示并刷新历史。
+      await watchSyncJob(res.jobId, '更新全部')
+    } else {
+      setTimeout(() => loadConfigs(), 15000)
+    }
   } catch (e: any) {
-    message.error(e?.message || '更新启动失败')
+    const text = e?.message || '更新启动失败'
+    if (String(text).includes('其它同步作业')) {
+      message.warning(text)
+      await loadEngineActive()
+    } else {
+      message.error(text)
+    }
   } finally {
     updateAllBusy.value = false
   }
@@ -2553,6 +2719,11 @@ async function syncNow(cfg: any) {
   // 双保险：按钮已置灰，这里再挡一次（例如列表数据还没刷新）
   if (!hasCredentials(cfg)) {
     message.warning('尚未配置同步账号与口令，请先在「同步配置」里填写并保存')
+    return
+  }
+  if (engineHasActiveJob.value) {
+    message.warning('引擎正在执行其它同步作业，请等待当前作业完成')
+    void loadEngineActive()
     return
   }
   // 同一时段多个租户跑**同一个外链平台**时，提示后起的那个（用户口径 2026-10-15）：
@@ -2593,11 +2764,24 @@ async function syncNow(cfg: any) {
           + '如需重拉请点该行的「重跑」。基础资料 24 小时内同步过的项也会自动跳过，'
           + '要强制刷新某一类请点该行「同步此项」')
       setTimeout(() => loadConfigs(), 3000)
+      setTimeout(loadEngineActive, 800)
     } else {
-      message.error(res?.message || '触发同步失败')
+      const text = res?.message || '触发同步失败'
+      if (String(text).includes('其它同步作业')) {
+        message.warning(text)
+        await loadEngineActive()
+      } else {
+        message.error(text)
+      }
     }
   } catch (e: any) {
-    message.error(e?.message || '触发同步失败')
+    const text = e?.message || '触发同步失败'
+    if (String(text).includes('其它同步作业')) {
+      message.warning(text)
+      await loadEngineActive()
+    } else {
+      message.error(text)
+    }
   } finally {
     syncingId.value = null
   }
@@ -2871,22 +3055,42 @@ async function retryHistoryRow(record: any) {
 async function updateBillType(record: any) {
   const configId = record?.configId || selectedHistoryConfig.value?.id
   if (!configId) return
+  if (engineHasActiveJob.value) {
+    message.warning('引擎正在执行其它同步作业，请等待当前作业完成')
+    void loadEngineActive()
+    return
+  }
+  const label = `「${getBillTypeLabel(record.billType)}」更新`
   updateBusyId.value = record.id
   try {
     const res: any = await request.post(
       `/v1/sync-config/${configId}/update?billType=${encodeURIComponent(record.billType)}`)
     if (res?.success === false) {
-      message.error(res?.message || '更新失败')
+      const text = res?.message || '更新失败'
+      if (String(text).includes('其它同步作业')) {
+        message.warning(text)
+        await loadEngineActive()
+      } else {
+        message.error(text)
+      }
       return
     }
     // 接口是**异步**的（本地补齐 20 万行要 1~2 分钟，不能同步返回）：
-    // 立即返回 jobId，后台先补漏再增量拉新。这里只提示"已启动"，稍后刷新历史。
-    message.success(
-      `「${getBillTypeLabel(record.billType)}」更新已启动：`
-      + '正在补本地遗漏，随后增量拉取新数据；稍后刷新查看')
-    setTimeout(() => loadSyncHistory(), 15000)
+    // 立即返回 jobId，后台先补漏再增量拉新。
+    message.success(`${label}已启动：正在补本地遗漏，随后增量拉取新数据`)
+    if (res?.jobId) {
+      await watchSyncJob(res.jobId, label)
+    } else {
+      setTimeout(() => loadSyncHistory(), 15000)
+    }
   } catch (e: any) {
-    message.error(e?.message || '更新失败')
+    const text = e?.message || '更新失败'
+    if (String(text).includes('其它同步作业')) {
+      message.warning(text)
+      await loadEngineActive()
+    } else {
+      message.error(text)
+    }
   } finally {
     updateBusyId.value = null
   }
@@ -3140,6 +3344,17 @@ onMounted(async () => {
   // 死信也要在挂载时取一次：它是「异常单据」tab 的**角标**，
   // 不取的话用户在别的 tab 上就看不到「有东西失败着」。
   await loadDeadLetters()
+  // 引擎全局单飞：轮询 active 列表，有作业在跑时禁用重复触发按钮。
+  await loadEngineActive()
+  engineActiveTimer = setInterval(loadEngineActive, 5000)
+})
+
+onUnmounted(() => {
+  if (engineActiveTimer !== null) {
+    clearInterval(engineActiveTimer)
+    engineActiveTimer = null
+  }
+  stopSyncJobWatch()
 })
 </script>
 
@@ -3161,7 +3376,7 @@ onMounted(async () => {
 .sidebar {
   width: 240px;
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--surface-sunken);
 }
 
@@ -3187,7 +3402,7 @@ onMounted(async () => {
 .detail-panel {
   flex: 1;
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 20px;
   background: var(--surface);
 }
@@ -3301,7 +3516,7 @@ onMounted(async () => {
   word-break: break-all;
   background: var(--surface-sunken);
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .dead-letter-fingerprint {
   font-family: Consolas, Menlo, monospace;

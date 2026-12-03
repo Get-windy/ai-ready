@@ -388,6 +388,32 @@ public class SyncEngineLauncher {
     }
 
     /**
+     * 查询引擎侧异步任务状态（`GET /api/sync/job/{jobId}`）。
+     *
+     * <p>「更新 / 更新全部」接口只返回 jobId，真正的执行在引擎后台。前端要靠这个
+     * 判断**一轮同步是否结束**：status 从 running 变成 success / partial / failed，
+     * 同时 progress 里能看到已处理到第几类单据。</p>
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> getJob(String jobId) {
+        try {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(apiUrl + "/api/sync/job/" + jobId))
+                    .timeout(Duration.ofSeconds(5))
+                    .GET()
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) {
+                return Map.of("success", false, "message", "任务不存在或引擎不可用");
+            }
+            return objectMapper.readValue(response.body(), Map.class);
+        } catch (Exception e) {
+            log.warn("查询同步任务失败: {}", e.getMessage());
+            return Map.of("success", false, "message", "查询同步任务失败：" + e.getMessage());
+        }
+    }
+
+    /**
      * 回读引擎的**运行期状态**（当前速率 / 是否已暂停）；读不到返回 {@code null}。
      *
      * <p>为什么必须有：页面上的「速率」输入框与「暂停/继续」按钮原先都写死初值、

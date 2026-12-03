@@ -35,6 +35,40 @@ DetailRule = Tuple[str, List[str], Optional[str]]
 
 
 # ========================================================================
+# 人员姓名别名（离职员工 → 当前接手人）
+# ========================================================================
+# 用户口径（2026-12-03）：「刘睿、盛剑是以前离职的员工，后面都应该改名成其他人员了」。
+# ql361 的历史单据把经手人/记账人固化成离职员工姓名；增量同步再次拉到这些单时
+# 会覆盖本地已改正的数据，所以映射阶段统一改写到接手人。
+# 判定依据：两人名下客户的 biz_party.default_handler_name 全部已是「杨生淮」。
+EMPLOYEE_NAME_ALIASES: Dict[str, str] = {
+    "刘睿": "杨生淮",
+    "盛剑": "杨生淮",
+}
+# 需要套用别名的**人员来源字段**与**人员目标列**。
+# ⚠️ `dutyofficer` / `contactor` 是**客户联系人**，不属于员工，不能套用；
+#    `cfullname` 在 821/822 期初单里表示往来单位名称，也不能套用 —— 所以
+#    必须同时校验目标列是人员列，而不是只看源字段。
+_PERSON_SOURCE_FIELDS = {
+    "cfullname", "postorfullname", "creatorfullname", "auditorfullname",
+}
+_PERSON_TARGET_COLUMNS = {
+    "salesman_name", "sales_person_name", "handler_name", "purchaser_name",
+    "buyer_name", "bookkeeper_name", "poster_name", "creator_name",
+    "create_by_name", "auditor_name", "approved_by_name",
+}
+
+
+def alias_person_name(src_field: str, target_col: str, value: Any) -> Any:
+    """把离职员工的历史姓名改写成当前接手人（仅内部人员字段 → 人员列）"""
+    if (src_field not in _PERSON_SOURCE_FIELDS
+            or target_col not in _PERSON_TARGET_COLUMNS
+            or not isinstance(value, str)):
+        return value
+    return EMPLOYEE_NAME_ALIASES.get(value.strip(), value)
+
+
+# ========================================================================
 # 字段值转换函数
 # ========================================================================
 
@@ -320,7 +354,22 @@ COMMON_HEADER_FIELDS: List[HeaderRule] = [
     # ── 人员 / 部门 ──
     # bfullname 实测为**部门**（如 '管理部'），早期误映射为 salesman_name
     ("bfullname",           ["dept_name", "department_name"], "to_str"),
-    ("dutyofficer",         ["salesman_name", "sales_person_name"], "to_str"),
+    # ★ 经手人 = `cfullname`（我方业务员/经办人），**不是** `dutyofficer`。
+    #   2026-12-03 实测（601/604/801/807）：`dutyofficer` 与 `contactor` 同值
+    #   （张竑/刘燕/米静…，即**客户/供应商的联系人**），`cfullname` 才是我方
+    #   业务员（杨生淮/高晓丽/尤立勇…，与 903 费用单「经手人」口径一致）。
+    #   旧映射把 `dutyofficer` 落到 salesman_name ⇒ 外链同步的销售订单
+    #   「经手人 = 客户联系人」（2026-12-03 用户实报）。
+    #   目标列名因表而异：订单 salesman_name / 出库与收款 sales_person_name /
+    #   退货·换货·预收·费用 handler_name / 采购 purchaser_name。
+    #   （821/822 期初单、508 费用分摊里 `cfullname` 另有含义，由各自的
+    #     BILL_TYPE_HEADER_OVERRIDES 覆盖，不受本行影响。）
+    ("cfullname",           ["salesman_name", "sales_person_name", "handler_name",
+                             "purchaser_name", "buyer_name"], "to_str"),
+    # `dutyofficer` 是**对方联系人**：作为 `contact_name` 的兜底，必须排在
+    # `contactor` **之前** —— 有 `contactor` 时以它为准（603 实测两者可能不同：
+    # dutyofficer=赵蒙、contactor=赵娜，页面选的是赵娜）。
+    ("dutyofficer",         ["contact_name"], "to_str"),
     ("creatorfullname",     ["creator_name", "create_by_name"], "to_str"),
     ("postorfullname",      ["bookkeeper_name", "poster_name"], "to_str"),
     ("postdate",            ["bookkeeping_time", "poster_time"], "to_datetime"),
@@ -627,7 +676,10 @@ BILL_TYPE_HEADER_OVERRIDES: Dict[str, List[HeaderRule]] = {
         ("postdate",         ["account_time"],     "to_datetime"),
         ("totalmoney",       ["total_amount"],     "to_float"),
         ("cid",              ["supplier_id"],      "to_int"),
-        ("cfullname",        ["supplier_name"],    "to_str"),
+        # ⚠️ 源侧 `cfullname` 是**经手人**（实测 '高晓丽'），不是供应商名；
+        #    508 的源数据根本没有供应商名称（dfullname 为空、cid 只是 id）。
+        #    旧映射把它写进 supplier_name，等于把业务员当成供应商。
+        #    经手人由通用规则落到 erp_cost_sharing.handler_name。
         ("bfullname",        ["department_name"],  "to_str"),
         ("creatorfullname",  ["create_by_name"],   "to_str"),
         ("postorfullname",   ["bookkeeper_name"],  "to_str"),
@@ -957,7 +1009,7 @@ def map_ql361_to_ai_ready(bill_type: str, record: Dict[str, Any]) -> Optional[Di
         if value is None:
             continue
         for col in targets:
-            data[col] = value
+            data[col] = alias_person_name(ql361_field, col, value)
 
     return {
         "table": target_table,
@@ -1091,7 +1143,7 @@ def map_with_db_rules(record: Dict[str, Any],
             value = transform_value(raw, conv)
         if value is None:
             continue
-        data[tgt_col] = value
+        data[tgt_col] = alias_person_name(src_field, tgt_col, value)
     return {"table": target_table, "data": data}
 
 
