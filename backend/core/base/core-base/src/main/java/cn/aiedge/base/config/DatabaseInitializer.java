@@ -9,8 +9,6 @@ import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
-import java.util.Arrays;
-
 /**
  * 数据库初始化器
  * 应用启动时自动检查并创建基础表
