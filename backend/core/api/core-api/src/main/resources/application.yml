@@ -44,6 +44,11 @@ spring:
     table: flyway_schema_history
     # 确保 SQL 文件以 UTF-8 编码读取
     encoding: UTF-8
+    # 关闭占位符替换：V6.17.0 插入的是代码生成模板数据，其中 ${package}/${className}
+    # 等是模板字面量，不是 Flyway 占位符。本项目未定义任何 placeholders，开启替换会让
+    # 空库首启直接失败（No value provided for placeholder: ${package}）。
+    # 已建好的库不会重跑该迁移，所以这个坑只在首次部署时暴露。
+    placeholder-replacement: false
 
 # Sa-Token 配置
 sa-token:

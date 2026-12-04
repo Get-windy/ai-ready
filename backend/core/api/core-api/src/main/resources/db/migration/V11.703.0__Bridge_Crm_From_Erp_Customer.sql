@@ -17,7 +17,7 @@
 -- 1) 先关联已有同编码记录（保留 CRM 自己的客户等级/备注等过程字段）
 UPDATE crm_customer c
 SET md_partner_id = p.id,
-    update_time = now()
+    updated_at = now()
 FROM biz_party p
 WHERE p.deleted = 0
   AND p.party_type = 1

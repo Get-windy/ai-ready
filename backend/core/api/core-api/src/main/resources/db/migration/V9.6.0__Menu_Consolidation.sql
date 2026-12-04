@@ -216,9 +216,13 @@ DELETE FROM sys_menu WHERE id IN (60004, 60009, 60016, 60017);
 --   AND parent_id NOT IN (SELECT id FROM sys_menu WHERE deleted = 0);
 
 -- ============================================================
--- Flyway 历史记录
+-- Flyway 历史记录段已移除（与 V6.21.0 同类缺陷）
 -- ============================================================
-INSERT INTO flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, installed_on, execution_time, success)
-SELECT COALESCE(MAX(installed_rank), 0) + 1, '9.6.0', 'Menu Consolidation', 'SQL', 'V9.6.0__Menu_Consolidation.sql', NULL, 'manual', CURRENT_TIMESTAMP, 0, true
-FROM flyway_schema_history
-WHERE NOT EXISTS (SELECT 1 FROM flyway_schema_history WHERE version = '9.6.0');
+-- 原段落在此 INSERT 本版本(9.6.0)的历史记录。空库首启时 WHERE NOT EXISTS 成立
+-- ⇒ 真的插入，而 Flyway 执行完本迁移后自己也要写 9.6.0 记录，两个连接互等：
+--   一个 idle in transaction 等客户端，一个 active 等 transactionid 锁，
+-- Java 主线程阻塞在后者的 INSERT 上 ⇒ 死锁，迁移永远停在这里。
+-- 已有记录的库因 NOT EXISTS 跳过插入，所以只在首次部署暴露。
+-- Flyway 自己会记录每个迁移，不需要迁移代劳。
+-- ⚠️ 本修改改变 checksum：已执行过 9.6.0 的环境需 flyway repair
+--    （dev 已配 repair-on-migrate: true；生产空库首启无记录，不受影响）。

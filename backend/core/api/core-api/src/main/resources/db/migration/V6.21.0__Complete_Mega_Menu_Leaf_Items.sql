@@ -276,32 +276,16 @@ UPDATE sys_menu SET display_mode = 1, list_path = 'wms/check', tag_label = '历�
 UPDATE sys_menu SET display_mode = 1, list_path = 'mall/user-audit', tag_label = '历史', update_time = CURRENT_TIMESTAMP WHERE menu_code = 'mall:user-audit' AND deleted = 0;
 
 -- ============================================================
--- Part 3: 更新 flyway_schema_history 记录
+-- Part 3 已移除：迁移不得自行写 flyway_schema_history
 -- ============================================================
-INSERT INTO flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, installed_on, execution_time, success)
-SELECT COALESCE(MAX(installed_rank), 0) + 1, '6.21.0', 'Complete Mega Menu Leaf Items', 'SQL', 'V6.21.0__Complete_Mega_Menu_Leaf_Items.sql', NULL, 'manual', CURRENT_TIMESTAMP, 0, true
-FROM flyway_schema_history
-WHERE NOT EXISTS (SELECT 1 FROM flyway_schema_history WHERE version = '6.21.0');
-
--- 同时补齐中间缺失的 flyway 记录
--- ⚠️ 2026-10-11 修复（本语句自身缺陷，非探针环境问题）：原来的 `COALESCE(MAX(installed_rank),0)+1`
---    写在 `FROM (VALUES ...) AS v` 之上，而 v 里没有 installed_rank 列 ⇒ PostgreSQL 报
---    `column "installed_rank" does not exist`（列无法解析）。改为标量子查询取当前最大 rank。
-INSERT INTO flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, installed_on, execution_time, success)
---    （另外必须带 row_number()：VALUES 有多行，若只用「最大 rank + 1」会算出同一个 rank，
---      多行撞 flyway_schema_history 主键。）
-SELECT (SELECT COALESCE(MAX(installed_rank), 0) FROM flyway_schema_history)
-         + row_number() OVER (ORDER BY v.ver),
-       v.ver, v.descr, 'SQL', v.script, NULL, 'manual', CURRENT_TIMESTAMP, 0, true
-FROM (VALUES
-  ('6.11.0', 'Fix Business Metric Id And Print Chain Item', 'V6.11.0__Fix_Business_Metric_Id_And_Print_Chain_Item.sql'),
-  ('6.12.0', 'Mega Menu Schema Extension', 'V6.12.0__Mega_Menu_Schema_Extension.sql'),
-  ('6.13.0', 'Mega Menu Seed Data', 'V6.13.0__Mega_Menu_Seed_Data.sql'),
-  ('6.14.0', 'Complete Admin Management Tables', 'V6.14.0__Complete_Admin_Management_Tables.sql'),
-  ('6.15.0', 'Fix System Menu Component Paths', 'V6.15.0__Fix_System_Menu_Component_Paths.sql'),
-  ('6.17.0', 'Create Tenant Package Quota Template Tables', 'V6.17.0__Create_Tenant_Package_Quota_Template_Tables.sql'),
-  ('6.18.0', 'Create Audit Log Table', 'V6.18.0__Create_Audit_Log_Table.sql'),
-  ('6.19.0', 'Create Alert Rule Table', 'V6.19.0__Create_Alert_Rule_Table.sql'),
-  ('6.20.0', 'Create Report Schedule Tables', 'V6.20.0__Create_Report_Schedule_Tables.sql')
-) AS v(ver, descr, script)
-WHERE NOT EXISTS (SELECT 1 FROM flyway_schema_history WHERE version = v.ver);
+-- 原 Part 3 在此 INSERT 本版本(6.21.0)以及 6.11.0~6.20.0 的历史记录。
+-- 空库首启时 WHERE NOT EXISTS 成立 ⇒ 真的插入；而 Flyway 执行完本迁移后
+-- 自己也要写 6.21.0 记录，于是两个连接互等：
+--   连接A idle in transaction（等客户端发下一条命令）
+--   连接B active，wait_event=transactionid（等连接A的事务结束）
+-- 而 Java 主线程正阻塞在连接B 上 ⇒ 死锁，backend 永远起不来。
+-- 已建好的库因记录已存在、NOT EXISTS 跳过插入，所以这个坑只在首次部署暴露。
+--
+-- Flyway 自己会记录每个迁移；历史漂移应走 flyway repair，不该由迁移代劳。
+-- ⚠️ 本次修改改变了本文件 checksum：已执行过 6.21.0 的环境需要 flyway repair
+--    （dev profile 已配 repair-on-migrate: true，会自动处理；生产空库首启无记录，不受影响）。

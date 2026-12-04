@@ -6,6 +6,18 @@ server:
   shutdown: graceful
 
 spring:
+  # 与 dev/local 保持一致。缺了这几项，生产会因 classpath 里的 gateway 依赖
+  # 把 web 应用类型推断成 reactive，且 GatewayRedisAutoConfiguration 需要一个
+  # 并不存在的 ConfigurationService bean ⇒ APPLICATION FAILED TO START（已实测）。
+  main:
+    allow-bean-definition-overriding: true
+    web-application-type: servlet
+    allow-circular-references: true
+  autoconfigure:
+    exclude:
+      - org.springframework.cloud.gateway.config.GatewayRedisAutoConfiguration
+      - org.springframework.cloud.gateway.config.GatewayMetricsAutoConfiguration
+      - org.optaplanner.spring.boot.autoconfigure.OptaPlannerAutoConfiguration
   lifecycle:
     # 与 server.shutdown=graceful 配套：优雅停机最长等待时间
     timeout-per-shutdown-phase: 30s

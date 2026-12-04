@@ -49,6 +49,13 @@
 --      业务写入由租户拦截器补 tenant_id；若发现 NULL 行应先回填再依赖本索引。
 -- =============================================================================
 
+-- ── 0. 兼容历史：补 tenant_id ─────────────────────────────────────────────────
+--   建表迁移（V9.12.0）没有给 serial_number / batch_number 带 tenant_id，
+--   空库首启到此会因 `column "tenant_id" does not exist` 直接失败（生产已实测）。
+--   这里先补列再建租户级唯一索引；IF EXISTS/IF NOT EXISTS 保证幂等，已补过的库无副作用。
+ALTER TABLE IF EXISTS public.serial_number ADD COLUMN IF NOT EXISTS tenant_id BIGINT;
+ALTER TABLE IF EXISTS public.batch_number  ADD COLUMN IF NOT EXISTS tenant_id BIGINT;
+
 -- ── 1. serial_number ──────────────────────────────────────────────────────────
 DROP INDEX IF EXISTS public.uk_serial_number_serial_no;
 
