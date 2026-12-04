@@ -27,6 +27,22 @@ export interface TenantInfo {
   updateTime?: string
 }
 
+/** 租户硬删除任务（冷静期 / 执行中 / 失败） */
+export interface DeletionJobInfo {
+  id: number
+  tenantId: number
+  tenantName: string
+  tenantCode: string
+  status: 'pending' | 'running' | 'failed'
+  /** 冷静期结束时间；到期后才开始释放数据 */
+  executeAfter: string
+  tablesDone?: number
+  rowsDeleted?: number
+  attempts?: number
+  errorMessage?: string | null
+  createTime?: string
+}
+
 /** 租户查询参数 */
 export interface TenantQuery {
   tenantName?: string
@@ -69,14 +85,45 @@ export const tenantApi = {
     return request.put(`/tenant/${id}`, data)
   },
 
-  /** 删除租户 */
-  delete(id: number): Promise<ApiResponse<boolean>> {
-    return request.delete(`/tenant/${id}`)
+  /**
+   * 删除租户。
+   * @param mode soft=数据保留（可恢复）；hard=不保留（后台异步释放全部租户数据）
+   */
+  delete(id: number, mode: 'soft' | 'hard' = 'soft'): Promise<ApiResponse<{ mode: string; jobId?: number }>> {
+    return request.delete(`/tenant/${id}`, { params: { mode } })
   },
 
   /** 批量删除租户 */
-  batchDelete(ids: number[]): Promise<ApiResponse<boolean>> {
-    return request.delete('/tenant/batch', { data: ids })
+  batchDelete(ids: number[], mode: 'soft' | 'hard' = 'soft'): Promise<ApiResponse<{ mode: string; jobIds?: number[] }>> {
+    return request.delete('/tenant/batch', { data: ids, params: { mode } })
+  },
+
+  /** 查询租户硬删除任务进度 */
+  deletionJob(id: number): Promise<ApiResponse<{
+    id: number
+    status: 'pending' | 'running' | 'done' | 'failed' | 'cancelled'
+    executeAfter?: string
+    tablesDone?: number
+    tablesTotal?: number
+    rowsDeleted?: number
+    errorMessage?: string | null
+  } | null>> {
+    return request.get(`/tenant/${id}/deletion-job`)
+  },
+
+  /** 待清理租户（冷静期等待中 / 执行中 / 失败） */
+  listDeletionJobs(): Promise<ApiResponse<DeletionJobInfo[]>> {
+    return request.get('/tenant/deletion-jobs')
+  },
+
+  /** 冷静期内取消硬删除并恢复租户 */
+  cancelDeletion(id: number): Promise<ApiResponse<boolean>> {
+    return request.post(`/tenant/${id}/deletion-job/cancel`)
+  },
+
+  /** 跳过冷静期，立即释放租户数据 */
+  executeDeletionNow(id: number): Promise<ApiResponse<boolean>> {
+    return request.post(`/tenant/${id}/deletion-job/execute-now`)
   },
 
   /** 更新租户状态（后端是 @PatchMapping，此前用 PUT → 405 Method Not Allowed） */

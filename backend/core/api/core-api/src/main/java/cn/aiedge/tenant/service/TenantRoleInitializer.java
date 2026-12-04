@@ -8,12 +8,16 @@ import cn.aiedge.base.mapper.SysRoleMapper;
 import cn.aiedge.base.mapper.SysRolePermissionMapper;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.module.model.PlatformModules;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -76,6 +80,8 @@ public class TenantRoleInitializer {
     private final SysRoleMapper sysRoleMapper;
     private final SysRolePermissionMapper sysRolePermissionMapper;
     private final SysRoleBillTypeMapper sysRoleBillTypeMapper;
+    /** 批量写 sys_role_permission 用（逐条 mapper.insert 在大权限量下太慢）。 */
+    private final JdbcTemplate jdbcTemplate;
 
     /**
      * 为新租户初始化一套租户级预置角色（幂等：已存在的 role_code 跳过，不重复建、不覆盖改）。
@@ -199,14 +205,18 @@ public class TenantRoleInitializer {
         if (permissionIds == null || permissionIds.isEmpty()) {
             return 0;
         }
+        // 批量插入（JDBC batch）：逐条 mapper.insert 在「17 角色 × 每角色几十~几百权限」时
+        // 会累积到十几秒（实测租户审批 30s 的大头）。sys_role_permission.id 无默认值，
+        // 显式用 MyBatis-Plus 的雪花 IdWorker 生成，与其余实体口径一致。
+        Timestamp now = Timestamp.valueOf(LocalDateTime.now());
+        List<Object[]> batch = new ArrayList<>(permissionIds.size());
         for (Long permissionId : permissionIds) {
-            SysRolePermission rp = new SysRolePermission();
-            rp.setRoleId(targetRoleId);
-            rp.setPermissionId(permissionId);
-            rp.setTenantId(tenantId);
-            rp.setCreateTime(LocalDateTime.now());
-            sysRolePermissionMapper.insert(rp);
+            batch.add(new Object[]{IdWorker.getId(), targetRoleId, permissionId, tenantId, now});
         }
+        jdbcTemplate.batchUpdate(
+                "INSERT INTO sys_role_permission (id, role_id, permission_id, tenant_id, create_time) "
+                        + "VALUES (?, ?, ?, ?, ?)",
+                batch);
         return permissionIds.size();
     }
 

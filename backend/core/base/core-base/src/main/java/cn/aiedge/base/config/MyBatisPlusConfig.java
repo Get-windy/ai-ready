@@ -89,6 +89,10 @@ public class MyBatisPlusConfig {
         // 与 sys_menu / sys_permission / sys_role_permission 同性质、同处置。
         "sys_module_permission",
         "sys_user_tenant",        // 用户租户关联表（登录时按用户名跨租户找账号，需要无过滤）
+        // 租户硬删除任务表（V11.733.0）：**无 tenant_id 列**，按 tenant_id 显式读写。
+        // 不忽略时：SELECT/INSERT 都会被注入不存在的 tenant_id 列 ⇒ SQL 报错，
+        // 且异常发生在事务里会让整个「提交删除任务」回滚（2026-12-04 新表，建表即登记）。
+        "sys_tenant_deletion_job",
         // 外链同步的**字段映射规则**（2026-09-29）：它是**同步平台级、全租户通用**的，
         // 通用记录行上 tenant_id 恒为 0（表里 `source_config_id = 0` 表示"该平台通用"）。
         // 不忽略时：页面按 (configId, billType) 查会被注入 `AND tenant_id = <会话租户>`

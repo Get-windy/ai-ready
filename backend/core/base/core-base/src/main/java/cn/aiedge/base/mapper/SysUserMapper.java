@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.annotation.InterceptorIgnore;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
 
@@ -45,6 +46,45 @@ public interface SysUserMapper extends BaseMapper<SysUser> {
     @InterceptorIgnore(tenantLine = "true", dataPermission = "true")
     @Select("SELECT * FROM sys_user WHERE id = #{userId} AND deleted = 0")
     SysUser selectByIdIgnoreTenant(@Param("userId") Long userId);
+
+    /**
+     * 租户审批通过时启用该租户的管理员账号，忽略租户拦截器。
+     *
+     * <p><b>为什么必须忽略</b>（2026-12-04 实踩）：审批由平台侧已登录账号发起，
+     * 此时会话租户是**审批人自己的租户**，而被启用的管理员属于**刚注册的新租户**。
+     * 普通 {@code selectById} 会被注入 {@code AND tenant_id = <审批人租户>} ⇒ 查不到人、
+     * 整段启用逻辑被静默跳过；即便查到，{@code updateById} 同样会被过滤成更新 0 行。
+     * 表现为「审批通过、密码正确，但登录报用户已禁用」。</p>
+     *
+     * <p>写面收窄到「只改一条账号的启用状态与租户管理员标记」，不暴露通用的跨租户更新能力。
+     * 仅限租户开通流程（{@code TenantRegistrationService#approve}）调用。</p>
+     */
+    @InterceptorIgnore(tenantLine = "true", dataPermission = "true")
+    @Update("UPDATE sys_user SET status = 1, is_tenant_admin = TRUE, update_time = now() "
+            + "WHERE id = #{userId} AND deleted = 0")
+    int enableTenantAdminIgnoreTenant(@Param("userId") Long userId);
+
+    /**
+     * 租户注册被驳回时逻辑删除其管理员账号，忽略租户拦截器。
+     *
+     * <p>与 {@link #enableTenantAdminIgnoreTenant} 同理：驳回同样发生在审批人的租户上下文里，
+     * 普通 {@code deleteById} 会被过滤成 0 行，导致账号残留 —— 用户名仍占着全局唯一，
+     * 该企业用同一用户名重新注册会一直报「已被占用」。</p>
+     */
+    @InterceptorIgnore(tenantLine = "true", dataPermission = "true")
+    @Update("UPDATE sys_user SET deleted = 1, update_time = now() WHERE id = #{userId} AND deleted = 0")
+    int logicDeleteByIdIgnoreTenant(@Param("userId") Long userId);
+
+    /**
+     * 软删除租户时停用该租户下的全部账号，忽略租户拦截器。
+     *
+     * <p>调用场景与 {@link #enableTenantAdminIgnoreTenant} 相同：平台管理员在**自己的**
+     * 租户上下文里操作**别的**租户。普通更新会被注入 {@code tenant_id = 审批人租户} ⇒ 0 行。
+     * 保留账号数据（只置 status=0），符合「软删除 = 数据保留」的语义。</p>
+     */
+    @InterceptorIgnore(tenantLine = "true", dataPermission = "true")
+    @Update("UPDATE sys_user SET status = 0, update_time = now() WHERE tenant_id = #{tenantId} AND deleted = 0")
+    int disableByTenantIgnoreTenant(@Param("tenantId") Long tenantId);
 
     /**
      * 根据手机号查询用户

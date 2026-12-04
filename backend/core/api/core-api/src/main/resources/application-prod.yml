@@ -75,10 +75,10 @@ app:
   # 调试台是「用户输入什么、服务端就往哪发请求」的唯一出站入口，生产必须关闭。
   api-test:
     enabled: false
-  # 新库首次初始化时 admin 的初始口令。生产**不提供默认值**：
-  # 未注入 APP_INIT_ADMIN_PASSWORD 且需要创建默认管理员时，启动直接失败（fail-fast）。
-  init:
-    admin-password: ${APP_INIT_ADMIN_PASSWORD:}
+  # ⛔ 空库初始管理员口令固定为 admin123（见 DatabaseInitializer.DEFAULT_INIT_ADMIN_PASSWORD），
+  #    不再由本配置控制。2026-12-04 实际事故：用部署环境里的随机 APP_INIT_ADMIN_PASSWORD
+  #    覆盖空库口令，导致初始化后没有人知道口令、超级管理员无法登录。
+  #    请勿重新接回 `app.init.admin-password`；首次登录后由管理员自行改密。
 
 # ── 接口限流 ──
 # RateLimitInterceptor 用 matchIfMissing=false，即「不配就是不启用」。
@@ -99,6 +99,14 @@ springdoc:
 # compose 未部署 Elasticsearch：关闭它的健康检查，否则 actuator/health 恒 503、容器
 # 显示 unhealthy（功能其实正常）。环境变量 MANAGEMENT_HEALTH_ELASTICSEARCH_ENABLED
 # 可覆盖；这里给源码默认值，确保换部署方式也不会再踩。
+# 单体应用，不需要服务发现：禁用 Eureka 客户端。否则会反复尝试连接不存在的
+# Eureka server（日志刷 WARN/ERROR，启动与首次请求都可能被拖慢）。dev 早已禁用，prod 漏了。
+eureka:
+  client:
+    enabled: false
+    register-with-eureka: false
+    fetch-registry: false
+
 management:
   health:
     elasticsearch:

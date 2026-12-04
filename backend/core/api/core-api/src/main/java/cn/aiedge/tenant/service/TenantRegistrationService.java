@@ -206,12 +206,17 @@ public class TenantRegistrationService {
         tenantMapper.updateById(tenant);
 
         // 2. 启用管理员用户并标记为租户管理员
+        //    ⚠️ 必须走 IgnoreTenant 的 Mapper 方法（2026-12-04 实踩）：审批发生在审批人自己的
+        //       租户上下文里（超管回退到 tenant 1），普通 selectById 会被注入该租户条件，查不到
+        //       新租户的管理员 ⇒ 整段被静默跳过；updateById 同样会被过滤成 0 行。
+        //       表现为「租户已通过、密码正确，登录仍报用户已禁用」。
         if (tenant.getAdminUserId() != null) {
-            SysUser admin = sysUserMapper.selectById(tenant.getAdminUserId());
+            SysUser admin = sysUserMapper.selectByIdIgnoreTenant(tenant.getAdminUserId());
             if (admin != null) {
-                admin.setStatus(1);
-                admin.setIsTenantAdmin(true);
-                sysUserMapper.updateById(admin);
+                sysUserMapper.enableTenantAdminIgnoreTenant(admin.getId());
+            } else {
+                log.error("租户审批后未找到管理员账号：tenantId={}, adminUserId={}",
+                        tenantId, tenant.getAdminUserId());
             }
         }
 
@@ -307,9 +312,10 @@ public class TenantRegistrationService {
         tenant.setRemark(dto.reason());
         tenantMapper.updateById(tenant);
 
-        // 删除关联的管理员用户
+        // 删除关联的管理员用户（同样必须忽略租户：驳回发生在审批人的租户上下文里，
+        // 普通 deleteById 会被过滤成 0 行，账号残留会导致该用户名永远报「已被占用」）
         if (tenant.getAdminUserId() != null) {
-            sysUserMapper.deleteById(tenant.getAdminUserId());
+            sysUserMapper.logicDeleteByIdIgnoreTenant(tenant.getAdminUserId());
             // 删除用户-租户关联
             sysUserTenantMapper.delete(
                     new LambdaQueryWrapper<SysUserTenant>()

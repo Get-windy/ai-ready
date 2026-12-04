@@ -23,16 +23,17 @@ public class DatabaseInitializer implements CommandLineRunner {
     private final JdbcTemplate jdbcTemplate;
 
     /**
-     * 新库初始化时的 admin 初始口令。
-     * 生产环境必须通过环境变量 APP_INIT_ADMIN_PASSWORD 注入，并使用强口令；
-     * 首次登录后应立即在「用户管理」中改密（此值只在空库首次建表时使用一次）。
+     * 空库首次初始化时的超级管理员口令：固定 {@code admin123}。
      *
-     * <p>⚠️ 2026-11-15：生产 profile 下**不再有 admin123 兜底**。口令为空且确实需要
-     * 创建默认管理员时直接抛错终止启动，避免“部署忘配环境变量 ⇒ 公网弱口令后门”。
-     * 非生产保留 admin123 兜底，方便本地/测试空库起服。</p>
+     * <p><b>⛔ 为什么必须固定，绝不能改成环境变量或随机串</b>（2026-12-04 实际事故）：
+     * 部署环境里可能配了 {@code APP_INIT_ADMIN_PASSWORD} 之类的随机值。若拿它覆盖空库初始口令，
+     * 初始化完成后没有人知道这个口令 ⇒ <b>超级管理员直接无法登录</b>，只能进数据库改哈希。
+     * 空库的场景是「先能进去，再改密」，默认值必须确定、可预期。</p>
+     *
+     * <p>首次登录后由管理员自行修改；后续重启不会、也不允许重置已有口令。
+     * <b>不要重新把 {@code app.init.admin-password} 接回本类。</b></p>
      */
-    @Value("${app.init.admin-password:}")
-    private String initAdminPassword;
+    private static final String DEFAULT_INIT_ADMIN_PASSWORD = "admin123";
 
     /**
      * 是否允许启动时执行运行时 DDL（补表/补列/建索引）。
@@ -49,19 +50,15 @@ public class DatabaseInitializer implements CommandLineRunner {
     private String activeProfiles;
 
     /**
-     * 解析实际使用的初始口令：显式配置优先；生产环境为空则拒绝启动；非生产兜底 admin123。
+     * 返回空库初始口令（固定值，不读取任何配置）。
+     *
+     * <p>⛔ 不要在这里读取 {@code APP_INIT_ADMIN_PASSWORD} / 生成随机串：
+     * 空库初始化后必须有人能用确定的口令登录，否则就是「初始化成功、系统没人进得去」。
+     * 详见 {@link #DEFAULT_INIT_ADMIN_PASSWORD} 的注释。</p>
      */
     private String resolveInitAdminPassword() {
-        String configured = initAdminPassword == null ? "" : initAdminPassword.trim();
-        if (!configured.isEmpty()) {
-            // 显式注入更强口令时优先使用
-            return configured;
-        }
-        // 用户口径（2026-12-04）：空库初始口令固定 admin123，并提示登录后修改；
-        // 不再强制 APP_INIT_ADMIN_PASSWORD（生产也不再 fail-fast）、也不生成随机串。
-        log.warn("⚠️ 未配置 APP_INIT_ADMIN_PASSWORD，使用内置初始口令 admin123 创建默认管理员，"
-                + "请登录后立即修改！");
-        return "admin123";
+        log.warn("⚠️ 空库使用内置初始口令 admin123 创建默认管理员，请登录后立即修改！");
+        return DEFAULT_INIT_ADMIN_PASSWORD;
     }
 
     public DatabaseInitializer(JdbcTemplate jdbcTemplate) {
@@ -156,7 +153,7 @@ public class DatabaseInitializer implements CommandLineRunner {
         try {
             ensureDefaultData();
         } catch (IllegalStateException e) {
-            // 生产环境缺 APP_INIT_ADMIN_PASSWORD：fail-fast，绝不让弱口令兜底或静默跳过
+            // 空库初始化失败：直接抛出，不带着不完整的基础数据继续启动
             throw e;
         } catch (Exception e) {
             log.error("ensureDefaultData 失败: {}", e.getMessage());
@@ -1160,29 +1157,24 @@ public class DatabaseInitializer implements CommandLineRunner {
                     "INSERT INTO sys_user (id, tenant_id, username, password, nickname, is_super_admin, status, deleted, create_time) " +
                     "VALUES (1, 1, 'admin', '" + passwordHash + "', '超级管理员', TRUE, 1, 0, CURRENT_TIMESTAMP) ON CONFLICT (id) DO NOTHING");
             } else {
-                // 迁移 V5.0.0 会在 Flyway 阶段直接写入 admin/admin123，
-                // 因此上面的 resolveInitAdminPassword fail-fast 在空库首启时不会触发。
-                // 这里做一次「弱口令升级」：配置了 APP_INIT_ADMIN_PASSWORD 就覆盖默认口令；
-                // 未配置则明确告警，提醒部署者首次登录必须改密。
+                // 迁移 V5.0.0 会在 Flyway 阶段直接写入 admin/admin123，空库首启通常走这里。
+                // ⛔ 只告警、不覆盖口令：
+                //    · 空库初始口令必须保持固定 admin123（见 DEFAULT_INIT_ADMIN_PASSWORD 的注释），
+                //      绝不能拿环境变量/随机串改掉，否则初始化后无人能登录（2026-12-04 实际事故）；
+                //    · 已有口令也不能在重启时被重置，否则管理员自己改的密码会静默复原。
                 try {
                     String currentHash = jdbcTemplate.queryForObject(
                             "SELECT password FROM sys_user WHERE username = 'admin' AND deleted = 0 ORDER BY id LIMIT 1",
                             String.class);
                     if (currentHash != null && BCrypt.checkpw("admin123", currentHash)) {
-                        // 只提醒，不重置。2026-12-04 用户口径：超级管理员口令**不能自动覆盖**——
-                        // 那会让管理员自己改的密码在下次重启时被静默复原，甚至把人锁在门外
-                        // （系统无人可管理）。安全提示交给部署者人工处理。
-                        // APP_INIT_ADMIN_PASSWORD 仅用于「空库首次创建管理员」（见上面的 INSERT），
-                        // 不再参与已有口令的覆盖。
-                        log.warn("⚠️ admin 仍使用内置弱口令 admin123：请尽快登录后修改。"
-                                + "（APP_INIT_ADMIN_PASSWORD 只在空库首次初始化时使用，不会覆盖已有口令）");
+                        log.warn("⚠️ admin 仍使用内置初始口令 admin123：请尽快登录后修改。");
                     }
                 } catch (Exception e) {
                     log.warn("检查默认管理员口令强度失败（非致命）: {}", e.getMessage());
                 }
             }
         } catch (IllegalStateException e) {
-            // 见 resolveInitAdminPassword：生产 profile 且需要创建默认管理员时，缺口令即终止启动
+            // 空库初始化失败：直接抛出，不带着不完整的基础数据继续启动
             throw e;
         } catch (Exception e) {
             log.warn("检查/插入默认管理员失败: {}", e.getMessage());
@@ -1465,7 +1457,8 @@ public class DatabaseInitializer implements CommandLineRunner {
             VALUES (1, '系统租户', 'SYSTEM', 1) ON CONFLICT (id) DO NOTHING
         """);
         
-        // 生成BCrypt密码哈希（口令来自 app.init.admin-password，生产用环境变量 APP_INIT_ADMIN_PASSWORD 覆盖）
+        // 空库初始口令固定 admin123（见 DEFAULT_INIT_ADMIN_PASSWORD 的注释）；
+        // ⛔ 禁止改成环境变量或随机串，否则初始化后超级管理员无法登录（2026-12-04 实际事故）
         String passwordHash = BCrypt.hashpw(resolveInitAdminPassword(), BCrypt.gensalt());
         
         // 插入默认管理员用户
@@ -1492,8 +1485,8 @@ public class DatabaseInitializer implements CommandLineRunner {
             VALUES (1, 1, 1, TRUE, 1) ON CONFLICT (id) DO NOTHING
         """);
 
-        // 不在日志里输出口令：口令来源是 app.init.admin-password（生产应经环境变量覆盖）
-        log.info("基础表创建完成！默认管理员账号 admin 已创建，请使用配置的初始口令登录并立即改密");
+        // 不在日志里输出口令：空库初始口令固定为 admin123（见 DEFAULT_INIT_ADMIN_PASSWORD）
+        log.info("基础表创建完成！默认管理员账号 admin 已创建，初始口令 admin123，请登录后立即改密");
     }
 
     /**

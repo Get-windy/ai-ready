@@ -10,6 +10,7 @@ import cn.aiedge.base.vo.Result;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.tenant.dto.CompanyProfileDTO;
 import cn.aiedge.tenant.dto.CompanyProfileVO;
+import cn.aiedge.tenant.service.TenantDeletionService;
 import cn.aiedge.tenant.service.TenantProfileService;
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckPermission;
@@ -57,8 +58,8 @@ public class TenantController {
 
     private final TenantMapper tenantMapper;
 
-    /** 删租户前统计该租户的用户数（跨租户查询，见 assertTenantDeletable） */
-    private final cn.aiedge.base.mapper.SysUserMapper sysUserMapper;
+    /** 软删除 / 硬删除的实际执行者（见 TenantDeletionService 的类注释） */
+    private final TenantDeletionService tenantDeletionService;
 
     private final SecurityContext securityContext;
 
@@ -217,43 +218,108 @@ public class TenantController {
     private static final Long SYSTEM_TENANT_ID = 1L;
 
     /**
-     * 删除租户
+     * 删除租户。
+     *
+     * @param mode {@code soft}（默认）= 数据保留，只标记删除并停用账号；
+     *             {@code hard} = 物理清空该租户在所有 tenant_id 表中的数据，不可恢复
      */
     @DeleteMapping("/{id}")
-    @Operation(summary = "删除租户")
+    @Operation(summary = "删除租户（soft=数据保留 / hard=不保留）")
     @SaCheckPermission("system:tenant:delete")
-    public Result<Boolean> delete(@PathVariable Long id) {
+    public Result<Map<String, Object>> delete(@PathVariable Long id,
+                                              @RequestParam(defaultValue = "soft") String mode) {
         assertTenantDeletable(id);
-        int rows = tenantMapper.deleteById(id);
-        return Result.ok(rows > 0);
+        if ("hard".equalsIgnoreCase(mode)) {
+            // 硬删只「终止 + 提交任务」，真实数据由后台分批释放，避免请求超时
+            long jobId = tenantDeletionService.requestHardDelete(id);
+            return Result.ok(Map.of("mode", "hard", "jobId", jobId));
+        }
+        if (!"soft".equalsIgnoreCase(mode)) {
+            throw BusinessException.badRequest("删除模式只能是 soft 或 hard");
+        }
+        tenantDeletionService.softDelete(id);
+        return Result.ok(Map.of("mode", "soft"));
     }
 
     /**
-     * 批量删除租户
+     * 批量删除租户（两种模式二选一，语义同单条删除）。
      */
     @DeleteMapping("/batch")
-    @Operation(summary = "批量删除租户")
+    @Operation(summary = "批量删除租户（soft=数据保留 / hard=不保留）")
     @SaCheckPermission("system:tenant:delete")
-    public Result<Boolean> batchDelete(@RequestBody List<Long> ids) {
-        if (ids != null) {
-            // 逐个校验：混进一个不允许删的就要整批拒绝，不能"删到哪算哪"
-            ids.forEach(this::assertTenantDeletable);
+    public Result<Map<String, Object>> batchDelete(@RequestBody List<Long> ids,
+                                                   @RequestParam(defaultValue = "soft") String mode) {
+        boolean hard = "hard".equalsIgnoreCase(mode);
+        if (!hard && !"soft".equalsIgnoreCase(mode)) {
+            throw BusinessException.badRequest("删除模式只能是 soft 或 hard");
         }
-        int rows = tenantMapper.deleteBatchIds(ids);
-        return Result.ok(rows > 0);
+        if (ids == null || ids.isEmpty()) {
+            return Result.ok(Map.of("mode", mode));
+        }
+        // 逐个校验：混进一个不允许删的就要整批拒绝，不能"删到哪算哪"
+        ids.forEach(this::assertTenantDeletable);
+        List<Long> jobIds = new java.util.ArrayList<>(ids.size());
+        for (Long id : ids) {
+            if (hard) {
+                jobIds.add(tenantDeletionService.requestHardDelete(id));
+            } else {
+                tenantDeletionService.softDelete(id);
+            }
+        }
+        return hard
+                ? Result.ok(Map.of("mode", "hard", "jobIds", jobIds))
+                : Result.ok(Map.of("mode", "soft"));
     }
 
     /**
-     * 删租户前置校验（审计 08 模块 P1「删租户零保护/零状态校验」）。
+     * 查询租户最近一次硬删除任务的进度（前端轮询用）。
+     */
+    @GetMapping("/{id}/deletion-job")
+    @Operation(summary = "查询租户硬删除任务进度")
+    @SaCheckPermission("system:tenant:query")
+    public Result<Map<String, Object>> deletionJob(@PathVariable Long id) {
+        return Result.ok(tenantDeletionService.latestJob(id));
+    }
+
+    /**
+     * 待清理租户列表：冷静期等待中 / 执行中 / 失败可重试的硬删除任务。
+     */
+    @GetMapping("/deletion-jobs")
+    @Operation(summary = "待清理租户列表")
+    @SaCheckPermission("system:tenant:query")
+    public Result<List<Map<String, Object>>> activeDeletionJobs() {
+        return Result.ok(tenantDeletionService.listActiveJobs());
+    }
+
+    /**
+     * 冷静期内取消硬删除并恢复租户（数据尚未删除）。
+     */
+    @PostMapping("/{id}/deletion-job/cancel")
+    @Operation(summary = "取消租户硬删除并恢复")
+    @SaCheckPermission("system:tenant:delete")
+    public Result<Boolean> cancelDeletion(@PathVariable Long id) {
+        tenantDeletionService.cancelHardDelete(id);
+        return Result.ok(true);
+    }
+
+    /**
+     * 跳过冷静期，立即执行租户数据释放。
+     */
+    @PostMapping("/{id}/deletion-job/execute-now")
+    @Operation(summary = "立即执行租户数据释放")
+    @SaCheckPermission("system:tenant:delete")
+    public Result<Boolean> executeDeletionNow(@PathVariable Long id) {
+        tenantDeletionService.executeHardDeleteNow(id);
+        return Result.ok(true);
+    }
+
+    /**
+     * 删租户前置校验。
      *
-     * <p>原实现直接 `deleteById`，没有任何前置条件 ⇒ 可以删掉平台自己的租户（id=1）、
-     * 删掉当前登录所在的租户（自己把自己踢出系统）、以及删掉**还有用户**的租户
-     * （那些用户会变成查不到租户的孤儿账号，登录即失败且没有恢复入口）。</p>
-     *
-     * <p>⚠️ 用户数必须**跨租户**统计：`sys_user` 不在 MyBatis-Plus 的
-     * {@code IGNORE_TENANT_TABLES} 里（见 MyBatisPlusConfig 的注释：它在 2026-09-18 被移出），
-     * 直接 count 会被注入会话租户条件、永远查不到别人家的用户。故按平台约定的做法
-     * （AI_DEVELOPER_RULES §9.1 第 3 条）临时切租户并在 finally 里清理 ThreadLocal。</p>
+     * <p>保留两条不可逾越的红线：平台租户（id=1）不能删、当前登录所在租户不能删。
+     * 原「租户下还有用户就不能删」的门槛已移除 —— 删除本身就会处理账号：
+     * 软删除停用账号、硬删除连同数据一起清空。否则自注册租户永远带着管理员账号，
+     * 等于永远删不掉（2026-12-04 实际反馈）。</p>
      */
     private void assertTenantDeletable(Long id) {
         if (id == null) {
@@ -265,18 +331,8 @@ public class TenantController {
         if (id.equals(securityContext.getCurrentTenantId())) {
             throw BusinessException.badRequest("不能删除当前登录所在的租户");
         }
-        Long users;
-        try {
-            cn.aiedge.base.config.MyBatisPlusConfig.setTempTenantId(id);
-            users = sysUserMapper.selectCount(
-                    new LambdaQueryWrapper<cn.aiedge.base.entity.SysUser>()
-                            .eq(cn.aiedge.base.entity.SysUser::getTenantId, id));
-        } finally {
-            cn.aiedge.base.config.MyBatisPlusConfig.clearTempTenantId();
-        }
-        if (users != null && users > 0) {
-            throw BusinessException.badRequest("该租户下还有 " + users + " 个用户，不能删除；请先移出用户或改用「停用」");
-        }
+        // 已软删除的租户再删一次按「不存在」处理，避免硬删除路径拿到空记录
+        tenantDeletionService.requireTenant(id);
     }
 
     /**

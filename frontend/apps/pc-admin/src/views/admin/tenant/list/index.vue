@@ -22,6 +22,13 @@
           >
             <PlusOutlined /> 新增租户
           </a-button>
+          <a-button
+            size="small"
+            style="margin-left: 8px"
+            @click="openPendingJobs"
+          >
+            待清理租户
+          </a-button>
         </template>
 
         <template #toolbar-right>
@@ -156,18 +163,14 @@
                       {{ record.status === 1 ? '禁用' : '启用' }}
                     </a-button>
                   </a-popconfirm>
-                  <a-popconfirm
-                    title="确定删除此租户?（逻辑删除）"
-                    @confirm="handleDelete(record)"
+                  <a-button
+                    type="link"
+                    size="small"
+                    danger
+                    @click="openDelete(record)"
                   >
-                    <a-button
-                      type="link"
-                      size="small"
-                      danger
-                    >
-                      删除
-                    </a-button>
-                  </a-popconfirm>
+                    删除
+                  </a-button>
                 </a-space>
               </template>
             </BillDetailTable>
@@ -302,6 +305,184 @@
           </a-form-item>
         </a-form>
       </a-modal>
+
+      <!-- 删除租户：第一步确认，第二步选择「数据保留 / 不保留」 -->
+      <a-modal
+        v-model:open="deleteModalOpen"
+        :title="deleteStep === 'confirm' ? '删除租户' : '选择删除方式'"
+        :footer="null"
+        :mask-closable="!deleteLoading"
+        :closable="!deleteLoading"
+        width="520px"
+        @cancel="closeDeleteModal"
+      >
+        <template v-if="deleteStep === 'confirm'">
+          <p>
+            确定删除租户「<b>{{ deleteTarget?.tenantName }}</b>」吗？
+          </p>
+          <p class="delete-sub">
+            租户编码：{{ deleteTarget?.tenantCode || '-' }}
+          </p>
+          <div class="delete-actions">
+            <a-button @click="closeDeleteModal">
+              取消
+            </a-button>
+            <a-button
+              danger
+              type="primary"
+              @click="deleteStep = 'mode'"
+            >
+              确认
+            </a-button>
+          </div>
+        </template>
+
+        <template v-else>
+          <a-alert
+            type="warning"
+            show-icon
+            message="请选择租户数据如何处理"
+            description="软删除可恢复；硬删除会永久清空该租户的业务数据、账号、角色与配置，且无法恢复。"
+            style="margin-bottom: 16px"
+          />
+          <a-button
+            block
+            size="large"
+            :loading="deleteLoading && deleteMode === 'soft'"
+            :disabled="deleteLoading"
+            style="margin-bottom: 12px"
+            @click="confirmDelete('soft')"
+          >
+            数据保留（软删除）
+            <span class="delete-option-desc">
+              租户立即停用，数据完整保留，可人工恢复
+            </span>
+          </a-button>
+
+          <a-divider style="margin: 8px 0 16px" />
+
+          <p class="delete-danger-title">
+            不保留（硬删除）
+          </p>
+          <p class="delete-sub">
+            将清空该租户在全部业务表中的数据。请输入租户编码
+            <b>{{ deleteTarget?.tenantCode }}</b> 以确认：
+          </p>
+          <a-input
+            v-model:value="deleteConfirmCode"
+            placeholder="请输入租户编码"
+            :disabled="deleteLoading"
+            style="margin-bottom: 12px"
+          />
+          <a-button
+            block
+            danger
+            type="primary"
+            size="large"
+            :loading="deleteLoading && deleteMode === 'hard'"
+            :disabled="deleteLoading || deleteConfirmCode !== deleteTarget?.tenantCode"
+            @click="confirmDelete('hard')"
+          >
+            不保留，永久删除数据
+          </a-button>
+          <div class="delete-actions" style="margin-top: 16px">
+            <a-button
+              :disabled="deleteLoading"
+              @click="deleteStep = 'confirm'"
+            >
+              返回
+            </a-button>
+            <a-button
+              :disabled="deleteLoading"
+              @click="closeDeleteModal"
+            >
+              取消
+            </a-button>
+          </div>
+        </template>
+      </a-modal>
+
+      <!-- 待清理租户：冷静期内可取消恢复，或跳过冷静期立即释放 -->
+      <a-modal
+        v-model:open="pendingModalOpen"
+        title="待清理租户"
+        :footer="null"
+        width="820px"
+      >
+        <div class="pending-toolbar">
+          <span class="delete-sub">
+            硬删除先进入冷静期（默认 30 天），到期后才释放数据；期间可取消恢复或立即清理。
+          </span>
+          <a-button size="small" :loading="pendingLoading" @click="loadPendingJobs">
+            刷新
+          </a-button>
+        </div>
+        <a-spin :spinning="pendingLoading">
+          <a-empty v-if="!pendingJobs.length" description="暂无待清理的租户" />
+          <div
+            v-for="job in pendingJobs"
+            :key="job.id"
+            class="pending-row"
+          >
+            <div class="pending-main">
+              <div>
+                <b>{{ job.tenantName }}</b>
+                <span class="delete-sub" style="margin-left: 8px">{{ job.tenantCode }}</span>
+                <a-tag
+                  v-if="job.status === 'running'"
+                  color="processing"
+                  style="margin-left: 8px"
+                >
+                  执行中
+                </a-tag>
+                <a-tag
+                  v-else-if="job.status === 'failed'"
+                  color="error"
+                  style="margin-left: 8px"
+                >
+                  失败，将自动重试
+                </a-tag>
+                <a-tag
+                  v-else
+                  color="warning"
+                  style="margin-left: 8px"
+                >
+                  冷静期中
+                </a-tag>
+              </div>
+              <div class="delete-sub">
+                计划执行：{{ fmtTime(job.executeAfter) }}
+                · 已释放 {{ Number(job.rowsDeleted) || 0 }} 行
+                <template v-if="job.status === 'running' && job.tablesDone">
+                  · 已处理 {{ job.tablesDone }} 张表
+                </template>
+              </div>
+              <div v-if="job.errorMessage" class="pending-error">
+                {{ job.errorMessage }}
+              </div>
+            </div>
+            <a-space v-if="job.status === 'pending'">
+              <a-popconfirm
+                title="取消删除并恢复该租户？数据尚未删除，可安全恢复。"
+                @confirm="cancelJob(job)"
+              >
+                <a-button size="small">
+                  取消删除
+                </a-button>
+              </a-popconfirm>
+              <a-popconfirm
+                title="跳过冷静期，立即释放该租户全部数据？此操作不可恢复。"
+                ok-text="立即清理"
+                @confirm="executeNow(job)"
+              >
+                <a-button size="small" danger>
+                  立即清理
+                </a-button>
+              </a-popconfirm>
+            </a-space>
+          </div>
+        </a-spin>
+      </a-modal>
     </PageContainer>
   </ErrorBoundary>
 </template>
@@ -318,7 +499,7 @@ import BillDetailTable from '@/components/BillFormPage/BillDetailTable/index.vue
 import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTable/types'
 import StandardPagination from '@/components/Pagination/Pagination.vue'
 import PageConfigPanel from '@/components/PageConfigPanel/index.vue'
-import { tenantApi, type TenantInfo } from '@/api/tenant'
+import { tenantApi, type TenantInfo, type DeletionJobInfo } from '@/api/tenant'
 import type { RuleObject } from 'ant-design-vue/es/form'
 
 defineOptions({ name: 'AdminTenantList' })
@@ -342,6 +523,19 @@ const LEVEL_OPTIONS = [
 const list = ref<TenantInfo[]>([])
 const loading = ref(false)
 const togglingId = ref<number | null>(null)
+
+// 删除租户：先确认，再选择「数据保留（软删）/ 不保留（硬删，异步释放）」
+const deleteModalOpen = ref(false)
+const deleteStep = ref<'confirm' | 'mode'>('confirm')
+const deleteTarget = ref<TenantInfo | null>(null)
+const deleteLoading = ref(false)
+const deleteMode = ref<'soft' | 'hard' | null>(null)
+const deleteConfirmCode = ref('')
+
+// 待清理租户（硬删除冷静期）
+const pendingModalOpen = ref(false)
+const pendingLoading = ref(false)
+const pendingJobs = ref<DeletionJobInfo[]>([])
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 const query = reactive({
   tenantCode: '' as string,
@@ -518,13 +712,111 @@ async function handleToggleStatus(record: TenantInfo) {
   }
 }
 
-async function handleDelete(record: TenantInfo) {
+function openDelete(record: TenantInfo) {
+  deleteTarget.value = record
+  deleteStep.value = 'confirm'
+  deleteConfirmCode.value = ''
+  deleteMode.value = null
+  deleteModalOpen.value = true
+}
+
+function closeDeleteModal() {
+  if (deleteLoading.value) return
+  deleteModalOpen.value = false
+  deleteTarget.value = null
+}
+
+async function confirmDelete(mode: 'soft' | 'hard') {
+  const target = deleteTarget.value
+  if (!target) return
+  // 硬删除的二次防线：必须手输租户编码
+  if (mode === 'hard' && deleteConfirmCode.value !== target.tenantCode) {
+    message.warning('请输入正确的租户编码')
+    return
+  }
+  deleteLoading.value = true
+  deleteMode.value = mode
   try {
-    await tenantApi.delete(record.id)
-    message.success('删除成功')
+    await tenantApi.delete(target.id, mode)
+    if (mode === 'hard') {
+      message.success('已进入删除冷静期，租户已停用；可在「待清理租户」中取消恢复或立即清理')
+    } else {
+      message.success('租户已停用，数据已保留')
+    }
+    deleteModalOpen.value = false
+    deleteTarget.value = null
     fetchData()
   } catch (e: any) {
     message.error(e?.message || '删除失败')
+  } finally {
+    deleteLoading.value = false
+    deleteMode.value = null
+  }
+}
+
+/** 轮询后台清理进度（最多约 3 分钟；离开页面不影响任务继续执行）。 */
+function pollDeletionJob(tenantId: number, elapsed = 0) {
+  window.setTimeout(async () => {
+    try {
+      const res: any = await tenantApi.deletionJob(tenantId)
+      const job = res?.data ?? res
+      if (job?.status === 'done') {
+        const rows = Number(job.rowsDeleted) || 0
+        message.success(`租户数据释放完成${rows ? `（累计 ${rows} 行）` : ''}`)
+        return
+      }
+      if (job?.status === 'failed') {
+        message.error(`数据释放失败：${job.errorMessage || '后台将自动重试'}`)
+        return
+      }
+    } catch {
+      // 进度查询失败不阻断，继续轮询
+    }
+    if (elapsed < 180_000) {
+      pollDeletionJob(tenantId, elapsed + 5000)
+    }
+  }, 5000)
+}
+
+// ========== 待清理租户（硬删除冷静期） ==========
+
+async function openPendingJobs() {
+  pendingModalOpen.value = true
+  await loadPendingJobs()
+}
+
+async function loadPendingJobs() {
+  pendingLoading.value = true
+  try {
+    const res: any = await tenantApi.listDeletionJobs()
+    const payload = res?.data ?? res
+    pendingJobs.value = Array.isArray(payload) ? payload : (payload?.records || [])
+  } catch (e: any) {
+    message.error(e?.message || '加载待清理租户失败')
+    pendingJobs.value = []
+  } finally {
+    pendingLoading.value = false
+  }
+}
+
+async function cancelJob(job: DeletionJobInfo) {
+  try {
+    await tenantApi.cancelDeletion(job.tenantId)
+    message.success('已取消删除，租户已恢复')
+    await Promise.all([loadPendingJobs(), fetchData()])
+  } catch (e: any) {
+    message.error(e?.message || '取消失败')
+  }
+}
+
+async function executeNow(job: DeletionJobInfo) {
+  try {
+    await tenantApi.executeDeletionNow(job.tenantId)
+    message.success('已设为立即执行，数据将在后台分批释放')
+    await loadPendingJobs()
+    pollDeletionJob(job.tenantId)
+  } catch (e: any) {
+    message.error(e?.message || '操作失败')
   }
 }
 
@@ -544,4 +836,12 @@ onMounted(fetchData)
 .cell-link { color: var(--brand-500); cursor: pointer; }
 .cell-link:hover { text-decoration: underline; }
 .btn-add { background: var(--accent-orange-700); border-color: var(--warning-600); }
+.delete-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.delete-sub { color: var(--text-2); font-size: 13px; }
+.delete-option-desc { display: block; color: var(--text-2); font-size: 12px; font-weight: normal; margin-top: 2px; }
+.delete-danger-title { color: #cf1322; font-weight: 600; margin-bottom: 4px; }
+.pending-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.pending-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--border-subtle); }
+.pending-main { min-width: 0; }
+.pending-error { color: #cf1322; font-size: 12px; margin-top: 4px; word-break: break-all; }
 </style>

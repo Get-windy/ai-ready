@@ -44,7 +44,7 @@ export WMS_ERP_SHARED_TOKEN="${WMS_ERP_SHARED_TOKEN:-buildonly}"
 export RABBITMQ_PASSWORD="${RABBITMQ_PASSWORD:-buildonly}"
 export MINIO_ROOT_USER="${MINIO_ROOT_USER:-buildonly}"
 export MINIO_ROOT_PASSWORD="${MINIO_ROOT_PASSWORD:-buildonly123}"
-export APP_INIT_ADMIN_PASSWORD="${APP_INIT_ADMIN_PASSWORD:-buildonly}"
+# 空库初始管理员口令固定为 admin123（见 DatabaseInitializer），不再通过环境变量注入
 
 echo "==> 部署版本 $VERSION，服务: ${SERVICES[*]}"
 
