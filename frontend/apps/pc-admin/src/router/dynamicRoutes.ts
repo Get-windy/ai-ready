@@ -1126,8 +1126,9 @@ export async function loadDynamicRoutes(router?: Router): Promise<RouteRecordRaw
 
   // ── 缓存策略：优先使用本地缓存，避免每次刷新都请求慢速菜单 API ──
   // 缓存版本：菜单数据 / 前端路由结构变更时递增，让所有客户端自动丢弃旧缓存。
-  // 本次因「route_name 唯一化 + _list 命名修复」升级到 v2。
-  const MENU_CACHE_VERSION = 'v2'
+  // v2：route_name 唯一化 + _list 命名修复。
+  // v3：一级菜单顺序归一（V11.734.0），强制客户端丢弃旧的菜单缓存。
+  const MENU_CACHE_VERSION = 'v3'
   const cacheKey = `menu_cache_${MENU_CACHE_VERSION}_${userId}_${tenantId}_${CLIENT_TYPE}`
   const cacheExpiryKey = `menu_cache_expiry_${MENU_CACHE_VERSION}_${userId}_${tenantId}_${CLIENT_TYPE}`
   const CACHE_TTL = 30 * 60 * 1000 // 30 分钟缓存
