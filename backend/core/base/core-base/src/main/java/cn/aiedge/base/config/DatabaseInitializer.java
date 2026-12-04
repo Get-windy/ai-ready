@@ -1175,17 +1175,13 @@ public class DatabaseInitializer implements CommandLineRunner {
                             "SELECT password FROM sys_user WHERE username = 'admin' AND deleted = 0 ORDER BY id LIMIT 1",
                             String.class);
                     if (currentHash != null && BCrypt.checkpw("admin123", currentHash)) {
-                        String configured = initAdminPassword == null ? "" : initAdminPassword.trim();
-                        if (!configured.isEmpty()) {
-                            jdbcTemplate.update(
-                                    "UPDATE sys_user SET password = ?, update_time = now() "
-                                            + "WHERE username = 'admin' AND deleted = 0",
-                                    BCrypt.hashpw(configured, BCrypt.gensalt()));
-                            log.warn("检测到 admin 仍使用内置弱口令，已按 APP_INIT_ADMIN_PASSWORD 更新");
-                        } else {
-                            log.warn("⚠️ admin 仍使用内置弱口令 admin123：请首次登录后立即修改；"
-                                    + "生产部署建议注入 APP_INIT_ADMIN_PASSWORD 自动覆盖");
-                        }
+                        // 只提醒，不重置。2026-12-04 用户口径：超级管理员口令**不能自动覆盖**——
+                        // 那会让管理员自己改的密码在下次重启时被静默复原，甚至把人锁在门外
+                        // （系统无人可管理）。安全提示交给部署者人工处理。
+                        // APP_INIT_ADMIN_PASSWORD 仅用于「空库首次创建管理员」（见上面的 INSERT），
+                        // 不再参与已有口令的覆盖。
+                        log.warn("⚠️ admin 仍使用内置弱口令 admin123：请尽快登录后修改。"
+                                + "（APP_INIT_ADMIN_PASSWORD 只在空库首次初始化时使用，不会覆盖已有口令）");
                     }
                 } catch (Exception e) {
                     log.warn("检查默认管理员口令强度失败（非致命）: {}", e.getMessage());
