@@ -13,8 +13,27 @@ RUN npm install -g pnpm@8.15.0
 # 直接整体复制（构建上下文已由 .dockerignore 精简掉 node_modules 等）
 COPY . .
 
+# npm 依赖源可覆盖：国内部署传
+#   --build-arg NPM_REGISTRY=https://registry.npmmirror.com
+# 默认官方源，不影响国际部署。
+ARG NPM_REGISTRY=https://registry.npmjs.org
+ENV npm_config_registry=${NPM_REGISTRY}
+# workspace 里 print-client 依赖 electron，其 postinstall 会从 GitHub 下载上百 MB
+# 二进制，国内极慢甚至挂死；而本镜像只构建 pc-admin，用不到 electron。跳过下载。
+ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1
+
+# imagemin 链的 native 依赖（pngquant-bin 等）在 postinstall 会先试下载预编译包，
+# 国内下载失败后回退本地编译；alpine 缺 libpng-dev 与工具链就直接 exit 1。
+# 这些只装在 builder 阶段，不进最终 nginx 镜像。apk 源换阿里云（ECS 内网快）。
+RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.aliyun.com/g' /etc/apk/repositories \
+    && apk add --no-cache build-base libpng-dev zlib-dev autoconf automake libtool pkgconfig
+
 # 安装依赖
-RUN pnpm install --frozen-lockfile
+# --ignore-scripts：imagemin 链的 pngquant-bin/gifsicle/jpegtran-bin 在 postinstall
+# 会先试从 GitHub 下载预编译包，国内失败后回退本地编译，缺库就 exit 1 拖垮整个安装。
+# 本镜像只构建 pc-admin，用不到这些图片压缩工具；esbuild/sharp 等现代包靠
+# optionalDependencies 分发平台二进制，不依赖 postinstall，跳过是安全的。
+RUN pnpm install --frozen-lockfile --ignore-scripts
 
 # 设置环境变量
 ARG VITE_APP_ENV=production

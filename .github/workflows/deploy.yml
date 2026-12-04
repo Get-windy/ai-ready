@@ -35,6 +35,10 @@ jobs:
     name: Deploy ${{ inputs.ref }} → ${{ inputs.environment }}
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
+    # 拉取 CI 推到 ghcr.io 的镜像需要读 packages 权限
+    permissions:
+      contents: read
+      packages: read
     steps:
       - name: 校验部署凭据是否齐备
         env:
@@ -54,13 +58,20 @@ jobs:
           fi
           echo "部署凭据齐备"
 
-      - name: 通过 SSH 重新构建并重启服务
+      - name: 拉取镜像并重启服务（不在服务器构建）
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          # SSH 端口；未设置时用 22。非标准端口（如 2222）在此 Secret 里指定。
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
           TARGET_REF: ${{ inputs.ref }}
+          # CI 推送三个镜像：ghcr.io/<owner>/<repo>、-frontend、-sync-engine
+          REGISTRY_HOST: ghcr.io
+          REGISTRY: ghcr.io/${{ github.repository }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
           mkdir -p ~/.ssh
@@ -68,13 +79,24 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
 
-          # 只重建 backend/frontend，postgres 与 sync-engine 保持运行（避免无谓的数据库重启）
-          ssh -i ~/.ssh/deploy_key "$DEPLOY_USER@$DEPLOY_HOST" \
-            "cd '$DEPLOY_PATH' && \
+          # git tag 常带 v 前缀（v0.4.5），而 CI 推的版本 tag 不带（0.4.5），统一去掉
+          IMAGE_VERSION="${TARGET_REF#v}"
+
+          # token 经 stdin 传给远程 `docker login --password-stdin`，不出现在命令行/日志。
+          # 只拉取并重启三个应用镜像；postgres/redis/rabbitmq/minio 保持运行、不碰数据卷。
+          # 服务器永不构建——构建产物由 ci-optimized.yml 推到 registry，这里只 pull + 对齐本地 tag。
+          echo "$REGISTRY_TOKEN" | ssh -p "${DEPLOY_PORT:-22}" -i ~/.ssh/deploy_key "$DEPLOY_USER@$DEPLOY_HOST" \
+            "docker login '$REGISTRY_HOST' -u '$REGISTRY_USER' --password-stdin && \
+             cd '$DEPLOY_PATH' && \
              git fetch --all --tags && \
              git checkout '$TARGET_REF' && \
-             docker compose build backend frontend && \
-             docker compose up -d backend frontend && \
+             docker pull $REGISTRY:$IMAGE_VERSION && \
+             docker pull $REGISTRY-frontend:$IMAGE_VERSION && \
+             docker pull $REGISTRY-sync-engine:$IMAGE_VERSION && \
+             docker tag $REGISTRY:$IMAGE_VERSION ai-ready-backend:$IMAGE_VERSION && \
+             docker tag $REGISTRY-frontend:$IMAGE_VERSION ai-ready-frontend:$IMAGE_VERSION && \
+             docker tag $REGISTRY-sync-engine:$IMAGE_VERSION ai-ready-sync-engine:$IMAGE_VERSION && \
+             IMAGE_TAG=$IMAGE_VERSION docker compose up -d --no-build backend frontend sync-engine && \
              docker compose ps"
 
       - name: 部署后健康检查
@@ -83,8 +105,17 @@ jobs:
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
         run: |
           set -e
-          # backend 容器内探针（端口 5655，与 application*.yml 一致）
-          ssh -i ~/.ssh/deploy_key "$DEPLOY_USER@$DEPLOY_HOST" \
-            "cd '$DEPLOY_PATH' && docker compose exec -T backend wget -qO- http://localhost:5655/actuator/health"
+          # backend 冷启动实测约 95 秒（加载 Bean + 首轮 Flyway）。up 后立即探会连接拒绝，
+          # 必须轮询等待；最多等 200 秒，超时则打印日志并让流水线失败。
+          ssh -p "${DEPLOY_PORT:-22}" -i ~/.ssh/deploy_key "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd '$DEPLOY_PATH' && \
+             for i in \$(seq 1 40); do \
+               if docker compose exec -T backend wget -qO- http://localhost:5655/actuator/health 2>/dev/null | grep -q '\"status\":\"UP\"'; then \
+                 echo HEALTHY_AT_\${i}0s; exit 0; \
+               fi; \
+               sleep 5; \
+             done; \
+             echo HEALTH_TIMEOUT; docker compose logs --tail 40 backend; exit 1"

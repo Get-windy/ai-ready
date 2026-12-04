@@ -38,6 +38,14 @@ COPY backend/hr/pom.xml ./backend/hr/
 COPY backend/hr/hr-base/pom.xml ./backend/hr/hr-base/
 COPY backend/agreement/pom.xml ./backend/agreement/
 COPY backend/tests/pom.xml ./backend/tests/
+# Maven 依赖源可覆盖：国内部署 Maven Central 很慢，传
+#   --build-arg MAVEN_MIRROR_URL=https://maven.aliyun.com/repository/public
+# 默认空 = 仍用 Maven Central，不影响国际部署。
+ARG MAVEN_MIRROR_URL=""
+RUN if [ -n "$MAVEN_MIRROR_URL" ]; then \
+      mkdir -p /root/.m2 && \
+      printf '<settings><mirrors><mirror><id>custom</id><mirrorOf>central</mirrorOf><url>%s</url></mirror></mirrors></settings>\n' "$MAVEN_MIRROR_URL" > /root/.m2/settings.xml; \
+    fi
 WORKDIR /app/backend
 RUN mvn dependency:go-offline -B -q || true
 COPY backend/ .

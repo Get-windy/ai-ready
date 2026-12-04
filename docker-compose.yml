@@ -121,11 +121,34 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      # 必须显式指定：Dockerfile 里 development 是最后一个 stage，不指定 target
+      # 会默认构建到它 ⇒ 镜像跑的是 pnpm dev（开发服务器），不是 nginx 静态资源。
+      target: production
+      args:
+        # 国内部署在 .env 里设 NPM_REGISTRY=https://registry.npmmirror.com
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org}
+        # 写进静态目录的 version.json，供 /version 端点核对线上跑的是哪个版本
+        APP_VERSION: ${IMAGE_TAG:-dev}
     container_name: ai-ready-frontend
     # nginx 只发静态资源 + 反代，128M 绰绰有余
     mem_limit: ${FRONTEND_MEM_LIMIT:-128m}
     ports:
       - "80:80"
+      - "443:443"
+    volumes:
+      # 证书：从 /etc/letsencrypt 复制到此处并放开为 appuser 可读（私钥原为 600 root）。
+      # 直接挂 /etc/letsencrypt 会因容器内非 root 用户读不到 privkey 导致 nginx 启动失败。
+      # 续期由 certbot 的 deploy-hook 自动重新复制（见 tools/renew-cert.sh）。
+      - ./nginx/certs:/etc/nginx/certs:ro
+      # nginx 配置外置挂载：改配置/换证书无需重建镜像，容器重建也不丢。
+      # ⚠️ 这些文件必须先在 ./.nginx 下就位，否则文件挂载会退化成空目录导致 nginx 起不来。
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      # 放 /etc/nginx/ 而非 conf.d/：nginx.conf 的 `include conf.d/*.conf` 会把它当虚拟主机
+      # 加载到 http 块，而 location 在 http 块非法（实测 "location directive is not allowed here"）。
+      - ./nginx/app-locations.conf:/etc/nginx/app-locations.conf:ro
+      - ./nginx/security-headers.conf:/etc/nginx/conf.d/security-headers.conf:ro
+      - ./nginx/healthcheck.sh:/usr/local/bin/healthcheck.sh:ro
     depends_on:
       - backend
     restart: unless-stopped
@@ -136,6 +159,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        # 国内部署在 .env 里设 MAVEN_MIRROR_URL=https://maven.aliyun.com/repository/public
+        MAVEN_MIRROR_URL: ${MAVEN_MIRROR_URL:-}
     container_name: ai-ready-backend
     # 4 核 16G 那档机器的甜点分配：容器 3G / 堆 2G，剩下的留给 PG 和页缓存。
     # 堆上限必须 <= 容器上限，否则 OOM 时被内核直接杀掉（而不是 JVM 抛 OutOfMemoryError
@@ -207,6 +233,10 @@ services:
     build:
       context: ./backend/sync-engine
       dockerfile: Dockerfile
+      args:
+        # 国内部署在 .env 里设 PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+        PIP_TRUSTED_HOST: ${PIP_TRUSTED_HOST:-pypi.org}
     container_name: ai-ready-sync-engine
     # 同步是流式按页处理的，常驻占用不大；但大批量同步时会有峰值，
     # 给 1G 留足余量（它的连接池见 core/db.py 的 pool_size/max_overflow）。
@@ -224,7 +254,9 @@ services:
         condition: service_healthy
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9800/health"]
+      # 基础镜像 python:3.11-slim 不含 curl，用 curl 做探针会永远报
+      # "executable file not found in $PATH" ⇒ 容器恒 unhealthy。改用镜像自带的 python。
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:9800/health', timeout=5)"]
       interval: 30s
       timeout: 10s
       retries: 3

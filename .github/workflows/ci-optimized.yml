@@ -443,6 +443,10 @@ jobs:
         with:
           context: ./frontend
           file: ./frontend/Dockerfile
+          # 必须显式指定：Dockerfile 里 development 是最后一个 stage，
+          # 不指定 target 会构建到它（跑 pnpm dev，且把 node_modules 打进镜像，
+          # 实测 557MB vs 正确 production 的 142MB）。
+          target: production
           push: true
           tags: |
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-frontend:${{ needs.build-backend.outputs.version || 'latest' }}
@@ -450,6 +454,19 @@ jobs:
           build-args: |
             APP_VERSION=${{ needs.build-backend.outputs.version || 'dev' }}
             BUILD_TIME=${{ github.event.head_commit.timestamp }}
+
+      # 同步引擎此前 CI 完全不构建，而 compose 里有这个服务 ⇒ 部署时只能现场构建。
+      # 补上后「CI 构建 → registry → 部署端 pull」闭环覆盖全部三个自建镜像。
+      # sync-engine 是独立 Python 镜像，不依赖 backend/frontend 的构建产物。
+      - name: Build and Push Sync Engine Image
+        uses: docker/build-push-action@v5
+        with:
+          context: ./backend/sync-engine
+          file: ./backend/sync-engine/Dockerfile
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-sync-engine:${{ needs.build-backend.outputs.version || 'latest' }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-sync-engine:latest
 
       - name: Move Cache
         run: |

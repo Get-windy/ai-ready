@@ -91,6 +91,10 @@ Desktop.ini
 **/*.test.*
 **/*.spec.*
 **/itest/
+# 例外：backend/tests/pom.xml 必须进构建上下文。父 pom 把 tests 列为 module，
+# Dockerfile 靠 COPY 它的 pom 让 Maven reactor 完整（该模块不需要源码，构建空 jar 即可）。
+# 少了这一条，docker compose build backend 会报 "/backend/tests/pom.xml": not found。
+!backend/tests/pom.xml
 
 # Development configs
 .editorconfig
