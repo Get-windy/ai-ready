@@ -57,10 +57,11 @@ public class TenantModuleService {
      * 不加就是默认不拥有（这也是"不替业务做加法"的安全侧）。
      * 平台仍可按租户单独开通/停用（模块授权页），本清单只决定"开箱即得"的那一份。</p>
      *
-     * <p>已排除：<code>system</code>（平台专属，见 {@link PlatformModules}）、
-     * <code>dms</code>（配送）、<code>crm</code>（客户服务）—— 按用户口径不给新租户。
-     * 另：<code>marketing</code>（营销管理）在注册表里 <b>status = 0（已下线）</b>，故不计入；
-     * 若产品上要给它，把它加进本清单即可（同时需把注册表状态改回 1）。</p>
+     * <p>本清单是**不含档位差异项的公共底座**：不含 system（平台专属）、
+     * dms（配送）、crm（客户服务）、wms（仓储作业）、sync（外链同步）、ai（AI）。
+     * 各档位的完整模块集见
+     * {@link #BASIC_TENANT_MODULE_CODES} / {@link #PROFESSIONAL_TENANT_MODULE_CODES} /
+     * {@link #ENTERPRISE_TENANT_MODULE_CODES}。</p>
      */
     public static final Set<String> DEFAULT_TENANT_MODULE_CODES = Set.of(
             "agreement",    // 协议
@@ -76,29 +77,42 @@ public class TenantModuleService {
     );
 
     /**
-     * **企业版**（{@code sys_tenant.level = 'enterprise'}）默认开通的标准业务模块。
+     * **基础版**（{@code basic}）模块集：所有档位共有的业务模块。
      *
-     * <p>2026-12-04 用户口径：企业版是最高档，业务菜单应与"全量业务租户"一致。
-     * 在默认白名单基础上补齐 {@code crm}（客户服务）、{@code dms}（配送）、
-     * {@code marketing}（营销管理）—— 这三项恰好是默认集排除、且会直接表现为
-     * 一级菜单缺失的模块。</p>
+     * <p>2026-12-04 用户口径：基础版**没有** 配送（dms）、客户服务（crm）、
+     * 库内库位管理（wms）、外链同步（sync）、AI（ai）；
+     * 其余标准模块（含营销 marketing）均可用。</p>
+     */
+    public static final Set<String> BASIC_TENANT_MODULE_CODES;
+    /**
+     * **专业版**（{@code professional}）模块集：基础版 + 配送 + 客户服务 + WMS + 外链同步。
      *
-     * <p>仍然刻意排除：
-     * <ul>
-     *   <li>{@code system}：平台级，只属于系统租户（V11.455.0 裁定）；</li>
-     *   <li>{@code wms}：可选加装模块（开通会触发库位账校准）；</li>
-     *   <li>{@code sync}：应用中心自助开通的外链同步加装模块。</li>
-     * </ul>
-     * 如需把 WMS/外链同步也纳入企业版，显式加进本清单即可（与默认集同一纪律：
-     * 新模块不自动拥有）。</p>
+     * <p>用户口径：专业版可以用配送、CRM、库内库位管理、外链同步，
+     * 但仍**不能**使用 AI 员工及后续 AI 能力。</p>
+     */
+    public static final Set<String> PROFESSIONAL_TENANT_MODULE_CODES;
+    /**
+     * **企业版**（{@code enterprise}）模块集：专业版 + AI。
+     *
+     * <p>用户口径：「企业版都有」—— 即除平台级 {@code system} 外的全部模块。</p>
      */
     public static final Set<String> ENTERPRISE_TENANT_MODULE_CODES;
     static {
-        Set<String> codes = new java.util.LinkedHashSet<>(DEFAULT_TENANT_MODULE_CODES);
-        codes.add("crm");
-        codes.add("dms");
-        codes.add("marketing");
-        ENTERPRISE_TENANT_MODULE_CODES = Collections.unmodifiableSet(codes);
+        Set<String> basic = new java.util.LinkedHashSet<>(DEFAULT_TENANT_MODULE_CODES);
+        // 营销不是档位差异项：基础版也应有（本地/远端既有业务租户均已开通）。
+        basic.add("marketing");
+        BASIC_TENANT_MODULE_CODES = Collections.unmodifiableSet(basic);
+
+        Set<String> professional = new java.util.LinkedHashSet<>(BASIC_TENANT_MODULE_CODES);
+        professional.add("crm");   // 客户服务
+        professional.add("dms");   // 配送
+        professional.add("wms");   // 库内库位管理（仓储作业）
+        professional.add("sync");  // 外链同步
+        PROFESSIONAL_TENANT_MODULE_CODES = Collections.unmodifiableSet(professional);
+
+        Set<String> enterprise = new java.util.LinkedHashSet<>(PROFESSIONAL_TENANT_MODULE_CODES);
+        enterprise.add("ai");      // AI 员工与智能能力（企业版专属）
+        ENTERPRISE_TENANT_MODULE_CODES = Collections.unmodifiableSet(enterprise);
     }
 
     private final SysTenantModuleMapper tenantModuleMapper;
@@ -338,10 +352,14 @@ public class TenantModuleService {
     /**
      * 按**租户档位**开通模块（幂等，只增不减）。
      *
-     * <p>档位口径（{@code sys_tenant.level}）：</p>
+     * <p>档位口径（{@code sys_tenant.level}，2026-12-04 用户定稿）：</p>
      * <ul>
-     *   <li>{@code enterprise}（企业版）→ {@link #ENTERPRISE_TENANT_MODULE_CODES}；</li>
-     *   <li>其它（basic / professional / 空）→ {@link #DEFAULT_TENANT_MODULE_CODES}。</li>
+     *   <li>{@code basic}（基础版，含空值）→ {@link #BASIC_TENANT_MODULE_CODES}：
+     *       无配送 / 客户服务 / WMS / 外链同步 / AI；</li>
+     *   <li>{@code professional}（专业版）→ {@link #PROFESSIONAL_TENANT_MODULE_CODES}：
+     *       基础版 + 配送 / 客户服务 / WMS / 外链同步，无 AI；</li>
+     *   <li>{@code enterprise}（企业版）→ {@link #ENTERPRISE_TENANT_MODULE_CODES}：
+     *       专业版 + AI（除平台级 system 外全部）。</li>
      * </ul>
      *
      * <p><b>调用点</b>：租户审批开通（{@code TenantRegistrationService#approve}）、
@@ -367,10 +385,15 @@ public class TenantModuleService {
         if (PlatformModules.isSystemTenant(tenantId)) {
             return 0;
         }
-        boolean enterprise = level != null && "enterprise".equalsIgnoreCase(level.trim());
-        Set<String> codes = enterprise
-                ? ENTERPRISE_TENANT_MODULE_CODES
-                : DEFAULT_TENANT_MODULE_CODES;
+        String normalized = level == null ? "" : level.trim();
+        Set<String> codes;
+        if ("enterprise".equalsIgnoreCase(normalized)) {
+            codes = ENTERPRISE_TENANT_MODULE_CODES;
+        } else if ("professional".equalsIgnoreCase(normalized)) {
+            codes = PROFESSIONAL_TENANT_MODULE_CODES;
+        } else {
+            codes = BASIC_TENANT_MODULE_CODES;
+        }
         int assigned = 0;
         for (String code : codes) {
             try {

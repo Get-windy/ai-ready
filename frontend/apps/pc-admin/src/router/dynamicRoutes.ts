@@ -1129,7 +1129,8 @@ export async function loadDynamicRoutes(router?: Router): Promise<RouteRecordRaw
   // v2：route_name 唯一化 + _list 命名修复。
   // v3：一级菜单顺序归一（V11.734.0），强制客户端丢弃旧的菜单缓存。
   // v4：企业版按档位补齐模块（V11.735.0），菜单可见集合变化，需重新拉取。
-  const MENU_CACHE_VERSION = 'v4'
+  // v5：基础/专业/企业三档模块集定稿（V11.736.0），可见菜单再次变化。
+  const MENU_CACHE_VERSION = 'v5'
   const cacheKey = `menu_cache_${MENU_CACHE_VERSION}_${userId}_${tenantId}_${CLIENT_TYPE}`
   const cacheExpiryKey = `menu_cache_expiry_${MENU_CACHE_VERSION}_${userId}_${tenantId}_${CLIENT_TYPE}`
   const CACHE_TTL = 30 * 60 * 1000 // 30 分钟缓存
