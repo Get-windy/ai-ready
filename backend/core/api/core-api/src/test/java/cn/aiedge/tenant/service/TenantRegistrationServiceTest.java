@@ -69,6 +69,7 @@ class TenantRegistrationServiceTest {
                 .setId(TENANT_ID)
                 .setTenantName("测试租户")
                 .setAdminUserId(ADMIN_ID)
+                .setLevel("basic")
                 .setStatus(0)
                 .setDeleted(0);
     }
@@ -81,7 +82,7 @@ class TenantRegistrationServiceTest {
         when(sysUserMapper.selectByIdIgnoreTenant(ADMIN_ID)).thenReturn(new SysUser().setId(ADMIN_ID));
         when(tenantRoleInitializer.initializePresetRoles(TENANT_ID)).thenReturn(0);
         when(tenantDeptInitializer.initializePresetDepartments(TENANT_ID)).thenReturn(0);
-        when(tenantModuleService.assignDefaultModules(TENANT_ID)).thenReturn(0);
+        when(tenantModuleService.assignModulesForLevel(TENANT_ID, "basic")).thenReturn(0);
         when(tenantRoleInitializer.findRole(TENANT_ID, "TENANT_ADMIN")).thenReturn(Optional.empty());
         // 打印模板种子不是本测试的关注点；抛异常会被服务内部的 try-catch 兜住
         when(printTemplateSeedService.seedForTenant(TENANT_ID))
@@ -93,6 +94,7 @@ class TenantRegistrationServiceTest {
         verify(sysUserMapper, never()).selectById(any());
         verify(sysUserMapper, never()).updateById(any(SysUser.class));
         verify(stpInterface).clearUserPermissionCache(ADMIN_ID);
+        verify(tenantModuleService).assignModulesForLevel(TENANT_ID, "basic");
         verify(entitlementService).evictTenant(TENANT_ID);
     }
 

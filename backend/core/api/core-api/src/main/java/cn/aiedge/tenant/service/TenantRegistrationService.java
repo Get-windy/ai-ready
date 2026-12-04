@@ -232,12 +232,12 @@ public class TenantRegistrationService {
         //     判定的基础（靠 sys_department.ancestors），没有它，部门级隔离对谁都不成立。
         int createdDepts = tenantDeptInitializer.initializePresetDepartments(tenantId);
 
-        // 3.5 开通**默认模块**（用户口径 2026-09-27：「新租户开通以后拥有除了配送和 CRM 以外的
-        //     其他基础模块；以后新开发的模块也不拥有」）。清单是显式白名单
-        //     （TenantModuleService.DEFAULT_TENANT_MODULE_CODES），新增模块不会自动给。
+        // 3.5 按**租户档位**开通模块（用户口径 2026-12-04：企业版是最高档，业务菜单应与
+        //     全量业务租户一致）。基础档走默认白名单；企业档额外包含客户服务/配送/营销管理。
+        //     清单是显式白名单（TenantModuleService），新增模块不会自动给。
         //     ⚠️ 这一步不能少：entitlement 门对「未开通」是 fail-closed（403 模块未开通），
         //        没有模块的租户除了登录什么也做不了 —— 连本租户的员工/角色都管不了。
-        int openedModules = tenantModuleService.assignDefaultModules(tenantId);
+        int openedModules = tenantModuleService.assignModulesForLevel(tenantId, tenant.getLevel());
         // entitlement 的租户开通集合有 30 秒进程内缓存；本类是"刚开通就要能用"的场景，必须主动失效
         entitlementService.evictTenant(tenantId);
 

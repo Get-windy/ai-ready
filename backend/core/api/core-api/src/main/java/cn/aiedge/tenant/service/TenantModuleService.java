@@ -75,6 +75,32 @@ public class TenantModuleService {
             "warehouse"     // 仓储管理
     );
 
+    /**
+     * **企业版**（{@code sys_tenant.level = 'enterprise'}）默认开通的标准业务模块。
+     *
+     * <p>2026-12-04 用户口径：企业版是最高档，业务菜单应与"全量业务租户"一致。
+     * 在默认白名单基础上补齐 {@code crm}（客户服务）、{@code dms}（配送）、
+     * {@code marketing}（营销管理）—— 这三项恰好是默认集排除、且会直接表现为
+     * 一级菜单缺失的模块。</p>
+     *
+     * <p>仍然刻意排除：
+     * <ul>
+     *   <li>{@code system}：平台级，只属于系统租户（V11.455.0 裁定）；</li>
+     *   <li>{@code wms}：可选加装模块（开通会触发库位账校准）；</li>
+     *   <li>{@code sync}：应用中心自助开通的外链同步加装模块。</li>
+     * </ul>
+     * 如需把 WMS/外链同步也纳入企业版，显式加进本清单即可（与默认集同一纪律：
+     * 新模块不自动拥有）。</p>
+     */
+    public static final Set<String> ENTERPRISE_TENANT_MODULE_CODES;
+    static {
+        Set<String> codes = new java.util.LinkedHashSet<>(DEFAULT_TENANT_MODULE_CODES);
+        codes.add("crm");
+        codes.add("dms");
+        codes.add("marketing");
+        ENTERPRISE_TENANT_MODULE_CODES = Collections.unmodifiableSet(codes);
+    }
+
     private final SysTenantModuleMapper tenantModuleMapper;
     /** 「含墓碑行」读写：BaseMapper 受 @TableLogic 限制，看不见也改不到软删行，见该 Mapper 类注释。 */
     private final TenantModuleTombstoneMapper tombstoneMapper;
@@ -301,8 +327,29 @@ public class TenantModuleService {
     /**
      * 为新租户开通默认模块（{@link #DEFAULT_TENANT_MODULE_CODES}）。
      *
-     * <p>调用点：{@code TenantRegistrationService#approve}（租户开通的唯一入口）。
-     * 幂等：内部逐码走 {@link #assignModule}，重复调用不新增行（已开通的就地更新）。</p>
+     * <p>等价于 {@code assignModulesForLevel(tenantId, null)}，保留给不关心档位的调用方。</p>
+     *
+     * @return 成功开通的模块数（注册表里缺某个码时跳过并告警，不让租户开通整体失败）
+     */
+    public int assignDefaultModules(Long tenantId) {
+        return assignModulesForLevel(tenantId, null);
+    }
+
+    /**
+     * 按**租户档位**开通模块（幂等，只增不减）。
+     *
+     * <p>档位口径（{@code sys_tenant.level}）：</p>
+     * <ul>
+     *   <li>{@code enterprise}（企业版）→ {@link #ENTERPRISE_TENANT_MODULE_CODES}；</li>
+     *   <li>其它（basic / professional / 空）→ {@link #DEFAULT_TENANT_MODULE_CODES}。</li>
+     * </ul>
+     *
+     * <p><b>调用点</b>：租户审批开通（{@code TenantRegistrationService#approve}）、
+     * 平台修改租户等级（{@code TenantController#update}）。两处都必须调用，
+     * 否则会出现「档位已是企业版、模块却还是基础版」的错位（2026-12-04 实踩）。</p>
+     *
+     * <p><b>只增不减</b>：升级档位会补齐模块；降级不自动回收，避免静默隐藏租户已使用的能力。
+     * 降级回收仍由平台在「模块授权」页显式操作。</p>
      *
      * <p><b>缓存失效由调用方负责</b>：entitlement 的租户开通集合有 30 秒进程内缓存，
      * 而本类不能注入 {@code ModuleEntitlementService}（会形成循环依赖），
@@ -311,7 +358,7 @@ public class TenantModuleService {
      *
      * @return 成功开通的模块数（注册表里缺某个码时跳过并告警，不让租户开通整体失败）
      */
-    public int assignDefaultModules(Long tenantId) {
+    public int assignModulesForLevel(Long tenantId, String level) {
         if (tenantId == null) {
             throw BusinessException.badRequest("租户ID不能为空");
         }
@@ -320,17 +367,23 @@ public class TenantModuleService {
         if (PlatformModules.isSystemTenant(tenantId)) {
             return 0;
         }
+        boolean enterprise = level != null && "enterprise".equalsIgnoreCase(level.trim());
+        Set<String> codes = enterprise
+                ? ENTERPRISE_TENANT_MODULE_CODES
+                : DEFAULT_TENANT_MODULE_CODES;
         int assigned = 0;
-        for (String code : DEFAULT_TENANT_MODULE_CODES) {
+        for (String code : codes) {
             try {
                 assignModule(tenantId, code, null, null);
                 assigned++;
             } catch (BusinessException e) {
                 // 注册表里没有该码（模块被摘掉/改名）不该阻断租户开通 —— 记录并继续
-                log.warn("新租户默认模块开通跳过: tenantId={}, module={}, 原因={}", tenantId, code, e.getMessage());
+                log.warn("租户模块开通跳过: tenantId={}, level={}, module={}, 原因={}",
+                        tenantId, level, code, e.getMessage());
             }
         }
-        log.info("新租户默认模块开通完成: tenantId={}, 成功={}/{}", tenantId, assigned, DEFAULT_TENANT_MODULE_CODES.size());
+        log.info("租户模块开通完成: tenantId={}, level={}, 成功={}/{}",
+                tenantId, level, assigned, codes.size());
         return assigned;
     }
 

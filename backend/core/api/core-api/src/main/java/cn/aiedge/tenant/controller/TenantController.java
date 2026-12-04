@@ -8,9 +8,11 @@ import cn.aiedge.base.mapper.TenantMapper;
 import cn.aiedge.base.security.SecurityContext;
 import cn.aiedge.base.vo.Result;
 import cn.aiedge.common.exception.BusinessException;
+import cn.aiedge.module.service.ModuleEntitlementService;
 import cn.aiedge.tenant.dto.CompanyProfileDTO;
 import cn.aiedge.tenant.dto.CompanyProfileVO;
 import cn.aiedge.tenant.service.TenantDeletionService;
+import cn.aiedge.tenant.service.TenantModuleService;
 import cn.aiedge.tenant.service.TenantProfileService;
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckPermission;
@@ -71,6 +73,12 @@ public class TenantController {
      * 存 {@code sys_project_config}（该表在租户忽略清单里，平台侧可按目标 tenant_id 读写）。
      */
     private final SysProjectConfigMapper projectConfigMapper;
+
+    /** 按租户档位同步模块开通（企业版补齐 crm / dms / marketing）。 */
+    private final TenantModuleService tenantModuleService;
+
+    /** 档位变更后让 entitlement 缓存立即失效（本类写成功后主动 evict）。 */
+    private final ModuleEntitlementService moduleEntitlementService;
 
     /** 租户配置在 sys_project_config 中的键与允许写入的字段白名单 */
     private static final String TENANT_CONFIG_KEY = "tenant.config";
@@ -151,8 +159,24 @@ public class TenantController {
     @Operation(summary = "更新租户")
     @SaCheckPermission("system:tenant:update")
     public Result<Boolean> update(@PathVariable Long id, @RequestBody SysTenant tenant) {
+        SysTenant existing = tenantMapper.selectById(id);
+        if (existing == null || Integer.valueOf(1).equals(existing.getDeleted())) {
+            return Result.fail(404, "租户不存在");
+        }
+
         tenant.setId(id);
         int rows = tenantMapper.updateById(tenant);
+
+        // 档位变更后按新档位补齐模块：否则会出现「列表里是企业版、菜单还是基础版」
+        // 的商业错位（2026-12-04 实踩：企业版租户缺 客户服务/配送/营销 三个一级菜单）。
+        // 只增不减：降级不自动回收模块，回收仍由平台在「模块授权」页显式操作。
+        String newLevel = tenant.getLevel();
+        if (rows > 0 && newLevel != null && !newLevel.equals(existing.getLevel())) {
+            int opened = tenantModuleService.assignModulesForLevel(id, newLevel);
+            moduleEntitlementService.evictTenant(id);
+            log.info("租户档位变更，已按新档位同步模块: tenantId={}, {} -> {}, 开通={}",
+                    id, existing.getLevel(), newLevel, opened);
+        }
         return Result.ok(rows > 0);
     }
 
