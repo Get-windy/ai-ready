@@ -46,74 +46,29 @@ public class TenantModuleService {
     private static final String WMS_MODULE_CODE = "wms";
 
     /**
-     * 新租户**默认开通**的模块（用户口径 2026-09-27：「新租户开通以后拥有除了配送和 CRM 以外的其他基础模块」）。
+     * **基础版**（{@code basic}）模块集：最基本的 ERP 能力。
      *
-     * <p><b>为什么写成显式白名单、而不是"注册表里除 dms/crm 之外的全部"</b>：
-     * 用户同一句话的后半段是「<b>以后新开发的模块也不拥有</b>」——
-     * 后者只有白名单能做到。若按"减去黑名单"实现，平台每上一个新模块，
-     * 存量租户与新租户都会**自动获得**，那就等于默认全量授权，商业上不可接受。</p>
+     * <p>2026-12-04 用户定稿：只保留核心 ERP ——
+     * 销售（sale）、采购（purchase）、仓储（warehouse）、财务（finance）、
+     * 资料（master-data）、设置（settings）。</p>
      *
-     * <p>因此新增模块时，若希望新租户默认拥有，**必须显式加进本清单**；
-     * 不加就是默认不拥有（这也是"不替业务做加法"的安全侧）。
-     * 平台仍可按租户单独开通/停用（模块授权页），本清单只决定"开箱即得"的那一份。</p>
-     *
-     * <p>本清单是**不含档位差异项的公共底座**：不含 system（平台专属）、
-     * dms（配送）、crm（客户服务）、wms（仓储作业）、sync（外链同步）、ai（AI）。
-     * 各档位的完整模块集见
-     * {@link #BASIC_TENANT_MODULE_CODES} / {@link #PROFESSIONAL_TENANT_MODULE_CODES} /
-     * {@link #ENTERPRISE_TENANT_MODULE_CODES}。</p>
+     * <p>不含：配送（dms）、客户服务（crm）、WMS 库内库位（wms）、外链同步（sync）、
+     * 营销（marketing）、人力资源（hr）、分析（analytics）、协议（agreement）、
+     * 交易（trade）、AI（ai）。</p>
      */
-    public static final Set<String> DEFAULT_TENANT_MODULE_CODES = Set.of(
-            "agreement",    // 协议
-            "analytics",    // 分析
-            "finance",      // 财务管理
-            "hr",           // 人力资源
-            "master-data",  // 资料
-            "purchase",     // 采购管理
+    public static final Set<String> BASIC_TENANT_MODULE_CODES = Set.of(
             "sale",         // 销售管理
-            "settings",     // 设置（租户级管理设置，租户管理自己员工/角色的底座）
-            "trade",        // 交易
-            "warehouse"     // 仓储管理
+            "purchase",     // 采购管理
+            "warehouse",    // 仓储管理
+            "finance",      // 财务管理
+            "master-data",  // 资料
+            "settings"      // 设置（租户级管理设置）
     );
 
     /**
-     * **基础版**（{@code basic}）模块集：所有档位共有的业务模块。
-     *
-     * <p>2026-12-04 用户口径：基础版**没有** 配送（dms）、客户服务（crm）、
-     * 库内库位管理（wms）、外链同步（sync）、AI（ai）；
-     * 其余标准模块（含营销 marketing）均可用。</p>
+     * 历史默认集别名：等同基础版，保留给不关心档位的调用方（如 {@link #assignDefaultModules}）。
      */
-    public static final Set<String> BASIC_TENANT_MODULE_CODES;
-    /**
-     * **专业版**（{@code professional}）模块集：基础版 + 配送 + 客户服务 + WMS + 外链同步。
-     *
-     * <p>用户口径：专业版可以用配送、CRM、库内库位管理、外链同步，
-     * 但仍**不能**使用 AI 员工及后续 AI 能力。</p>
-     */
-    public static final Set<String> PROFESSIONAL_TENANT_MODULE_CODES;
-    /**
-     * **企业版**（{@code enterprise}）模块集：专业版 + AI。
-     *
-     * <p>用户口径：「企业版都有」—— 即除平台级 {@code system} 外的全部模块。</p>
-     */
-    public static final Set<String> ENTERPRISE_TENANT_MODULE_CODES;
-    static {
-        Set<String> basic = new java.util.LinkedHashSet<>(DEFAULT_TENANT_MODULE_CODES);
-        // 营销不是档位差异项：基础版也应有（本地/远端既有业务租户均已开通）。
-        basic.add("marketing");
-        BASIC_TENANT_MODULE_CODES = Collections.unmodifiableSet(basic);
-
-        Set<String> professional = new java.util.LinkedHashSet<>(BASIC_TENANT_MODULE_CODES);
-        professional.add("crm");   // 客户服务
-        professional.add("dms");   // 配送
-        professional.add("wms");   // 库内库位管理（仓储作业）
-        professional.add("sync");  // 外链同步
-        PROFESSIONAL_TENANT_MODULE_CODES = Collections.unmodifiableSet(professional);
-
-        Set<String> enterprise = new java.util.LinkedHashSet<>(PROFESSIONAL_TENANT_MODULE_CODES);
-        enterprise.add("ai");      // AI 员工与智能能力（企业版专属）
-        ENTERPRISE_TENANT_MODULE_CODES = Collections.unmodifiableSet(enterprise);
-    }
+    public static final Set<String> DEFAULT_TENANT_MODULE_CODES = BASIC_TENANT_MODULE_CODES;
 
     private final SysTenantModuleMapper tenantModuleMapper;
     /** 「含墓碑行」读写：BaseMapper 受 @TableLogic 限制，看不见也改不到软删行，见该 Mapper 类注释。 */
@@ -355,11 +310,11 @@ public class TenantModuleService {
      * <p>档位口径（{@code sys_tenant.level}，2026-12-04 用户定稿）：</p>
      * <ul>
      *   <li>{@code basic}（基础版，含空值）→ {@link #BASIC_TENANT_MODULE_CODES}：
-     *       无配送 / 客户服务 / WMS / 外链同步 / AI；</li>
-     *   <li>{@code professional}（专业版）→ {@link #PROFESSIONAL_TENANT_MODULE_CODES}：
-     *       基础版 + 配送 / 客户服务 / WMS / 外链同步，无 AI；</li>
-     *   <li>{@code enterprise}（企业版）→ {@link #ENTERPRISE_TENANT_MODULE_CODES}：
-     *       专业版 + AI（除平台级 system 外全部）。</li>
+     *       最基本的 ERP（销售/采购/仓储/财务/资料/设置）；</li>
+     *   <li>{@code professional}（专业版）→ 模块目录里**除 {@code system} 与 {@code ai} 外**
+     *       的全部模块（动态取，不是硬编码快照）；</li>
+     *   <li>{@code enterprise}（企业版）→ 模块目录里**除 {@code system} 外**的全部模块
+     *       （含 {@code ai}，「全部租户该有的都有」）。</li>
      * </ul>
      *
      * <p><b>调用点</b>：租户审批开通（{@code TenantRegistrationService#approve}）、
@@ -388,9 +343,9 @@ public class TenantModuleService {
         String normalized = level == null ? "" : level.trim();
         Set<String> codes;
         if ("enterprise".equalsIgnoreCase(normalized)) {
-            codes = ENTERPRISE_TENANT_MODULE_CODES;
+            codes = tenantModuleCatalogCodes(true);
         } else if ("professional".equalsIgnoreCase(normalized)) {
-            codes = PROFESSIONAL_TENANT_MODULE_CODES;
+            codes = tenantModuleCatalogCodes(false);
         } else {
             codes = BASIC_TENANT_MODULE_CODES;
         }
@@ -408,6 +363,24 @@ public class TenantModuleService {
         log.info("租户模块开通完成: tenantId={}, level={}, 成功={}/{}",
                 tenantId, level, assigned, codes.size());
         return assigned;
+    }
+
+    /**
+     * 模块目录里可供租户使用的模块集合（动态取，**不含平台级 system**）。
+     *
+     * <p>专业版 = 除 ai 外全部；企业版 = 全部。这样以后新增的非 AI 模块会自动进入专业版/企业版，
+     * 不用再改代码里的白名单（用户口径：「专业版就是没有 AI 相关能力」「企业版都有」）。</p>
+     *
+     * @param includeAi 企业版传 true；专业版传 false
+     */
+    private Set<String> tenantModuleCatalogCodes(boolean includeAi) {
+        return sysModuleMapper.selectInstalledModules().stream()
+                .filter(m -> m.getStatus() == null || m.getStatus() == 1)
+                .map(SysModule::getModuleCode)
+                .filter(code -> code != null && !code.isBlank())
+                .filter(code -> !SYSTEM_MODULE_CODE.equals(code))
+                .filter(code -> includeAi || !"ai".equals(code))
+                .collect(Collectors.toSet());
     }
 
     /**
