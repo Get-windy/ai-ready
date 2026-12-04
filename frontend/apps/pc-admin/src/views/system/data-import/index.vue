@@ -1074,6 +1074,18 @@
               placeholder="自定义显示名称"
             />
           </a-form-item>
+          <a-form-item
+            label="API 地址"
+            name="baseUrl"
+          >
+            <a-input
+              v-model:value="configForm.baseUrl"
+              placeholder="选择导入系统后自动预填平台默认地址"
+            />
+            <div style="font-size: 12px; color: var(--text-3); margin-top: 4px">
+              平台已为每个外部系统预置默认地址（系统内置），一般无需修改；特殊部署可在此覆盖。
+            </div>
+          </a-form-item>
           <a-divider>账号绑定</a-divider>
           <a-form-item
             label="登录账号"

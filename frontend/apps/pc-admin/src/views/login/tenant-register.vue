@@ -63,7 +63,14 @@
                 v-model:value="formState.tenantCode"
                 placeholder="英文/数字，用于唯一标识"
                 size="large"
-              />
+              >
+                <template #suffix>
+                  <a
+                    style="cursor: pointer; color: var(--brand-500); font-size: 12px"
+                    @click="formState.tenantCode = genTenantCode()"
+                  >重新生成</a>
+                </template>
+              </a-input>
             </a-form-item>
 
             <a-form-item
@@ -301,9 +308,15 @@ interface FormState {
   confirmPassword: string
 }
 
+/** 自动生成企业编码：t + 时间戳 base36 + 3 位随机，符合 2-30 位字母/数字/下划线规则。
+ *  注册页默认预填、用户可改（降低注册门槛）；后端仍会做唯一性校验兜底。 */
+function genTenantCode(): string {
+  return `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`
+}
+
 const formState = reactive<FormState>({
   tenantName: '',
-  tenantCode: '',
+  tenantCode: genTenantCode(),
   contactPerson: '',
   contactPhone: '',
   contactEmail: '',

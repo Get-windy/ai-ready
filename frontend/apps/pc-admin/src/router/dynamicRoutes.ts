@@ -1065,7 +1065,10 @@ function transformMenuToRoutes(menu: MenuItem, parentPath: string = ''): RouteRe
       : `${menu.menuName}列表`
     const listRoute: RouteRecordRaw = {
       path: listRoutePath,
-      name: `${menu.menuCode}_list`,
+      // 用 routeName 派生（回退 menuCode）：双入口的两条菜单共享同一个 menuCode，
+      // 若用 `${menuCode}_list` 会撞名（后者覆盖前者、被覆盖地址 404）。数据库已保证
+      // route_name 非空且唯一（V 迁移补齐），所以 `routeName_list` 天然唯一。
+      name: `${menu.routeName || menu.menuCode}_list`,
       component: getComponent(menu.listPath!),
       meta: {
         title: secondaryTitle,
@@ -1122,8 +1125,11 @@ export async function loadDynamicRoutes(router?: Router): Promise<RouteRecordRaw
   const tenantId = userStore.tenantId || 1
 
   // ── 缓存策略：优先使用本地缓存，避免每次刷新都请求慢速菜单 API ──
-  const cacheKey = `menu_cache_${userId}_${tenantId}_${CLIENT_TYPE}`
-  const cacheExpiryKey = `menu_cache_expiry_${userId}_${tenantId}_${CLIENT_TYPE}`
+  // 缓存版本：菜单数据 / 前端路由结构变更时递增，让所有客户端自动丢弃旧缓存。
+  // 本次因「route_name 唯一化 + _list 命名修复」升级到 v2。
+  const MENU_CACHE_VERSION = 'v2'
+  const cacheKey = `menu_cache_${MENU_CACHE_VERSION}_${userId}_${tenantId}_${CLIENT_TYPE}`
+  const cacheExpiryKey = `menu_cache_expiry_${MENU_CACHE_VERSION}_${userId}_${tenantId}_${CLIENT_TYPE}`
   const CACHE_TTL = 30 * 60 * 1000 // 30 分钟缓存
 
   let menuTree: any[] | null = null

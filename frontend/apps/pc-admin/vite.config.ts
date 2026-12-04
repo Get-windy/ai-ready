@@ -13,7 +13,7 @@ import viteImagemin from 'vite-plugin-imagemin'
 const apiTarget = process.env.VITE_API_TARGET || 'http://127.0.0.1:5655'
 
 // https://vitejs.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [
     vue(),
     AutoImport({
@@ -40,42 +40,35 @@ export default defineConfig({
       threshold: 10240,
       deleteOriginFile: false,
     }),
-    // 性能分析（仅生产环境）
-    visualizer({
-      open: false,
-      gzipSize: true,
-      brotliSize: true,
-      filename: 'dist/stats.html',
-    }),
-    // 图片优化
-    viteImagemin({
-      gifsicle: {
-        optimizationLevel: 7,
-        interlaced: false,
-      },
-      optipng: {
-        optimizationLevel: 7,
-      },
-      mozjpeg: {
-        quality: 80,
-      },
-      pngquant: {
-        quality: [0.8, 0.9],
-        speed: 4,
-      },
-      svgo: {
-        plugins: [
-          {
-            name: 'removeViewBox',
-            active: false,
-          },
-          {
-            name: 'removeEmptyAttrs',
-            active: false,
-          },
-        ],
-      },
-    }),
+    // 分析工具与图片压缩只在 `--mode analyze` 时启用，生产构建不带：
+    // · visualizer 产出 dist/stats.html（约 3.8MB），会被整目录 COPY 进 nginx 镜像
+    //   且可公网访问，等于公开前端模块结构；其 7.0.1 在容器内还会因 path.join
+    //   收到非字符串而抛错，直接拖垮整个构建。
+    // · viteImagemin 依赖 pngquant/gifsicle/jpegtran 的 native 二进制，这些包的
+    //   postinstall 要从 GitHub 下载预编译包，国内失败后回退本地编译又缺库
+    //   ⇒ pnpm install 直接 exit 1。
+    ...(mode === 'analyze'
+      ? [
+          visualizer({
+            open: false,
+            gzipSize: true,
+            brotliSize: true,
+            filename: 'dist/stats.html',
+          }),
+          viteImagemin({
+            gifsicle: { optimizationLevel: 7, interlaced: false },
+            optipng: { optimizationLevel: 7 },
+            mozjpeg: { quality: 80 },
+            pngquant: { quality: [0.8, 0.9], speed: 4 },
+            svgo: {
+              plugins: [
+                { name: 'removeViewBox', active: false },
+                { name: 'removeEmptyAttrs', active: false },
+              ],
+            },
+          }),
+        ]
+      : []),
   ],
 
   resolve: {
@@ -154,6 +147,13 @@ export default defineConfig({
   },
 
   // 构建优化
+  // 生产构建剔除调试语句（等价原先 terser 的 drop_console/drop_debugger，
+  // 但保留 console.error/warn 便于线上排障）。
+  esbuild: {
+    drop: ['debugger'],
+    pure: ['console.log', 'console.debug'],
+  },
+
   build: {
     // 目标浏览器
     target: 'es2020',
@@ -174,21 +174,12 @@ export default defineConfig({
     //（既不报错也不生效），容易让人误以为构建阶段已关掉类型检查。类型门禁统一走
     // `vue-tsc --noEmit`（CI 的 frontend-typecheck 作业，棘轮基线为 0 错误）。
 
-    // 压缩配置
-    minify: 'terser',
-    terserOptions: {
-      compress: {
-        // 生产环境移除 console
-        drop_console: true,
-        drop_debugger: true,
-        // 移除注释
-        pure_funcs: ['console.log'],
-      },
-      format: {
-        // 移除注释
-        comments: false,
-      },
-    },
+    // 压缩配置：用 esbuild（Vite 默认）而非 terser。
+    // terser 与 manualChunks 一起用时，会把不同作用域的变量重命名为同名——实测
+    // dashboard 模块里外层 `B(...)` 与 setup 内 `const B=e()` 撞名，生产报
+    // "Cannot access 'B' before initialization"（TDZ）白屏；dev 不打包所以正常。
+    // esbuild 的作用域/重命名处理更稳，且是 Vite 官方默认。console 剔除见顶层 esbuild 配置。
+    minify: 'esbuild',
 
     // Rollup 配置
     rollupOptions: {
@@ -216,63 +207,12 @@ export default defineConfig({
           return 'assets/[name]-[hash].[ext]'
         },
 
-        // 代码分割策略
-        manualChunks: (id) => {
-          // 第三方库分割
-          if (id.includes('node_modules')) {
-            // Ant Design Vue 相关
-            if (id.includes('ant-design-vue') || id.includes('@ant-design')) {
-              return 'antd'
-            }
-
-            // Vue 核心库
-            if (id.includes('vue') || id.includes('vue-router') || id.includes('pinia')) {
-              return 'vue-vendor'
-            }
-
-            // 工具库
-            if (id.includes('lodash') || id.includes('dayjs') || id.includes('axios')) {
-              return 'utils-vendor'
-            }
-
-            // 图表库（如果使用）
-            if (id.includes('echarts') || id.includes('chart')) {
-              return 'charts-vendor'
-            }
-
-            // 其他第三方库
-            return 'vendor'
-          }
-
-          // 业务模块分割
-          if (id.includes('src/views/erp')) {
-            return 'erp-module'
-          }
-          if (id.includes('src/views/crm')) {
-            return 'crm-module'
-          }
-          if (id.includes('src/views/system')) {
-            return 'system-module'
-          }
-          if (id.includes('src/views/dashboard')) {
-            return 'dashboard-module'
-          }
-
-          // API 模块
-          if (id.includes('src/api')) {
-            return 'api-module'
-          }
-
-          // 公共组件
-          if (id.includes('src/components') || id.includes('src/layouts')) {
-            return 'common-components'
-          }
-
-          // 工具函数
-          if (id.includes('src/utils') || id.includes('src/composables')) {
-            return 'common-utils'
-          }
-        },
+        // 代码分割策略：不再手动 manualChunks。
+        // 原配置按目录把业务模块硬拆成 dashboard-module / common-components / api-module /
+        // common-utils 等，但这些模块之间存在循环依赖；硬拆后 Rollup 无法保证跨 chunk 的
+        // 初始化顺序，生产构建报 "Cannot access 'X' before initialization"（TDZ）白屏
+        // （dev 不打包拆分所以正常，已用 Playwright 无头浏览器复现实证）。
+        // 交给 Rollup 按 import 图自动分组：依赖顺序由它保证，路由级动态 import 仍会拆包。
       },
     },
   },
@@ -295,12 +235,9 @@ export default defineConfig({
   },
 
   // 实验性功能
-  experimental: {
-    renderBuiltUrl: (filename, { hostType }) => {
-      if (hostType === 'js') {
-        return { runtime: `new URL(${filename}, import.meta.url).href` }
-      }
-      return { relative: filename }
-    },
-  },
-})
+  // renderBuiltUrl 已移除。自定义的 `new URL(filename, import.meta.url)` 有两个硬伤：
+  //  1) filename 是相对路径（js/xxx.js），经 import.meta.url 解析会得到 js/js/xxx.js；
+  //  2) 它改写了 __vite__mapDeps 的依赖映射，导致动态 chunk 的预加载/加载顺序错乱，
+  //     生产实测报 "Cannot access 'B' before initialization"（TDZ）白屏。
+  // 恢复 Vite 默认的资源 URL 处理（基于 base，默认 '/'）：根路径部署最稳。
+}))
