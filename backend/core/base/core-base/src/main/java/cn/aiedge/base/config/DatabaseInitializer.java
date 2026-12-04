@@ -56,17 +56,13 @@ public class DatabaseInitializer implements CommandLineRunner {
     private String resolveInitAdminPassword() {
         String configured = initAdminPassword == null ? "" : initAdminPassword.trim();
         if (!configured.isEmpty()) {
+            // 显式注入更强口令时优先使用
             return configured;
         }
-        boolean prod = activeProfiles != null && Arrays.stream(activeProfiles.split(","))
-                .map(String::trim)
-                .anyMatch("prod"::equalsIgnoreCase);
-        if (prod) {
-            throw new IllegalStateException(
-                    "生产环境缺少 APP_INIT_ADMIN_PASSWORD：拒绝用内置弱口令创建默认管理员。"
-                            + "请注入强口令后重启（空库首次初始化只需要执行一次）。");
-        }
-        log.warn("未配置 app.init.admin-password，非生产环境使用内置初始口令 admin123");
+        // 用户口径（2026-12-04）：空库初始口令固定 admin123，并提示登录后修改；
+        // 不再强制 APP_INIT_ADMIN_PASSWORD（生产也不再 fail-fast）、也不生成随机串。
+        log.warn("⚠️ 未配置 APP_INIT_ADMIN_PASSWORD，使用内置初始口令 admin123 创建默认管理员，"
+                + "请登录后立即修改！");
         return "admin123";
     }
 
