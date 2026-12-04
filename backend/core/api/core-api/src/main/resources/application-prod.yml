@@ -96,6 +96,14 @@ springdoc:
   swagger-ui:
     enabled: false
 
+# compose 未部署 Elasticsearch：关闭它的健康检查，否则 actuator/health 恒 503、容器
+# 显示 unhealthy（功能其实正常）。环境变量 MANAGEMENT_HEALTH_ELASTICSEARCH_ENABLED
+# 可覆盖；这里给源码默认值，确保换部署方式也不会再踩。
+management:
+  health:
+    elasticsearch:
+      enabled: false
+
 logging:
   level:
     root: WARN

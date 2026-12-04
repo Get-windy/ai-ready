@@ -194,6 +194,12 @@ services:
       # 部署方改不动（要么改 Dockerfile 重新构建，要么进容器改，都不是办法）。
       # 4 核 16G 那档机器给 2g 堆；机器更大也别给太多，要留页缓存给 PostgreSQL。
       JAVA_OPTS: "${JAVA_OPTS:--Xmx2g -XX:+UseG1GC}"
+      # compose 未部署 Elasticsearch：关闭它自带的健康检查，否则 actuator/health 恒 503、
+      # 容器显示 unhealthy（功能其实正常）。用环境变量而非只改 yml，容器重建也生效。
+      MANAGEMENT_HEALTH_ELASTICSEARCH_ENABLED: "false"
+      # 双保险：环境变量优先级高于任何 yml。确保这三个自动配置一定被排除，
+      # 否则（gateway 依赖 + 缺 ConfigurationService）启动即 APPLICATION FAILED TO START。
+      SPRING_AUTOCONFIGURE_EXCLUDE: "org.springframework.cloud.gateway.config.GatewayRedisAutoConfiguration,org.springframework.cloud.gateway.config.GatewayMetricsAutoConfiguration,org.optaplanner.spring.boot.autoconfigure.OptaPlannerAutoConfiguration"
       # ── 文件存储 ──
       # 默认 minio：多实例 backend 共享同一对象存储，根治「上传到 A 实例、B 实例 404」。
       # 单实例回退本地：STORAGE_TYPE=local（此时 uploads-data 卷仍需要）。
