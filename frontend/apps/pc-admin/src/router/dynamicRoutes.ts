@@ -1131,7 +1131,8 @@ export async function loadDynamicRoutes(router?: Router): Promise<RouteRecordRaw
   // v4：企业版按档位补齐模块（V11.735.0），菜单可见集合变化，需重新拉取。
   // v5：基础/专业/企业三档模块集定稿（V11.736.0），可见菜单再次变化。
   // v6：档位模块集细化（V11.737.0），基础版收紧为核心 ERP。
-  const MENU_CACHE_VERSION = 'v6'
+  // v7：按档位精确收口（V11.738.0），基础版回收档位外模块。
+  const MENU_CACHE_VERSION = 'v7'
   const cacheKey = `menu_cache_${MENU_CACHE_VERSION}_${userId}_${tenantId}_${CLIENT_TYPE}`
   const cacheExpiryKey = `menu_cache_expiry_${MENU_CACHE_VERSION}_${userId}_${tenantId}_${CLIENT_TYPE}`
   const CACHE_TTL = 30 * 60 * 1000 // 30 分钟缓存

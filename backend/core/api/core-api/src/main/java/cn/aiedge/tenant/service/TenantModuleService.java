@@ -305,7 +305,7 @@ public class TenantModuleService {
     }
 
     /**
-     * 按**租户档位**开通模块（幂等，只增不减）。
+     * 按**租户档位**精确同步模块（多退少补，幂等）。
      *
      * <p>档位口径（{@code sys_tenant.level}，2026-12-04 用户定稿）：</p>
      * <ul>
@@ -321,8 +321,9 @@ public class TenantModuleService {
      * 平台修改租户等级（{@code TenantController#update}）。两处都必须调用，
      * 否则会出现「档位已是企业版、模块却还是基础版」的错位（2026-12-04 实踩）。</p>
      *
-     * <p><b>只增不减</b>：升级档位会补齐模块；降级不自动回收，避免静默隐藏租户已使用的能力。
-     * 降级回收仍由平台在「模块授权」页显式操作。</p>
+     * <p><b>多退少补</b>（开发阶段用户口径 2026-12-04「按最新口径收口」）：
+     * 升级会补齐模块，降级会回收档位外的模块，使租户的有效模块集与档位**完全一致**。
+     * 回收是软删（`deleted=1`），记录仍在，后续升级可复活。</p>
      *
      * <p><b>缓存失效由调用方负责</b>：entitlement 的租户开通集合有 30 秒进程内缓存，
      * 而本类不能注入 {@code ModuleEntitlementService}（会形成循环依赖），
@@ -360,8 +361,24 @@ public class TenantModuleService {
                         tenantId, level, code, e.getMessage());
             }
         }
-        log.info("租户模块开通完成: tenantId={}, level={}, 成功={}/{}",
-                tenantId, level, assigned, codes.size());
+
+        // 多退：档位之外的模块一律软删，保证「档位 = 有效模块集」严格一致。
+        int revoked = 0;
+        for (SysTenantModule current : tenantModuleMapper.selectByTenantIdIgnoreTenant(tenantId)) {
+            String code = current.getModuleCode();
+            if (code != null && !codes.contains(code)) {
+                try {
+                    removeModule(tenantId, code);
+                    revoked++;
+                } catch (BusinessException e) {
+                    log.warn("租户模块回收跳过: tenantId={}, level={}, module={}, 原因={}",
+                            tenantId, level, code, e.getMessage());
+                }
+            }
+        }
+
+        log.info("租户模块同步完成: tenantId={}, level={}, 开通={}/{}, 回收={}",
+                tenantId, level, assigned, codes.size(), revoked);
         return assigned;
     }
 
