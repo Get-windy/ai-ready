@@ -105,6 +105,8 @@ public class MallAdminServiceImpl implements MallAdminService {
      * 否则退款在《退款管理》与对账里查不到（见 refundOrder 上的注释）。
      */
     private final cn.aiedge.payment.service.RefundService refundService;
+    /** 商城订阅：上架前校验 SKU 额度 */
+    private final cn.aiedge.erp.b2b.service.MallSubscriptionService mallSubscriptionService;
     /**
      * 批量操作逐条独立事务（REQUIRES_NEW）：单条状态校验失败只回滚自身，
      * 不会把同一批次中已成功条目一并回滚，使「返回成功条数」真实可信。
@@ -128,7 +130,8 @@ public class MallAdminServiceImpl implements MallAdminService {
                                 CustomerGradeService customerGradeService,
                                 cn.aiedge.payment.service.RefundService refundService,
                                 PlatformTransactionManager transactionManager,
-                                cn.aiedge.erp.b2b.support.MallGuestAccess mallGuestAccess) {
+                                cn.aiedge.erp.b2b.support.MallGuestAccess mallGuestAccess,
+                                cn.aiedge.erp.b2b.service.MallSubscriptionService mallSubscriptionService) {
         this.shopConfigMapper = shopConfigMapper;
         this.shopUserMapper = shopUserMapper;
         this.shopUserTenantMapper = shopUserTenantMapper;
@@ -146,6 +149,7 @@ public class MallAdminServiceImpl implements MallAdminService {
         this.customerGradeService = customerGradeService;
         this.refundService = refundService;
         this.mallGuestAccess = mallGuestAccess;
+        this.mallSubscriptionService = mallSubscriptionService;
         this.batchTxTemplate = new TransactionTemplate(transactionManager);
         this.batchTxTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -802,6 +806,11 @@ public class MallAdminServiceImpl implements MallAdminService {
         patch.setMallCategoryName(req.getCategoryName());
         patch.setMallDescription(req.getDescription());
         if (req.getStatus() != null) {
+            // 从「未上架」改为「上架」时校验订阅 SKU 额度；已上架商品的编辑不受影响
+            if ("ON_SHELF".equals(normalizeShelfStatus(req.getStatus()))
+                    && !"ON_SHELF".equals(existing.getStatus())) {
+                mallSubscriptionService.assertCanAddSku(tenantId);
+            }
             patch.setMallShelfStatus(toMallShelfFlag(req.getStatus()));
         }
         // update_by 为 VARCHAR(50)：无会话时写 null（不写死字符串 "null"，也不因取会话失败而 500）

@@ -59,6 +59,8 @@ public class TenantRegistrationService {
     private final ModuleEntitlementService entitlementService;
     /** 平台内置打印模板种子（租户初始化即预置各业务单据模板）。 */
     private final PrintTemplateSeedService printTemplateSeedService;
+    /** 商城订阅：开通即初始化（企业版无限免费 / 其它免费 100 SKU）。 */
+    private final cn.aiedge.erp.b2b.service.MallSubscriptionService mallSubscriptionService;
 
     /**
      * 租户审核状态常量
@@ -240,6 +242,16 @@ public class TenantRegistrationService {
         int openedModules = tenantModuleService.assignModulesForLevel(tenantId, tenant.getLevel());
         // entitlement 的租户开通集合有 30 秒进程内缓存；本类是"刚开通就要能用"的场景，必须主动失效
         entitlementService.evictTenant(tenantId);
+
+        // 3.5.1 初始化商城订阅（三档都能用商城；企业版无限免费，其它免费 100 SKU/1 年）
+        try {
+            cn.aiedge.base.config.MyBatisPlusConfig.setTempTenantId(tenantId);
+            mallSubscriptionService.getOrCreate(tenantId);
+        } catch (Exception e) {
+            log.error("租户商城订阅初始化失败（不阻断租户开通）: tenantId={}", tenantId, e);
+        } finally {
+            cn.aiedge.base.config.MyBatisPlusConfig.clearTempTenantId();
+        }
 
         // 3.6 预置本租户的**打印模板**（用户口径 2026-10-20：租户初始化时平台给各业务单据
         //     预置模板；同一租户内 PC/PDA/移动端/打印客户端共用这一套租户级模板）。

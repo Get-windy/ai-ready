@@ -60,6 +60,8 @@ class TenantRegistrationServiceTest {
     private ModuleEntitlementService entitlementService;
     @Mock
     private PrintTemplateSeedService printTemplateSeedService;
+    @Mock
+    private cn.aiedge.erp.b2b.service.MallSubscriptionService mallSubscriptionService;
 
     @InjectMocks
     private TenantRegistrationService service;

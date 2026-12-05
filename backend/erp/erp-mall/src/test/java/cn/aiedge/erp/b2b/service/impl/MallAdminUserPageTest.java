@@ -54,7 +54,8 @@ class MallAdminUserPageTest {
                 mock(CustomerGradeService.class),
                 null,                 // refundService —— 本用例只走「列表条件组装」，不触发退款
                 mock(PlatformTransactionManager.class),
-                null);                // mallGuestAccess —— 本用例不触发配置缓存失效
+                null,                 // mallGuestAccess —— 本用例不触发配置缓存失效
+                null);                // mallSubscriptionService —— 本用例不上架商品，不触发 SKU 校验
     }
 
     @Test

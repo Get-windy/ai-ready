@@ -4,10 +4,12 @@ import cn.aiedge.base.entity.SysProjectConfig;
 import cn.aiedge.base.entity.SysTenant;
 import cn.aiedge.base.entity.SysTenantProfile;
 import cn.aiedge.base.mapper.SysProjectConfigMapper;
+import cn.aiedge.base.config.MyBatisPlusConfig;
 import cn.aiedge.base.mapper.TenantMapper;
 import cn.aiedge.base.security.SecurityContext;
 import cn.aiedge.base.vo.Result;
 import cn.aiedge.common.exception.BusinessException;
+import cn.aiedge.erp.b2b.service.MallSubscriptionService;
 import cn.aiedge.module.service.ModuleEntitlementService;
 import cn.aiedge.tenant.dto.CompanyProfileDTO;
 import cn.aiedge.tenant.dto.CompanyProfileVO;
@@ -79,6 +81,9 @@ public class TenantController {
 
     /** 档位变更后让 entitlement 缓存立即失效（本类写成功后主动 evict）。 */
     private final ModuleEntitlementService moduleEntitlementService;
+
+    /** 商城订阅：档位变更后同步企业版无限免费 / 基础专业免费套餐。 */
+    private final MallSubscriptionService mallSubscriptionService;
 
     /** 租户配置在 sys_project_config 中的键与允许写入的字段白名单 */
     private static final String TENANT_CONFIG_KEY = "tenant.config";
@@ -167,13 +172,21 @@ public class TenantController {
         tenant.setId(id);
         int rows = tenantMapper.updateById(tenant);
 
-        // 档位变更后按新档位补齐模块：否则会出现「列表里是企业版、菜单还是基础版」
+        // 档位变更后按新档位同步模块与商城订阅：否则会出现「列表里是企业版、菜单还是基础版」
         // 的商业错位（2026-12-04 实踩：企业版租户缺 客户服务/配送/营销 三个一级菜单）。
-        // 只增不减：降级不自动回收模块，回收仍由平台在「模块授权」页显式操作。
         String newLevel = tenant.getLevel();
         if (rows > 0 && newLevel != null && !newLevel.equals(existing.getLevel())) {
             int opened = tenantModuleService.assignModulesForLevel(id, newLevel);
             moduleEntitlementService.evictTenant(id);
+            // 订阅表按目标租户写入：平台会话是 tenant 1，必须临时切换租户上下文
+            try {
+                MyBatisPlusConfig.setTempTenantId(id);
+                mallSubscriptionService.syncWithLevel(id);
+            } catch (Exception e) {
+                log.error("租户档位变更后同步商城订阅失败: tenantId={}, level={}", id, newLevel, e);
+            } finally {
+                MyBatisPlusConfig.clearTempTenantId();
+            }
             log.info("租户档位变更，已按新档位同步模块: tenantId={}, {} -> {}, 开通={}",
                     id, existing.getLevel(), newLevel, opened);
         }

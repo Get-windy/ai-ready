@@ -2,6 +2,7 @@ package cn.aiedge.erp.b2b.support;
 
 import cn.aiedge.erp.b2b.mapper.ShopConfigMapper;
 import cn.aiedge.erp.b2b.model.ShopConfig;
+import cn.aiedge.erp.b2b.service.MallSubscriptionService;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -51,6 +52,8 @@ public class MallGuestAccess {
     private final ShopConfigMapper shopConfigMapper;
     private final StringRedisTemplate stringRedisTemplate;
     private final ObjectMapper objectMapper;
+    /** 商城订阅闸门：C 端游客请求没有会话，TenantHeaderInterceptor 不会拦，这里补上。 */
+    private final MallSubscriptionService mallSubscriptionService;
 
     /** 店铺配置缓存：C 端每个请求都会经过 requireShop，单行小表也值得缓存。 */
     private static final String SHOP_CONFIG_KEY_PREFIX = "mall:shop:cfg:";
@@ -172,6 +175,8 @@ public class MallGuestAccess {
             throw cn.aiedge.common.exception.BusinessException
                     .badRequest("无法确定店铺：请携带 X-Tenant-Id 请求头，或先登录");
         }
+        // 订阅到期即停用商城（C 端游客没有会话，走不到会话级拦截器，必须在这里拦）
+        mallSubscriptionService.assertActive(tenantId);
         ShopConfig config = shopConfig(tenantId);
         if (!guestMayBrowse(config)) {
             throw cn.aiedge.common.exception.BusinessException

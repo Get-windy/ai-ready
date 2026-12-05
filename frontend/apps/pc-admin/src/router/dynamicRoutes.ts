@@ -520,6 +520,8 @@ const componentMap: Record<string, () => Promise<any>> = {
   'trade/inventory-sync/list': () => import('@/views/trade/inventory-sync/list.vue'),
   'trade/external-order/list': () => import('@/views/trade/external-order/list.vue'),
   'trade/channel/config': () => import('@/views/trade/channel/config.vue'),
+  'trade/subscription': () => import('@/views/trade/subscription/index.vue'),
+  'trade/subscription/index': () => import('@/views/trade/subscription/index.vue'),
 
   // ── Quality 质量模块 ──
   'quality/inspection/form': () => import('@/views/quality/inspection/form.vue'),
@@ -1132,7 +1134,8 @@ export async function loadDynamicRoutes(router?: Router): Promise<RouteRecordRaw
   // v5：基础/专业/企业三档模块集定稿（V11.736.0），可见菜单再次变化。
   // v6：档位模块集细化（V11.737.0），基础版收紧为核心 ERP。
   // v7：按档位精确收口（V11.738.0），基础版回收档位外模块。
-  const MENU_CACHE_VERSION = 'v7'
+  // v8：新增商城订阅菜单与三档商城额度（V11.742.0）。
+  const MENU_CACHE_VERSION = 'v8'
   const cacheKey = `menu_cache_${MENU_CACHE_VERSION}_${userId}_${tenantId}_${CLIENT_TYPE}`
   const cacheExpiryKey = `menu_cache_expiry_${MENU_CACHE_VERSION}_${userId}_${tenantId}_${CLIENT_TYPE}`
   const CACHE_TTL = 30 * 60 * 1000 // 30 分钟缓存
