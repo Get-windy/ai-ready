@@ -47,6 +47,15 @@ interface MenuItem {
 }
 
 const componentMap: Record<string, () => Promise<any>> = {
+  // 推广伙伴（V11.750.0，平台超管菜单）：伙伴建档 / 佣金台账 / 结算 / 考核
+  'partner-center/partners/index': () => import('@/views/partner-center/partners/index.vue'),
+  'partner-center/partners': () => import('@/views/partner-center/partners/index.vue'),
+  'partner-center/commissions/index': () => import('@/views/partner-center/commissions/index.vue'),
+  'partner-center/commissions': () => import('@/views/partner-center/commissions/index.vue'),
+  'partner-center/settlements/index': () => import('@/views/partner-center/settlements/index.vue'),
+  'partner-center/settlements': () => import('@/views/partner-center/settlements/index.vue'),
+  'partner-center/assessments/index': () => import('@/views/partner-center/assessments/index.vue'),
+  'partner-center/assessments': () => import('@/views/partner-center/assessments/index.vue'),
   // 协议模块（菜单由后端迁移落库，component 写 views/agreement/index）
   'agreement/index': () => import('@/views/agreement/index.vue'),
   'agreement/detail': () => import('@/views/agreement/detail.vue'),

@@ -65,6 +65,8 @@ public class TenantRegistrationService {
     private final TenantPlanService tenantPlanService;
     /** 平台配置：试用月数等。 */
     private final PlatformSettingService platformSettingService;
+    /** 推广伙伴：审批通过后按注册推广码建立归属。 */
+    private final cn.aiedge.partner.service.PartnerBindingService partnerBindingService;
 
     /**
      * 租户审核状态常量
@@ -143,6 +145,8 @@ public class TenantRegistrationService {
                 .setContactPhone(dto.contactPhone())
                 .setContactEmail(dto.contactEmail())
                 .setLevel("basic")                            // 默认基础版
+                .setReferralCode(dto.referralCode() == null || dto.referralCode().isBlank()
+                        ? null : dto.referralCode().trim())
                 .setStatus(0)                                  // 暂未启用（待审批）
                 .setDeleted(0);
         tenantMapper.insert(tenant);
@@ -227,6 +231,15 @@ public class TenantRegistrationService {
             tenant.setExpireTime(trialEnd);
         }
         tenantMapper.updateById(tenant);
+
+        // 1.5 推广伙伴归属：注册时填了有效推广码 → 审批通过即绑定（一个租户只能归属一个伙伴）。
+        //     失败不阻断开通（归属可事后由平台手工补绑），但必须留下错误日志。
+        try {
+            partnerBindingService.bindFromReferral(tenantId, tenant.getReferralCode());
+        } catch (Exception e) {
+            log.error("租户审批后伙伴归属绑定失败（不阻断开通，可手工补绑）: tenantId={}, code={}",
+                    tenantId, tenant.getReferralCode(), e);
+        }
 
         // 2. 启用管理员用户并标记为租户管理员
         //    ⚠️ 必须走 IgnoreTenant 的 Mapper 方法（2026-12-04 实踩）：审批发生在审批人自己的

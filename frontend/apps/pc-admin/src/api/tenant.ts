@@ -245,6 +245,8 @@ export interface TenantRegisterForm {
   adminPassword: string
   /** 管理员邮箱：选填，用于绑定与找回密码 */
   adminEmail?: string
+  /** 推广伙伴专属推广码：选填，审批通过后据此建立伙伴归属 */
+  referralCode?: string
 }
 
 /** 租户审批 API */

@@ -39,9 +39,11 @@ RUN pnpm install --frozen-lockfile --ignore-scripts
 ARG VITE_APP_ENV=production
 ENV VITE_APP_ENV=${VITE_APP_ENV}
 
-# 构建应用：只需管理端。pnpm workspace 的各端产物在 apps/<dir>/dist，根目录不会聚合出 dist
-# （曾用 pnpm run build → build:all 构建全部 6 个端，既慢又与下面的 COPY 路径不匹配）
+# 构建应用：管理端 + 推广伙伴门户。pnpm workspace 的各端产物在 apps/<dir>/dist，
+# 根目录不会聚合出 dist（曾用 pnpm run build → build:all 构建全部 6 个端，既慢又与下面的 COPY 路径不匹配）。
 RUN pnpm --filter ai-ready-admin build
+# 伙伴门户挂在现有前端的 /partner/ 子路径；base 必须与 nginx location 一致
+RUN VITE_BASE=/partner/ pnpm --filter partner-portal build
 
 # 阶段2: Nginx服务阶段
 FROM nginx:alpine AS production
@@ -53,6 +55,7 @@ ARG BUILD_TIME=unknown
 
 # 复制构建产物到Nginx目录（路径必须与上面 --filter 构建的 app 一致）
 COPY --from=builder /app/apps/pc-admin/dist /usr/share/nginx/html
+COPY --from=builder /app/apps/partner-portal/dist /usr/share/nginx/html/partner
 
 RUN printf '{"version":"%s","build_time":"%s","environment":"production"}\n' \
         "$APP_VERSION" "$BUILD_TIME" > /usr/share/nginx/html/version.json

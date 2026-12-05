@@ -62,6 +62,10 @@ public class SaTokenConfig implements WebMvcConfigurer {
                         //    **自助注册这条链路从未能走通**，而审批通过后的租户初始化自然也无从发生。
                         //    控制器与前端 `api/tenant.ts#register` 都指向 /tenant-registration/register。
                         "/api/tenant-registration/register",
+                        // 推广伙伴门户登录：伙伴是独立身份域（partner:<id>），无员工账号，
+                        // 登录本身必须匿名可达；其余 /api/partner/** 仍要求登录并由
+                        // PartnerDomainInterceptor 强制「只认伙伴 token」。
+                        "/api/partner/auth/login",
                         "/api/temp/reset-password",
                         // Windows 打印客户端：没有用户会话，凭 clientId/authKey 在 Controller 内部认证
                         "/api/v2/print/client/**",
@@ -185,6 +189,10 @@ public class SaTokenConfig implements WebMvcConfigurer {
                         //    **自助注册这条链路从未能走通**，而审批通过后的租户初始化自然也无从发生。
                         //    控制器与前端 `api/tenant.ts#register` 都指向 /tenant-registration/register。
                         "/api/tenant-registration/register",
+                        // 推广伙伴门户登录：伙伴是独立身份域（partner:<id>），无员工账号，
+                        // 登录本身必须匿名可达；其余 /api/partner/** 仍要求登录并由
+                        // PartnerDomainInterceptor 强制「只认伙伴 token」。
+                        "/api/partner/auth/login",
                         "/api/temp/reset-password",
                         // Windows 打印客户端：没有用户会话，凭 clientId/authKey 在 Controller 内部认证
                         "/api/v2/print/client/**",

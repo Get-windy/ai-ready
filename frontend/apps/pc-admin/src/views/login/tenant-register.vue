@@ -105,6 +105,17 @@
                 size="large"
               />
             </a-form-item>
+
+            <a-form-item
+              label="推广码（选填）"
+              name="referralCode"
+            >
+              <a-input
+                v-model:value="formState.referralCode"
+                placeholder="推广伙伴提供的专属码，可留空"
+                size="large"
+              />
+            </a-form-item>
           </a-form>
         </div>
 
@@ -283,12 +294,13 @@
 
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import type { Rule } from 'ant-design-vue/es/form'
 import { tenantApprovalApi } from '@/api/tenant'
 
 const router = useRouter()
+const route = useRoute()
 const currentStep = ref(0)
 const submitting = ref(false)
 const submitted = ref(false)
@@ -306,6 +318,7 @@ interface FormState {
   adminEmail: string
   adminPassword: string
   confirmPassword: string
+  referralCode: string
 }
 
 /** 自动生成企业编码：t + 时间戳 base36 + 3 位随机，符合 2-30 位字母/数字/下划线规则。
@@ -324,7 +337,9 @@ const formState = reactive<FormState>({
   adminUsername: '',
   adminEmail: '',
   adminPassword: '',
-  confirmPassword: ''
+  confirmPassword: '',
+  // 伙伴专属链接形如 /tenant-register?ref=XXXX，注册时自动带入
+  referralCode: typeof route.query.ref === 'string' ? route.query.ref : ''
 })
 
 // 步骤 1 校验规则
@@ -416,7 +431,8 @@ const handleSubmit = async () => {
       adminPhone: formState.adminPhone,
       adminUsername: formState.adminUsername,
       adminPassword: formState.adminPassword,
-      adminEmail: formState.adminEmail || undefined
+      adminEmail: formState.adminEmail || undefined,
+      referralCode: formState.referralCode || undefined
     })
     submitted.value = true
     message.success('注册申请已提交，请等待审核')

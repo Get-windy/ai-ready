@@ -6,6 +6,7 @@ import cn.aiedge.payment.mapper.PaymentRequestMapper;
 import cn.aiedge.payment.mapper.RefundRecordMapper;
 import cn.aiedge.payment.mapper.RefundRequestMapper;
 import cn.aiedge.base.mapper.SysUserMapper;
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -39,8 +40,9 @@ class RefundServiceRefundGuardTest {
     private final RefundRecordMapper recordMapper = mock(RefundRecordMapper.class);
     private final PaymentRequestMapper paymentRequestMapper = mock(PaymentRequestMapper.class);
     private final SysUserMapper sysUserMapper = mock(SysUserMapper.class);
+    private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
     private final RefundServiceImpl service = new RefundServiceImpl(
-            requestMapper, recordMapper, paymentRequestMapper, sysUserMapper, List.of());
+            requestMapper, recordMapper, paymentRequestMapper, sysUserMapper, List.of(), eventPublisher);
 
     private PaymentRequest paidPayment() {
         PaymentRequest p = new PaymentRequest();

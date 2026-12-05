@@ -48,6 +48,8 @@ public class PrincipalDomainInterceptor implements HandlerInterceptor {
             "/api/user/login",
             "/api/user/register",
             "/api/tenant-registration/register",
+            // 伙伴门户登录（认证前）；其余 /api/partner/** 由 PartnerDomainInterceptor 判定
+            "/api/partner/auth/login",
             "/api/temp/reset-password",
             "/api/v2/print/client/",
             "/api/file/view/",

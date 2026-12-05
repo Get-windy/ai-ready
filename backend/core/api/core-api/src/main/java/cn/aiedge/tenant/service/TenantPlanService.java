@@ -8,6 +8,7 @@ import cn.aiedge.base.mapper.TenantMapper;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.b2b.service.MallSubscriptionService;
 import cn.aiedge.module.service.ModuleEntitlementService;
+import cn.aiedge.partner.service.PartnerCommissionService;
 import cn.aiedge.payment.entity.PaymentRequest;
 import cn.aiedge.payment.service.PaymentService;
 import cn.aiedge.payment.service.RefundService;
@@ -57,6 +58,8 @@ public class TenantPlanService {
     private final MallSubscriptionService mallSubscriptionService;
     private final PaymentService paymentService;
     private final RefundService refundService;
+    /** 推广伙伴佣金：订单实收后入台账，退款由退款完成事件冲回。 */
+    private final PartnerCommissionService partnerCommissionService;
 
     /** 当前档位、剩余时间、配额用量、套餐目录。 */
     public Map<String, Object> overview(Long tenantId) {
@@ -506,6 +509,15 @@ public class TenantPlanService {
         order.setConfirmedBy(operatorId);
         order.setConfirmedTime(now);
         orderMapper.updateById(order);
+
+        // 推广伙伴佣金：只对实际到账的档位订单生成（SEAT/GRANT 不含）。
+        // 失败不能回滚套餐开通 —— 佣金可事后补算，开通失败则是用户不可用。
+        try {
+            partnerCommissionService.recordPlanOrderPaid(order);
+        } catch (Exception e) {
+            log.error("伙伴佣金生成失败（不影响套餐开通）: orderNo={}", order.getOrderNo(), e);
+        }
+
         log.info("租户套餐已切换: tenantId={}, {} -> {}, firstYear={}, expire={}",
                 order.getTenantId(), order.getFromLevel(), order.getToLevel(),
                 order.getFirstYear(), expire);

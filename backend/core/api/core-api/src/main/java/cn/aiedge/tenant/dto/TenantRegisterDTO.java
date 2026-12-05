@@ -61,7 +61,12 @@ public class TenantRegisterDTO {
             // 管理员邮箱：选填。用于绑定与找回密码，不作为登录主标识
             @jakarta.validation.constraints.Email(message = "请输入有效的邮箱地址")
             @JsonProperty("adminEmail")
-            String adminEmail
+            String adminEmail,
+
+            // 推广伙伴专属推广码：选填。审批通过后据此建立租户↔伙伴归属。
+            @Size(max = 64, message = "推广码最长 64 个字符")
+            @JsonProperty("referralCode")
+            String referralCode
     ) {}
 
     /**

@@ -29,6 +29,20 @@ public class MyBatisPlusConfig {
     /** 不需要租户隔离的表名（系统级表） */
     private static final Set<String> IGNORE_TENANT_TABLES = new HashSet<>(Arrays.asList(
         "sys_tenant",             // 租户表本身
+        // ── 推广伙伴域（V11.750.0）：平台级资产，归属维度是 partner_id，不是会话租户 ──
+        // 除 partner_tenant_binding 外均无 tenant_id 列；不忽略时 SELECT 会被注入
+        // `tenant_id = <会话租户>`（字段不存在 ⇒ SQL 报错），INSERT 会被自动补列后整事务回滚。
+        // ⚠️ partner_tenant_binding **有** tenant_id，但它是「这条归属属于哪个客户」的数据列，
+        //    不是「按会话租户过滤」的隔离列 —— 平台侧必须跨租户读写。
+        //    可见性由 Service 显式按 partner_id 过滤（PartnerPortalService），不得省略。
+        "partner",
+        "partner_user",
+        "partner_rule",
+        "partner_tenant_binding",
+        "partner_commission",
+        "partner_settlement",
+        "partner_assessment",
+        "partner_referral_code",
         "sys_platform_setting",   // 平台级键值配置（无 tenant_id）
         "sys_professional_service", // 专业服务目录（平台资产，tenant_id=0）
         // 套餐目录是平台资产（tenant_id=0），平台后台增删改查必须跨租户。

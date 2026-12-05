@@ -16,6 +16,8 @@ public final class PrincipalType {
 
     public static final String STAFF = "staff";
     public static final String MALL = "mall";
+    /** 推广伙伴门户账号：独立于员工与商城买家，只允许访问 /api/partner/**。 */
+    public static final String PARTNER = "partner";
 
     /** Sa-Token 会话键名 */
     public static final String SESSION_KEY = "principal_type";
@@ -29,6 +31,10 @@ public final class PrincipalType {
 
     public static void markMall() {
         mark(MALL);
+    }
+
+    public static void markPartner() {
+        mark(PARTNER);
     }
 
     private static void mark(String type) {

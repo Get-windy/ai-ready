@@ -3,6 +3,7 @@ package cn.aiedge.payment.service.impl;
 import cn.aiedge.common.result.PageResult;
 import cn.aiedge.common.utils.TimeParsers;
 import cn.aiedge.base.entity.SysUser;
+import cn.aiedge.base.event.BusinessRefundCompletedEvent;
 import cn.aiedge.base.mapper.SysUserMapper;
 import cn.aiedge.payment.channel.PaymentChannel;
 import cn.aiedge.payment.entity.PaymentRequest;
@@ -16,6 +17,7 @@ import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,6 +38,8 @@ public class RefundServiceImpl implements RefundService {
     private final PaymentRequestMapper paymentRequestMapper;
     private final SysUserMapper sysUserMapper;
     private final List<PaymentChannel> channels;
+    /** 业务退款完成事件：伙伴佣金等业务侧据此冲回，避免 core-payment 反向依赖业务模块。 */
+    private final ApplicationEventPublisher eventPublisher;
 
     private Map<String, PaymentChannel> channelMap;
 
@@ -260,6 +264,12 @@ public class RefundServiceImpl implements RefundService {
             request.setStatus(2); // 已退款
             request.setRefundedTime(LocalDateTime.now());
             requestMapper.updateById(request);
+            // 线下退款审批即完成：通知业务侧（如伙伴佣金冲回、套餐订单置已退款）
+            if (hasText(request.getBizType()) && request.getBizId() != null) {
+                eventPublisher.publishEvent(new BusinessRefundCompletedEvent(
+                        request.getBizType(), request.getBizId(), request.getBizNo(),
+                        request.getAmount()));
+            }
         }
     }
 

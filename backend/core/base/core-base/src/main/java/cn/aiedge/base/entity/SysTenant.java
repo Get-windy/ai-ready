@@ -82,6 +82,12 @@ public class SysTenant {
     /** 免费试用结束时间（平台可配置，默认 3 个月） */
     private LocalDateTime trialEndTime;
 
+    /**
+     * 注册时留存的推广码：审批通过后由 PartnerBindingService 据此建立伙伴归属。
+     * 审批前只是线索，不构成绑定。
+     */
+    private String referralCode;
+
     private Integer status;
 
     private String remark;

@@ -34,6 +34,8 @@ import io.swagger.v3.oas.annotations.info.License;
     // 否则 Controller 不进容器 —— 表能建、接口 404。
     "cn.aiedge.accounting",
     "cn.aiedge.tenant",
+    // 推广伙伴（独立身份 + 伙伴门户 + 佣金台账）：包名不在既有白名单前缀下，必须显式登记
+    "cn.aiedge.partner",
     "cn.aiedge.position",
     "cn.aiedge.department",
     "cn.aiedge.erp.purchase",
