@@ -37,6 +37,21 @@ import '@ai-ready/styles/pc.css'
 
 dayjs.locale('zh-cn')
 
+// ── 部署更新后的旧标签页自愈 ──
+// 每次发版都会重新生成带 hash 的 chunk；停留在旧标签页里的入口 JS 仍会去 import
+// 已被删除的旧 chunk，表现为 “Failed to fetch dynamically imported module” + 一堆 404。
+// Vite 对动态 import 加载失败会派发 vite:preloadError，这里刷新一次拿新的 index.html。
+// 用 sessionStorage 做 30 秒节流，避免服务端真故障时无限刷新。
+window.addEventListener('vite:preloadError', (event) => {
+  event.preventDefault()
+  const KEY = 'app:chunk-reload-at'
+  const last = Number(sessionStorage.getItem(KEY) || 0)
+  if (Date.now() - last > 30_000) {
+    sessionStorage.setItem(KEY, String(Date.now()))
+    window.location.reload()
+  }
+})
+
 // 一次性清掉旧版列配置缓存（旧全局配置被误存成个人配置、默认列全显）
 resetLegacyColumnConfigOnce()
 
