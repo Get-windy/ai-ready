@@ -70,6 +70,18 @@ public class TenantModuleService {
      */
     public static final Set<String> DEFAULT_TENANT_MODULE_CODES = BASIC_TENANT_MODULE_CODES;
 
+    /**
+     * **可单独购买的加装模块**：档位默认不发放，但已开通的**不在档位同步时回收**。
+     *
+     * <p>2026-12-05 用户口径：商城（{@code trade}）是企业版自带；
+     * 基础版/专业版需要单独购买后才能使用。平台在「模块授权」里给租户开通后，
+     * 后续改档位或重跑同步不能把它当“档位外多余模块”删掉。</p>
+     *
+     * <p>因此 {@link #assignModulesForLevel} 的「多退」环节会跳过本清单中的模块：
+     * 有就保留，没有也不自动加。</p>
+     */
+    public static final Set<String> ADDON_TENANT_MODULE_CODES = Set.of("trade");
+
     private final SysTenantModuleMapper tenantModuleMapper;
     /** 「含墓碑行」读写：BaseMapper 受 @TableLogic 限制，看不见也改不到软删行，见该 Mapper 类注释。 */
     private final TenantModuleTombstoneMapper tombstoneMapper;
@@ -311,18 +323,22 @@ public class TenantModuleService {
      * <ul>
      *   <li>{@code basic}（基础版，含空值）→ {@link #BASIC_TENANT_MODULE_CODES}：
      *       最基本的 ERP（销售/采购/仓储/财务/资料/设置）；</li>
-     *   <li>{@code professional}（专业版）→ 模块目录里**除 {@code system} 与 {@code ai} 外**
-     *       的全部模块（动态取，不是硬编码快照）；</li>
+     *   <li>{@code professional}（专业版）→ 模块目录里**除 {@code system}、{@code ai}、{@code trade} 外**
+     *       的全部模块（动态取，不是硬编码快照）；{@code trade}（商城）需单独购买；</li>
      *   <li>{@code enterprise}（企业版）→ 模块目录里**除 {@code system} 外**的全部模块
-     *       （含 {@code ai}，「全部租户该有的都有」）。</li>
+     *       （含 {@code ai} 与 {@code trade}，「全部租户该有的都有」）。</li>
      * </ul>
+     *
+     * <p><b>加装模块</b>：{@link #ADDON_TENANT_MODULE_CODES}（当前是 {@code trade}）
+     * 档位默认不发放；基础版/专业版若已开通则保留，不在「多退」里回收。</p>
      *
      * <p><b>调用点</b>：租户审批开通（{@code TenantRegistrationService#approve}）、
      * 平台修改租户等级（{@code TenantController#update}）。两处都必须调用，
      * 否则会出现「档位已是企业版、模块却还是基础版」的错位（2026-12-04 实踩）。</p>
      *
      * <p><b>多退少补</b>（开发阶段用户口径 2026-12-04「按最新口径收口」）：
-     * 升级会补齐模块，降级会回收档位外的模块，使租户的有效模块集与档位**完全一致**。
+     * 升级会补齐模块，降级会回收档位外的模块，使租户的有效模块集与档位**基本一致**。
+     * 例外是 {@link #ADDON_TENANT_MODULE_CODES}（当前 {@code trade}）：已购买的开通则保留。
      * 回收是软删（`deleted=1`），记录仍在，后续升级可复活。</p>
      *
      * <p><b>缓存失效由调用方负责</b>：entitlement 的租户开通集合有 30 秒进程内缓存，
@@ -344,9 +360,9 @@ public class TenantModuleService {
         String normalized = level == null ? "" : level.trim();
         Set<String> codes;
         if ("enterprise".equalsIgnoreCase(normalized)) {
-            codes = tenantModuleCatalogCodes(true);
+            codes = tenantModuleCatalogCodes(true, true);
         } else if ("professional".equalsIgnoreCase(normalized)) {
-            codes = tenantModuleCatalogCodes(false);
+            codes = tenantModuleCatalogCodes(false, false);
         } else {
             codes = BASIC_TENANT_MODULE_CODES;
         }
@@ -362,18 +378,23 @@ public class TenantModuleService {
             }
         }
 
-        // 多退：档位之外的模块一律软删，保证「档位 = 有效模块集」严格一致。
+        // 多退：档位之外的模块软删，保证「档位 = 有效模块集」（加装模块除外）。
         int revoked = 0;
         for (SysTenantModule current : tenantModuleMapper.selectByTenantIdIgnoreTenant(tenantId)) {
             String code = current.getModuleCode();
-            if (code != null && !codes.contains(code)) {
-                try {
-                    removeModule(tenantId, code);
-                    revoked++;
-                } catch (BusinessException e) {
-                    log.warn("租户模块回收跳过: tenantId={}, level={}, module={}, 原因={}",
-                            tenantId, level, code, e.getMessage());
-                }
+            if (code == null || codes.contains(code)) {
+                continue;
+            }
+            // 加装模块（商城 trade）由基础版/专业版单独购买：已开通即保留，不参与档位回收。
+            if (ADDON_TENANT_MODULE_CODES.contains(code)) {
+                continue;
+            }
+            try {
+                removeModule(tenantId, code);
+                revoked++;
+            } catch (BusinessException e) {
+                log.warn("租户模块回收跳过: tenantId={}, level={}, module={}, 原因={}",
+                        tenantId, level, code, e.getMessage());
             }
         }
 
@@ -385,18 +406,20 @@ public class TenantModuleService {
     /**
      * 模块目录里可供租户使用的模块集合（动态取，**不含平台级 system**）。
      *
-     * <p>专业版 = 除 ai 外全部；企业版 = 全部。这样以后新增的非 AI 模块会自动进入专业版/企业版，
-     * 不用再改代码里的白名单（用户口径：「专业版就是没有 AI 相关能力」「企业版都有」）。</p>
+     * <p>专业版 = 除 ai、trade 外全部；企业版 = 全部。以后新增的非 AI/非 trade 模块
+     * 会自动进入专业版/企业版，不用再改代码里的白名单。</p>
      *
-     * @param includeAi 企业版传 true；专业版传 false
+     * @param includeAi    企业版传 true；专业版传 false
+     * @param includeTrade 企业版传 true；专业版传 false（商城需单独购买）
      */
-    private Set<String> tenantModuleCatalogCodes(boolean includeAi) {
+    private Set<String> tenantModuleCatalogCodes(boolean includeAi, boolean includeTrade) {
         return sysModuleMapper.selectInstalledModules().stream()
                 .filter(m -> m.getStatus() == null || m.getStatus() == 1)
                 .map(SysModule::getModuleCode)
                 .filter(code -> code != null && !code.isBlank())
                 .filter(code -> !SYSTEM_MODULE_CODE.equals(code))
                 .filter(code -> includeAi || !"ai".equals(code))
+                .filter(code -> includeTrade || !"trade".equals(code))
                 .collect(Collectors.toSet());
     }
 
