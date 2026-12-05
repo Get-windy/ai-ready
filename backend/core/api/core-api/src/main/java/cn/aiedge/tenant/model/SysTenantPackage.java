@@ -28,10 +28,16 @@ public class SysTenantPackage implements Serializable {
     @Schema(description = "购买类型: monthly/yearly/perpetual")
     private String purchaseType;
 
-    @Schema(description = "价格（分）")
+    @Schema(description = "价格（分）：续费价")
     private Long price;
 
-    @Schema(description = "最大用户数")
+    @Schema(description = "首年价格（分）")
+    private Long firstYearPrice;
+
+    @Schema(description = "额外操作员价格（分/人/年）")
+    private Long extraUserPrice;
+
+    @Schema(description = "包含操作员数")
     private Integer maxUsers;
 
     @Schema(description = "存储配额(GB)")
@@ -77,6 +83,10 @@ public class SysTenantPackage implements Serializable {
     public void setPurchaseType(String purchaseType) { this.purchaseType = purchaseType; }
     public Long getPrice() { return price; }
     public void setPrice(Long price) { this.price = price; }
+    public Long getFirstYearPrice() { return firstYearPrice; }
+    public void setFirstYearPrice(Long firstYearPrice) { this.firstYearPrice = firstYearPrice; }
+    public Long getExtraUserPrice() { return extraUserPrice; }
+    public void setExtraUserPrice(Long extraUserPrice) { this.extraUserPrice = extraUserPrice; }
     public Integer getMaxUsers() { return maxUsers; }
     public void setMaxUsers(Integer maxUsers) { this.maxUsers = maxUsers; }
     public Integer getStorageQuota() { return storageQuota; }

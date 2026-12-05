@@ -1,9 +1,11 @@
 package cn.aiedge.user.controller;
 
+import cn.aiedge.base.config.MyBatisPlusConfig;
 import cn.aiedge.base.service.UserService;
 import cn.aiedge.common.dto.user.*;
 import cn.aiedge.common.result.ApiResponse;
 import cn.aiedge.common.result.PageResult;
+import cn.aiedge.tenant.service.OperatorSeatService;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -24,6 +26,7 @@ import java.util.List;
 public class UserController {
 
     private final UserService userService;
+    private final OperatorSeatService operatorSeatService;
 
     @Operation(summary = "分页查询用户")
     @SaCheckPermission("tenant-admin:user:list")
@@ -44,6 +47,7 @@ public class UserController {
     @SaCheckPermission("tenant-admin:user:create")
     @PostMapping
     public ApiResponse<Long> create(@Valid @RequestBody UserCreateRequest request) {
+        operatorSeatService.assertCanAddUser(MyBatisPlusConfig.getCurrentTenantIdValue());
         Long userId = userService.create(request);
         return ApiResponse.ok("创建成功", userId);
     }
@@ -100,6 +104,10 @@ public class UserController {
     public ApiResponse<Void> updateStatus(
             @Parameter(description = "用户ID") @PathVariable Long id,
             @Parameter(description = "状态") @RequestParam Integer status) {
+        if (Integer.valueOf(1).equals(status)) {
+            operatorSeatService.assertCanEnableUser(
+                    MyBatisPlusConfig.getCurrentTenantIdValue(), id);
+        }
         userService.updateStatus(id, status);
         return ApiResponse.ok();
     }

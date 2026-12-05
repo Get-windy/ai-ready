@@ -28,8 +28,11 @@ public class SysTenantQuota implements Serializable {
     @Schema(description = "租户编码")
     private String tenantCode;
 
-    @Schema(description = "最大用户数")
+    @Schema(description = "最大用户数（包含操作员 + 额外席位）")
     private Integer maxUsers;
+
+    @Schema(description = "额外操作员席位数")
+    private Integer extraUsers;
 
     @Schema(description = "存储配额(GB)")
     private String maxStorage;
@@ -62,6 +65,8 @@ public class SysTenantQuota implements Serializable {
     public void setTenantCode(String tenantCode) { this.tenantCode = tenantCode; }
     public Integer getMaxUsers() { return maxUsers; }
     public void setMaxUsers(Integer maxUsers) { this.maxUsers = maxUsers; }
+    public Integer getExtraUsers() { return extraUsers; }
+    public void setExtraUsers(Integer extraUsers) { this.extraUsers = extraUsers; }
     public String getMaxStorage() { return maxStorage; }
     public void setMaxStorage(String maxStorage) { this.maxStorage = maxStorage; }
     public Integer getMaxApiCalls() { return maxApiCalls; }

@@ -72,9 +72,15 @@ public class SysTenant {
     private String level;
 
     /**
-     * 到期时间
+     * 到期时间（试用期内等于试用结束时间；付费后为付费周期结束时间）
      */
     private LocalDateTime expireTime;
+
+    /** 免费试用开始时间（新租户默认注册即开始） */
+    private LocalDateTime trialStartTime;
+
+    /** 免费试用结束时间（平台可配置，默认 3 个月） */
+    private LocalDateTime trialEndTime;
 
     private Integer status;
 

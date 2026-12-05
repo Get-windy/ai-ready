@@ -21,16 +21,37 @@ public class TenantPlanOrder extends BaseEntity {
 
     private String orderNo;
 
+    /** PLAN=档位购买/续费/换挡；SEAT=年中追加操作员席位 */
+    private String orderType;
+
     private String fromLevel;
 
     private String toLevel;
 
-    /** 价格（分） */
+    /** 订单总价（分） */
     private Long price;
+
+    /** 是否首年价（1 是 / 0 续费价） */
+    private Integer firstYear;
+
+    /** 档位基础价（分） */
+    private Long basePrice;
+
+    /** 额外操作员数 */
+    private Integer extraUsers;
+
+    /** 套餐包含操作员数 */
+    private Integer includedUsers;
+
+    /** 额外操作员单价（分/人/年） */
+    private Long extraUserPrice;
 
     private Integer years;
 
-    /** OFFLINE / ONLINE */
+    /** 平台手动授予的月数（GRANT 单使用） */
+    private Integer months;
+
+    /** OFFLINE / ONLINE / GRANT */
     private String payMode;
 
     private String channel;

@@ -6,6 +6,8 @@ export interface TenantPackage {
   packageCode: string
   purchaseType?: string
   price?: number
+  firstYearPrice?: number
+  extraUserPrice?: number
   maxUsers?: number
   storageQuota?: number
   apiCallLimit?: number
@@ -16,6 +18,7 @@ export interface TenantPackage {
 
 export interface TenantQuota {
   maxUsers?: number
+  extraUsers?: number
   maxStorage?: string
   maxApiCalls?: number
   usedUsers?: number
@@ -29,6 +32,10 @@ export interface TenantPlanOverview {
   level?: string
   expireTime?: string
   remainingDays?: number
+  trial?: boolean
+  trialEndTime?: string
+  trialRemainingDays?: number
+  currentExtraUsers?: number
   currentPackage?: TenantPackage | null
   quota?: TenantQuota | null
   packages: TenantPackage[]
@@ -37,11 +44,18 @@ export interface TenantPlanOverview {
 export interface TenantPlanOrder {
   id: string
   orderNo: string
+  orderType?: string
   fromLevel?: string
   toLevel: string
   price: number
+  firstYear?: number
+  basePrice?: number
+  extraUsers?: number
+  includedUsers?: number
+  extraUserPrice?: number
   years: number
-  payMode: 'OFFLINE' | 'ONLINE'
+  months?: number
+  payMode: 'OFFLINE' | 'ONLINE' | 'GRANT'
   channel?: string
   paymentRequestId?: string
   status: number
@@ -55,8 +69,29 @@ export const tenantPlanApi = {
   overview(): Promise<TenantPlanOverview> {
     return request.get('/tenant-plan')
   },
-  purchase(data: { packageCode: string; payMode: 'OFFLINE' | 'ONLINE'; channel?: string }): Promise<TenantPlanOrder> {
+  purchase(data: {
+    packageCode: string
+    payMode: 'OFFLINE' | 'ONLINE'
+    channel?: string
+    extraUsers?: number
+  }): Promise<TenantPlanOrder> {
     return request.post('/tenant-plan/purchase', data)
+  },
+  purchaseSeats(data: {
+    extraUsers: number
+    payMode: 'OFFLINE' | 'ONLINE'
+    channel?: string
+  }): Promise<TenantPlanOrder> {
+    return request.post('/tenant-plan/seats', data)
+  },
+  grant(data: {
+    tenantId: string
+    packageCode: string
+    months?: number
+    extraUsers?: number
+    remark?: string
+  }): Promise<TenantPlanOrder> {
+    return request.post('/tenant-plan/grant', data)
   },
   orders(): Promise<TenantPlanOrder[]> {
     return request.get('/tenant-plan/orders')

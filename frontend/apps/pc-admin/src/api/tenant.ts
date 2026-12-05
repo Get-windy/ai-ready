@@ -304,6 +304,8 @@ export interface TenantPackageInfo {
   packageCode: string
   purchaseType: string
   price?: number
+  firstYearPrice?: number
+  extraUserPrice?: number
   maxUsers?: number
   storageQuota?: number
   apiCallLimit?: number

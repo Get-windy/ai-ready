@@ -47,9 +47,36 @@ public class TenantPlanController {
     @PostMapping("/purchase")
     @SaCheckPermission("set:tenant-plan:purchase")
     public Result<TenantPlanOrder> purchase(@RequestBody Map<String, String> body) {
+        int extraUsers = 0;
+        String rawExtra = body.get("extraUsers");
+        if (rawExtra != null && !rawExtra.isBlank()) {
+            try {
+                extraUsers = Math.max(0, Integer.parseInt(rawExtra.trim()));
+            } catch (NumberFormatException e) {
+                throw new cn.aiedge.common.exception.BusinessException(400, "额外操作员数必须是整数");
+            }
+        }
         return Result.ok(tenantPlanService.createPurchase(
                 tenantId(),
                 body.get("packageCode"),
+                body.get("payMode"),
+                body.get("channel"),
+                extraUsers));
+    }
+
+    @Operation(summary = "年中追加操作员席位（按剩余时间折算）")
+    @PostMapping("/seats")
+    @SaCheckPermission("set:tenant-plan:purchase")
+    public Result<TenantPlanOrder> purchaseSeats(@RequestBody Map<String, String> body) {
+        int extraUsers;
+        try {
+            extraUsers = Integer.parseInt(body.getOrDefault("extraUsers", "0").trim());
+        } catch (NumberFormatException e) {
+            throw new cn.aiedge.common.exception.BusinessException(400, "操作员数量必须是整数");
+        }
+        return Result.ok(tenantPlanService.createSeatPurchase(
+                tenantId(),
+                extraUsers,
                 body.get("payMode"),
                 body.get("channel")));
     }
@@ -66,6 +93,28 @@ public class TenantPlanController {
     @SaCheckPermission("set:tenant-plan:confirm")
     public Result<List<TenantPlanOrder>> pending() {
         return Result.ok(tenantPlanService.listPendingOrders());
+    }
+
+    @Operation(summary = "平台：手动授予档位（不经过支付）")
+    @PostMapping("/grant")
+    @SaCheckPermission("set:tenant-plan:confirm")
+    public Result<TenantPlanOrder> grant(@RequestBody Map<String, Object> body) {
+        Long targetTenantId = body.get("tenantId") == null
+                ? null : Long.valueOf(String.valueOf(body.get("tenantId")));
+        if (targetTenantId == null) {
+            throw new cn.aiedge.common.exception.BusinessException(400, "tenantId 不能为空");
+        }
+        Integer months = body.get("months") == null
+                ? null : Integer.valueOf(String.valueOf(body.get("months")));
+        Integer extraUsers = body.get("extraUsers") == null
+                ? null : Integer.valueOf(String.valueOf(body.get("extraUsers")));
+        return Result.ok(tenantPlanService.grantPlan(
+                targetTenantId,
+                String.valueOf(body.get("packageCode")),
+                months,
+                extraUsers,
+                StpUtil.getLoginIdAsLong(),
+                body.get("remark") == null ? null : String.valueOf(body.get("remark"))));
     }
 
     @Operation(summary = "平台：确认订单并切换档位")

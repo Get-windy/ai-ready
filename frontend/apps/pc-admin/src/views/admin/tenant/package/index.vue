@@ -110,6 +110,12 @@
               <template #priceCell="{ record }">
                 {{ fmtPrice(record.price) }}
               </template>
+              <template #firstYearCell="{ record }">
+                {{ fmtPrice(record.firstYearPrice) }}
+              </template>
+              <template #extraUserCell="{ record }">
+                {{ fmtPrice(record.extraUserPrice) }}
+              </template>
 
               <!-- 状态：1=启用（此档位可售）/ 0=停用 -->
               <template #statusCell="{ record }">
@@ -214,16 +220,34 @@
               :options="PURCHASE_TYPE_OPTIONS"
             />
           </a-form-item>
-          <a-form-item label="价格（元）">
+          <a-form-item label="续费价格（元/年）">
             <a-input-number
               v-model:value="formPriceYuan"
               :min="0"
               :precision="2"
               style="width:100%"
-              placeholder="请输入价格"
+              placeholder="请输入续费价格"
             />
           </a-form-item>
-          <a-form-item label="最大用户数">
+          <a-form-item label="首年价格（元）">
+            <a-input-number
+              v-model:value="formFirstYearYuan"
+              :min="0"
+              :precision="2"
+              style="width:100%"
+              placeholder="首年价，留空则与续费价一致"
+            />
+          </a-form-item>
+          <a-form-item label="额外操作员价格（元/人/年）">
+            <a-input-number
+              v-model:value="formExtraUserYuan"
+              :min="0"
+              :precision="2"
+              style="width:100%"
+              placeholder="超出包含席位后的单价"
+            />
+          </a-form-item>
+          <a-form-item label="包含操作员数">
             <a-input-number
               v-model:value="form.maxUsers"
               :min="1"
@@ -386,8 +410,10 @@ const columns: DetailColumnConfig[] = [
   { key: 'packageCode', title: '套餐编码', type: 'input', width: 140 },
   // 值域需映射为中文 → 必须用 slot（只写 slotName 而不写 type:'slot' 会静默渲染原值）
   { key: 'purchaseType', title: '购买类型', type: 'slot', slotName: 'purchaseTypeCell', width: 100 },
-  { key: 'price', title: '价格', type: 'slot', slotName: 'priceCell', width: 110, align: 'right' },
-  { key: 'maxUsers', title: '最大用户数', type: 'input', width: 110, align: 'right' },
+  { key: 'price', title: '续费价', type: 'slot', slotName: 'priceCell', width: 100, align: 'right' },
+  { key: 'firstYearPrice', title: '首年价', type: 'slot', slotName: 'firstYearCell', width: 100, align: 'right' },
+  { key: 'extraUserPrice', title: '额外席位价', type: 'slot', slotName: 'extraUserCell', width: 110, align: 'right' },
+  { key: 'maxUsers', title: '包含操作员', type: 'input', width: 110, align: 'right' },
   { key: 'status', title: '状态', type: 'slot', slotName: 'statusCell', width: 90 },
 ]
 
@@ -397,6 +423,8 @@ const form = ref<Partial<TenantPackageInfo>>({
   packageCode: '',
   purchaseType: 'monthly',
   maxUsers: 10,
+  firstYearPrice: 0,
+  extraUserPrice: 10000,
   storageQuota: 10,
   apiCallLimit: 10000,
   status: 1,
@@ -407,6 +435,14 @@ const form = ref<Partial<TenantPackageInfo>>({
 const formPriceYuan = computed({
   get: () => (form.value.price ?? 0) / 100,
   set: (val: number) => { form.value.price = Math.round(val * 100) },
+})
+const formFirstYearYuan = computed({
+  get: () => (form.value.firstYearPrice ?? 0) / 100,
+  set: (val: number) => { form.value.firstYearPrice = Math.round(val * 100) },
+})
+const formExtraUserYuan = computed({
+  get: () => (form.value.extraUserPrice ?? 0) / 100,
+  set: (val: number) => { form.value.extraUserPrice = Math.round(val * 100) },
 })
 
 /** 布尔 ↔ 1/0（状态开关） */
@@ -469,6 +505,8 @@ function openForm(record?: Record<string, any>) {
       packageCode: '',
       purchaseType: 'monthly',
       maxUsers: 10,
+      firstYearPrice: 0,
+      extraUserPrice: 10000,
       storageQuota: 10,
       apiCallLimit: 10000,
       status: 1,

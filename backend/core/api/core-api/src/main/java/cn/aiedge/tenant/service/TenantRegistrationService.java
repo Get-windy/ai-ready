@@ -61,6 +61,10 @@ public class TenantRegistrationService {
     private final PrintTemplateSeedService printTemplateSeedService;
     /** 商城订阅：开通即初始化（企业版无限免费 / 其它免费 100 SKU）。 */
     private final cn.aiedge.erp.b2b.service.MallSubscriptionService mallSubscriptionService;
+    /** 套餐配额：开通即按档位写入操作员席位。 */
+    private final TenantPlanService tenantPlanService;
+    /** 平台配置：试用月数等。 */
+    private final PlatformSettingService platformSettingService;
 
     /**
      * 租户审核状态常量
@@ -205,6 +209,23 @@ public class TenantRegistrationService {
         if (dto != null && dto.remark() != null) {
             tenant.setRemark(dto.remark());
         }
+        // 新租户免费试用：默认 3 个月，平台可配；按注册时间对齐。
+        // 试用期内 expire_time = 试用结束时间，复用现有到期拦截；付费开通后覆盖为付费周期。
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        java.time.LocalDateTime trialStart = tenant.getCreateTime() != null
+                ? tenant.getCreateTime() : now;
+        int trialMonths = platformSettingService.getTrialMonths();
+        java.time.LocalDateTime trialEnd = trialStart.plusMonths(trialMonths);
+        if (!trialEnd.isAfter(now)) {
+            // 审批距注册过久，试用期已过：从审批时刻重新给足试用期
+            trialStart = now;
+            trialEnd = now.plusMonths(trialMonths);
+        }
+        tenant.setTrialStartTime(trialStart);
+        tenant.setTrialEndTime(trialEnd);
+        if (tenant.getExpireTime() == null || tenant.getExpireTime().isBefore(trialEnd)) {
+            tenant.setExpireTime(trialEnd);
+        }
         tenantMapper.updateById(tenant);
 
         // 2. 启用管理员用户并标记为租户管理员
@@ -247,8 +268,10 @@ public class TenantRegistrationService {
         try {
             cn.aiedge.base.config.MyBatisPlusConfig.setTempTenantId(tenantId);
             mallSubscriptionService.getOrCreate(tenantId);
+            // 3.5.2 初始化操作员席位配额（基础 5 / 专业 10 / 企业 30）
+            tenantPlanService.ensureQuota(tenantId);
         } catch (Exception e) {
-            log.error("租户商城订阅初始化失败（不阻断租户开通）: tenantId={}", tenantId, e);
+            log.error("租户商城订阅/席位配额初始化失败（不阻断租户开通）: tenantId={}", tenantId, e);
         } finally {
             cn.aiedge.base.config.MyBatisPlusConfig.clearTempTenantId();
         }

@@ -85,6 +85,9 @@ public class TenantController {
     /** 商城订阅：档位变更后同步企业版无限免费 / 基础专业免费套餐。 */
     private final MallSubscriptionService mallSubscriptionService;
 
+    /** 套餐配额：平台直接改档位后按新档位校准操作员席位。 */
+    private final cn.aiedge.tenant.service.TenantPlanService tenantPlanService;
+
     /** 租户配置在 sys_project_config 中的键与允许写入的字段白名单 */
     private static final String TENANT_CONFIG_KEY = "tenant.config";
     private static final List<String> TENANT_CONFIG_FIELDS =
@@ -182,8 +185,9 @@ public class TenantController {
             try {
                 MyBatisPlusConfig.setTempTenantId(id);
                 mallSubscriptionService.syncWithLevel(id);
+                tenantPlanService.ensureQuota(id);
             } catch (Exception e) {
-                log.error("租户档位变更后同步商城订阅失败: tenantId={}, level={}", id, newLevel, e);
+                log.error("租户档位变更后同步商城订阅/席位失败: tenantId={}, level={}", id, newLevel, e);
             } finally {
                 MyBatisPlusConfig.clearTempTenantId();
             }

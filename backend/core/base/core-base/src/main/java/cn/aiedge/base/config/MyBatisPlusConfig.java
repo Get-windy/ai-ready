@@ -29,6 +29,8 @@ public class MyBatisPlusConfig {
     /** 不需要租户隔离的表名（系统级表） */
     private static final Set<String> IGNORE_TENANT_TABLES = new HashSet<>(Arrays.asList(
         "sys_tenant",             // 租户表本身
+        "sys_platform_setting",   // 平台级键值配置（无 tenant_id）
+        "sys_professional_service", // 专业服务目录（平台资产，tenant_id=0）
         // 租户↔菜单授权表（系统 → 租户管理 → 模块授权，菜单 62004）：
         // ⚠️ 这张表的 `tenant_id` 是**数据归属**（「给哪个租户授了什么菜单」），不是「会话租户过滤条件」——
         // 平台侧必须跨租户读写它。不忽略时 `deleteByTenantId(2)` 会被注入 `AND tenant_id = 1`（会话租户）
