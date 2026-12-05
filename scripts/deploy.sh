@@ -44,6 +44,8 @@ export WMS_ERP_SHARED_TOKEN="${WMS_ERP_SHARED_TOKEN:-buildonly}"
 export RABBITMQ_PASSWORD="${RABBITMQ_PASSWORD:-buildonly}"
 export MINIO_ROOT_USER="${MINIO_ROOT_USER:-buildonly}"
 export MINIO_ROOT_PASSWORD="${MINIO_ROOT_PASSWORD:-buildonly123}"
+# 仅用于让 compose 解析通过；真实密钥由服务器 .env 注入（backend 与 sync-engine 必须一致）
+export SYNC_CRED_KEY="${SYNC_CRED_KEY:-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=}"
 # 空库初始管理员口令固定为 admin123（见 DatabaseInitializer），不再通过环境变量注入
 
 echo "==> 部署版本 $VERSION，服务: ${SERVICES[*]}"

@@ -180,7 +180,14 @@ services:
       # 走环境变量而非 sys_config（落库密钥会随 pg_dump 进备份/开发库）；
       # 缺失时 compose 直接报错，且后端代码在 prod profile 下也会拒绝启动（双保险）。
       WMS_ERP_SHARED_TOKEN: ${WMS_ERP_SHARED_TOKEN:?必须设置 WMS_ERP_SHARED_TOKEN 环境变量}
-      SYNC_ENGINE_URL: http://sync-engine:9800
+      # 注意：应用侧读的是 sync-engine.api-url（见 SyncEngineLauncher 的 @Value），
+      # 环境变量名必须是 SYNC_ENGINE_API_URL；写成 SYNC_ENGINE_URL 不会生效，
+      # 后端会回落到 127.0.0.1:9800（容器内没有引擎）→ 外链同步恒失败。
+      SYNC_ENGINE_API_URL: http://sync-engine:9800
+      # 外链同步口令的 AES-256 密钥（base64 32 字节）。**backend 与 sync-engine 必须一致**：
+      # 写密文的是 Java，解密文的是 Python；两容器各自 ~/.ai-ready 下自动生成会导致密钥不同，
+      # 表现为「本地正常、远端登录源系统失败」。生产用 .env 注入，勿提交真实值。
+      SYNC_CRED_KEY: ${SYNC_CRED_KEY:?必须设置 SYNC_CRED_KEY 环境变量}
       # Redis / RabbitMQ：prod 配置没有显式段，必须由环境变量指向容器
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
@@ -252,6 +259,12 @@ services:
     ports:
       - "127.0.0.1:9800:9800"
     environment:
+      # 默认只监听 127.0.0.1（config/__init__.py 的 SYNC_API_HOST）。容器内 backend
+      # 走 compose 网络访问 sync-engine:9800，必须监听 0.0.0.0；对外仍由
+      # ports 的 127.0.0.1:9800:9800 限定在回环，不会暴露公网。
+      SYNC_API_HOST: 0.0.0.0
+      # 与 backend 同一把密钥，见 backend.environment.SYNC_CRED_KEY 的注释
+      SYNC_CRED_KEY: ${SYNC_CRED_KEY:?必须设置 SYNC_CRED_KEY 环境变量}
       DB_HOST: postgres
       DB_PORT: 5432
       DB_USER: postgres
