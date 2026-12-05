@@ -164,18 +164,31 @@
         </template>
       </a-alert>
       <a-alert
-        v-else-if="selectedProfile && !hasDraft"
+        v-else-if="selectedProfile && mappingStatus === 'PUBLISHED'"
         type="info"
         show-icon
         class="smp-alert"
-        message="当前展示的是已发布版本（只读）"
+        :message="hasDraft ? '当前展示的是已发布版本（有未发布草稿）' : '当前展示的是已发布版本（只读）'"
       >
         <template #description>
-          要修改请先点「创建草稿」：草稿是独立的待发布副本，编辑不会影响线上同步，发布后才生效。
+          {{ hasDraft
+            ? '线上同步仍按这个版本执行；草稿修改要发布后才会生效。'
+            : '要修改请先点「创建草稿」：草稿是独立的待发布副本，编辑不会影响线上同步，发布后才生效。' }}
         </template>
       </a-alert>
       <a-alert
-        v-else-if="selectedProfile && hasDraft"
+        v-else-if="selectedProfile && mappingStatus === 'DRAFT' && !hasDraft"
+        type="warning"
+        show-icon
+        class="smp-alert"
+        message="当前还没有草稿"
+      >
+        <template #description>
+          线上已有 {{ publishedRowCount }} 条已发布映射。点「创建草稿」复制一份再编辑，或切到「已发布」查看当前线上规则。
+        </template>
+      </a-alert>
+      <a-alert
+        v-else-if="selectedProfile && mappingStatus === 'DRAFT' && hasDraft"
         type="success"
         show-icon
         class="smp-alert"
@@ -1390,6 +1403,23 @@ async function loadRows() {
   }
 }
 
+/**
+ * 默认视图：有草稿看草稿；没有草稿但有已发布行时直接看「已发布」。
+ *
+ * <p>生产环境绝大多数方案平时没有草稿（只有要改的时候才创建），若默认停在空草稿，
+ * 用户会以为「映射全没了」。这个选择只在切换方案/单据类型/首次进入时做一次，
+ * 不在每次刷新计数时强制覆盖用户手动选的视图。</p>
+ */
+function applyDefaultView() {
+  if (draftRowCount.value > 0) {
+    mappingStatus.value = 'DRAFT'
+  } else if (publishedRowCount.value > 0) {
+    mappingStatus.value = 'PUBLISHED'
+  } else {
+    mappingStatus.value = 'DRAFT'
+  }
+}
+
 /** 预估草稿存在性：不依赖单次列表接口（列表可能为空但不代表没草稿） */
 async function refreshDraftCount() {
   const p = selectedProfile.value
@@ -1473,6 +1503,7 @@ async function onSourceChange(value: any) {
   await loadProfiles()
   await Promise.all([loadSchemaFields(), loadValueMaps()])
   await refreshDraftCount()
+  applyDefaultView()
   await loadRows()
 }
 
@@ -1491,10 +1522,11 @@ async function onProfileChange(value: any) {
     if (!goOn) return
   }
   selectedProfileId.value = value ?? null
-  mappingStatus.value = 'DRAFT'
   validateResult.value = null
   rows.value = []
   await refreshDraftCount()
+  // 没有草稿时默认看已发布，避免生产环境一进来就看到空表。
+  applyDefaultView()
   await loadRows()
 }
 
@@ -1516,6 +1548,7 @@ async function onBillTypeChange(value: any) {
   validateResult.value = null
   await loadSchemaFields()
   await refreshDraftCount()
+  applyDefaultView()
   await loadRows()
 }
 
@@ -2225,6 +2258,8 @@ async function bootstrap() {
   await Promise.all([loadSchemaFields(), loadValueMaps()])
   if (selectedProfile.value) {
     await refreshDraftCount()
+    // 首次进入：有草稿看草稿，没有草稿直接看已发布（生产默认没有草稿）。
+    applyDefaultView()
     await loadRows()
   }
 }
