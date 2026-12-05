@@ -1107,24 +1107,44 @@
           <a-form-item
             label="登录密码"
             name="sourcePassword"
-            required
+            :required="!editingConfigId || !editingHasPassword"
           >
             <!--
-              autocomplete=new-password 是**必须的**：见上面账号框的说明。密码框这里更要紧 ——
-              编辑态它本来放的是掩码 `********`（保存时不提交 = 沿用原密码），
-              一旦被自动填充覆盖，保存就会提交一个并非用户本意的密码，**把外链密码改坏**。
-              @input 另用于判断"用户是否主动改过密码"（autofill 不触发 input）。
+              autocomplete=new-password 是**必须的**：见上面账号框的说明。
+              @input 用于判断"用户是否主动改过密码"（autofill 不触发 input）。
+              ⚠️ 编辑态**不要把 `********` 塞进输入框**：那是真实字符，
+              点眼睛后会把掩码当密码显示出来（用户实报「显示 *」）。
+              已有密码时输入框保持为空，用下方「已配置」标签表达状态；
+              留空提交时后端沿用原密码。
             -->
             <a-input-password
               v-model:value="configForm.sourcePassword"
               name="sync-source-password"
               autocomplete="new-password"
-              :placeholder="editingConfigId ? '留空表示不修改密码' : '请输入同步平台的登录密码'"
+              :placeholder="passwordPlaceholder"
               @input="onPasswordInput"
             />
+            <div
+              v-if="editingConfigId"
+              class="password-state"
+            >
+              <a-tag
+                v-if="editingHasPassword"
+                color="green"
+              >已配置</a-tag>
+              <a-tag
+                v-else
+                color="orange"
+              >未配置</a-tag>
+              <span class="form-tip">
+                {{ editingHasPassword
+                  ? '出于安全考虑不回显原密码；留空表示不修改，填写则覆盖'
+                  : '该配置还没有密码，请填写同步平台的登录密码' }}
+              </span>
+            </div>
             <!-- 跑完同步后"收口"：清掉凭据这条配置就谁都跑不动了，配置与同步历史都留着 -->
             <a-button
-              v-if="editingConfigId"
+              v-if="editingConfigId && editingHasPassword"
               danger
               size="small"
               style="margin-top: 8px"
@@ -1132,14 +1152,6 @@
             >
               清除账号密码
             </a-button>
-            <!--
-              编辑时密码**刻意不回显**（后端只存不回传，避免明文外泄）。
-              但不给提示的话，用户会以为"这个配置只有账号、没地方填密码"，所以显式说明。
-            -->
-            <span
-              v-if="editingConfigId"
-              class="form-tip"
-            >出于安全考虑密码不显示；留空表示沿用原密码，填写则覆盖</span>
           </a-form-item>
           <a-form-item label="API地址">
             <!--
@@ -1392,6 +1404,7 @@ import { useRoute } from 'vue-router'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import PageTabs from '@/components/PageTabs/PageTabs.vue'
 import { message, Modal } from 'ant-design-vue'
+import type { RuleObject } from 'ant-design-vue/es/form'
 import {
   PlusOutlined, EditOutlined, DeleteOutlined, ReloadOutlined,
   ApiOutlined, CloudOutlined, ThunderboltOutlined, SaveOutlined,
@@ -1524,18 +1537,24 @@ const defaultConfigForm = {
 const configForm = reactive({ ...defaultConfigForm })
 
 /**
- * 密码占位掩码。后端读接口**不返回明文密码**（只给 `hasPassword`），
- * 所以编辑时若已有密码，就在框里放这串掩码表示"已配置"；
- * 用户不动它 → 保存时**不提交该字段**（=沿用原密码）；改写了 → 提交新值。
+ * 编辑中的配置是否**已有密码**（后端只给 `hasPassword`，不回传明文）。
+ * 输入框保持为空：既不能把掩码当密码显示，也不能把掩码提交成新密码。
  */
-const PASSWORD_MASK = '********'
+const editingHasPassword = ref(false)
+
+/** 密码框占位文案：区分"已有密码可留空" / "必须新填" */
+const passwordPlaceholder = computed(() => {
+  if (!editingConfigId.value) return '请输入同步平台的登录密码'
+  return editingHasPassword.value
+    ? '留空表示不修改密码'
+    : '该配置还没有密码，请输入'
+})
 
 /**
  * 用户**是否主动改过密码**（打开抽屉时重置）。
  *
- * <p>为什么不能只靠"值是否等于掩码"判断：浏览器的密码管理器会把这个抽屉当成登录表单
- * （label 就叫「登录账号 / 登录密码」）**自动填充**，把掩码覆盖掉 —— 那样保存时就会提交
- * 一个并非用户本意的密码，**把外链平台的密码改坏**。</p>
+ * <p>浏览器密码管理器会把这个抽屉当成登录表单（label 就叫「登录账号 / 登录密码」）
+ * **自动填充**，那样保存时会提交一个并非用户本意的密码，**把外链平台的密码改坏**。</p>
  *
  * <p>而 autofill **不会触发 input 事件**（Chrome 的已知行为），所以用事件而不是值来判断。</p>
  */
@@ -1568,10 +1587,20 @@ const billTypeItems = computed(() => {
     itemText: b.name,
   }))
 })
-const configFormRules = {
+const configFormRules: Record<string, RuleObject | RuleObject[]> = {
   sourceType: [{ required: true, message: '请选择导入系统' }],
   sourceUsername: [{ required: true, message: '请输入登录账号' }],
-  sourcePassword: [{ required: true, message: '请输入登录密码' }],
+  sourcePassword: [
+    {
+      // 新建必填；编辑时若已有密码，留空表示沿用，不拦。
+      validator: async (_rule: any, value: any) => {
+        if (value != null && String(value).trim() !== '') return Promise.resolve()
+        if (editingConfigId.value && editingHasPassword.value) return Promise.resolve()
+        return Promise.reject('请输入登录密码')
+      },
+      trigger: 'blur',
+    },
+  ],
 }
 
 // ── 字段映射 ──
@@ -2043,6 +2072,7 @@ function onMappingConfigMenuClick({ key }: any) {
 
 function showCreateConfig() {
   editingConfigId.value = null
+  editingHasPassword.value = false
   Object.assign(configForm, defaultConfigForm)
   passwordTouched.value = false
   // 默认选中第一个可用来源，并**全选**其支持的单据类型（理由见 onSourceChange）
@@ -2059,10 +2089,11 @@ function editConfig(cfg: any) {
   configForm.sourceType = cfg.sourceType
   configForm.displayName = cfg.displayName
   configForm.sourceUsername = cfg.sourceUsername
-  // 密码**不回显明文**（后端只返回 hasPassword，密码字段本身是 null）。
-  // 已有密码就填占位掩码，让用户看得出"这里有密码"；保存时若仍是掩码则**不提交该字段**，
-  // 等同于"不修改密码"（见 saveConfig 的处理）。
-  configForm.sourcePassword = cfg.hasPassword ? PASSWORD_MASK : ''
+  // 密码**不回显**（后端只返回 hasPassword，密码字段本身是 null），也**不放掩码**：
+  // 掩码是真实字符，点眼睛会被当成密码显示成 `********`。
+  // 输入框保持空，用「已配置 / 未配置」标签表达状态；保存时留空即沿用原密码。
+  configForm.sourcePassword = ''
+  editingHasPassword.value = cfg.hasPassword === true
   passwordTouched.value = false     // 见 passwordTouched 的注释：判"改没改密码"用事件不用值
   configForm.baseUrl = cfg.baseUrl
   configForm.syncMode = cfg.syncMode
@@ -2175,15 +2206,17 @@ async function saveConfig() {
   try { await configFormRef.value.validate() } catch { return }
   configSaving.value = true
   try {
-    // 密码框里还是掩码 ⇒ 用户没改密码 ⇒ **不提交该字段**（后端据此保留原密码）。
-    // 直接提交 '********' 会把真密码改成这串星号。
     const payload: Record<string, any> = { ...configForm, billTypes: JSON.stringify(selectedBillTypes.value) }
-    // 编辑态：用户**没主动改过密码**就不提交该字段（后端 updateConfig 是
-    // `if (sourcePassword != null) 才覆盖`，不提交即"沿用原密码"）。
-    // 判据用 passwordTouched（input 事件）而不是"值等于掩码" —— 见它的注释：
-    // 浏览器 autofill 会覆盖掩码且不触发 input，用掩码判断会把外链密码改坏。
-    if (editingConfigId.value && !passwordTouched.value) {
-      delete payload.sourcePassword
+    // 编辑态只有「人工输入过且非空」才算改密码；其余一律不提交该字段，
+    // 后端 updateConfig 是 `if (sourcePassword != null) 才覆盖`，不提交即沿用原密码。
+    // （passwordTouched 防浏览器 autofill：autofill 不触发 input，不能当成用户改密。）
+    if (editingConfigId.value) {
+      const touched = passwordTouched.value
+      const hasValue = configForm.sourcePassword != null
+        && String(configForm.sourcePassword).trim() !== ''
+      if (!touched || !hasValue) {
+        delete payload.sourcePassword
+      }
     }
     if (editingConfigId.value) {
       await request.put(`/v1/sync-config/${editingConfigId.value}`, payload)
@@ -3376,6 +3409,14 @@ onUnmounted(() => {
 .page-title { margin: 8px 0 4px; font-size: 20px; font-weight: 600; }
 .page-desc { margin: 0; color: var(--text-3); font-size: 13px; }
 .form-tip { margin-left: 8px; color: var(--text-3); font-size: 12px; }
+.password-state {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.password-state .form-tip { margin-left: 0; }
 
 .main-tabs { margin-top: 16px; }
 
