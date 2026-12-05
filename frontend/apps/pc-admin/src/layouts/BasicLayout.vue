@@ -177,6 +177,42 @@
         </div>
 
         <div class="header-right">
+          <!-- 当前租户档位 + 购买/换挡入口（收藏按钮左侧） -->
+          <a-dropdown placement="bottomRight" :trigger="['click']">
+            <a-button
+              type="text"
+              size="small"
+              class="tenant-level-btn"
+              aria-label="当前租户档位"
+            >
+              <a-tag :color="tenantLevelColor" class="tenant-level-tag">
+                {{ tenantLevelLabel }}
+              </a-tag>
+              <DownOutlined class="tenant-level-caret" />
+            </a-button>
+            <template #overlay>
+              <a-menu>
+                <a-menu-item key="current" disabled>
+                  当前租户档位：{{ tenantLevelLabel }}
+                </a-menu-item>
+                <a-menu-item
+                  v-if="userStore.hasPermission('set:tenant-plan:view')"
+                  key="plan"
+                  @click="router.push('/set/tenant-plan')"
+                >
+                  购买 / 换挡
+                </a-menu-item>
+                <a-menu-item
+                  v-if="userStore.hasPermission('trade:subscription:view')"
+                  key="mall-plan"
+                  @click="router.push('/trade/subscription')"
+                >
+                  商城订阅
+                </a-menu-item>
+              </a-menu>
+            </template>
+          </a-dropdown>
+
           <!-- 收藏按钮 -->
           <a-tooltip title="收藏">
             <a-button
@@ -511,6 +547,7 @@ import type { MenuInfo } from '@/api/menu'
 import { useTabsStore } from '@/stores/tabs'
 import { useRecentStore } from '@/stores/recent'
 import { userApi, type TenantInfo } from '@/api/user'
+import { companyProfileApi } from '@/api/tenant'
 import { resetDynamicRoutesLoaded } from '@/router/guard'
 import LocaleSwitcher from '@/components/LocaleSwitcher.vue'
 import GlobalSearch from '@/components/GlobalSearch/GlobalSearch.vue'
@@ -555,6 +592,33 @@ const currentTenantName = computed(() => {
   return found?.tenantName || userStore.tenantName || '默认租户'
 })
 const showTenantSwitcher = computed(() => userStore.userTenants.length > 1)
+
+// 当前租户档位（顶栏收藏按钮左侧展示；下拉可进入购买/换挡页）
+const tenantLevel = ref('')
+const tenantLevelLabel = computed(() => {
+  switch ((tenantLevel.value || '').toLowerCase()) {
+    case 'basic': return '基础版'
+    case 'professional': return '专业版'
+    case 'enterprise': return '企业版'
+    default: return '平台版'
+  }
+})
+const tenantLevelColor = computed(() => {
+  switch ((tenantLevel.value || '').toLowerCase()) {
+    case 'basic': return 'blue'
+    case 'professional': return 'purple'
+    case 'enterprise': return 'gold'
+    default: return 'default'
+  }
+})
+async function fetchTenantLevel() {
+  try {
+    const profile: any = await companyProfileApi.getCurrent()
+    tenantLevel.value = profile?.level || ''
+  } catch {
+    tenantLevel.value = ''
+  }
+}
 
 
 const currentTitle = computed(() => {
@@ -611,7 +675,11 @@ tabsStore.initTabs()
 onMounted(() => {
   recentStore.initFavorites()
   fetchTenants()
+  fetchTenantLevel()
 })
+
+// 切换企业后重新读取档位
+watch(() => userStore.tenantId, fetchTenantLevel)
 
 // ── 组件名称映射（用于 keep-alive include 缓存管理）──
 const FORM_COMPONENT_NAMES: Record<string, string> = {
@@ -1202,6 +1270,28 @@ const clearAllFavorites = () => {
   justify-content: center;
   min-width: 34px;
   min-height: 34px;
+}
+
+/* 顶栏租户档位：收藏按钮左侧 */
+.tenant-level-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  padding: 0 4px;
+}
+
+.tenant-level-tag {
+  margin-inline-end: 0;
+  font-size: 12px;
+  line-height: 20px;
+  padding-inline: 8px;
+  border-radius: 10px;
+}
+
+.tenant-level-caret {
+  font-size: 10px;
+  color: var(--text-3);
 }
 
 /* 下拉菜单图标：统一中性色，危险操作单独标红，不再逐个写内联色 */

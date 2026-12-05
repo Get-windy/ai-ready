@@ -599,6 +599,8 @@ const componentMap: Record<string, () => Promise<any>> = {
   'set/sys-params/index': () => import('@/views/set/sys-params/index.vue'),
   'set/company-info': () => import('@/views/set/company-info/index.vue'),
   'set/company-info/index': () => import('@/views/set/company-info/index.vue'),
+  'set/tenant-plan': () => import('@/views/set/tenant-plan/index.vue'),
+  'set/tenant-plan/index': () => import('@/views/set/tenant-plan/index.vue'),
   'set/menu-config': () => import('@/views/set/menu-config/index.vue'),
   'set/menu-config/index': () => import('@/views/set/menu-config/index.vue'),
   'set/audit-config': () => import('@/views/set/audit-config/index.vue'),
@@ -1135,7 +1137,8 @@ export async function loadDynamicRoutes(router?: Router): Promise<RouteRecordRaw
   // v6：档位模块集细化（V11.737.0），基础版收紧为核心 ERP。
   // v7：按档位精确收口（V11.738.0），基础版回收档位外模块。
   // v8：新增商城订阅菜单与三档商城额度（V11.742.0）。
-  const MENU_CACHE_VERSION = 'v8'
+  // v9：新增「套餐与续费」菜单（V11.744.0）。
+  const MENU_CACHE_VERSION = 'v9'
   const cacheKey = `menu_cache_${MENU_CACHE_VERSION}_${userId}_${tenantId}_${CLIENT_TYPE}`
   const cacheExpiryKey = `menu_cache_expiry_${MENU_CACHE_VERSION}_${userId}_${tenantId}_${CLIENT_TYPE}`
   const CACHE_TTL = 30 * 60 * 1000 // 30 分钟缓存
