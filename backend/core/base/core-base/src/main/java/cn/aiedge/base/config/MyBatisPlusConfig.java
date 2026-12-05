@@ -123,6 +123,25 @@ public class MyBatisPlusConfig {
         // 已全部改为显式谓词：读 `(tenant_id = #{tenantId} OR tenant_id = 0)`，
         // 写/删 `tenant_id = #{tenantId}`（平台行对租户只读）。
         "sync_field_mapping",
+        // ── 外链同步映射 v2（V11.753.0）：四张新表（2026-12-05）─────────────────────────
+        // ⚠️ 这四张表的 `tenant_id` 是**数据归属列**（0 = 平台通用方案/字典/目录），
+        //    不是「按会话租户过滤」的隔离列 —— 与 `sys_tenant_menu`、`agreement_template` 同性质。
+        //    所以**登记忽略**，可见性由服务层按 `profile_id` / `tenant_id` 显式过滤：
+        //      · 读：`tenant_id = 本租户 OR (tenant_id = 0 AND profile_code = 'default')`；
+        //      · 写：只允许本租户自有行；平台通用方案只有平台超管（按**角色**判，不按权限码）可改，
+        //        否则 403 并提示「复制为新方案」——一个租户改坏通用映射会让所有租户的导入一起出错。
+        //    不登记忽略的后果：插件给 SELECT 注入 `tenant_id = <会话租户>`
+        //    ⇒ 平台默认方案（tenant_id=0）对任何租户会话都读不到
+        //    ⇒ 「字段映射」页只剩租户自有方案、平台通用那套凭空消失（`shop_user`/`party` 2026-09-22 实踩同款）。
+        //    实现见 cn.aiedge.integration.mapping.service.impl.SyncMappingV2ServiceImpl
+        //    （可见性谓词收敛在 visibleProfileFilter / visibleValueMapFilter 两处）。
+        "sync_mapping_profile",      // 映射方案（tenant_id=0 且 profile_code=default ⇒ 平台通用、只读）
+        "sync_mapping_revision",     // 发布快照（无 tenant_id，归属由 profile_id 表达）
+        "sync_value_mapping",        // 值字典（tenant_id=0 的行 = 平台通用字典，对租户只读）
+        "sync_source_schema_field",  // 源字段目录（tenant_id=0 的行 = 平台目录）
+        // 连接器目录（V11.754.0）：平台资产，无 tenant_id 列；不忽略会被注入
+        // `tenant_id = <会话租户>`（字段不存在 ⇒ SQL 报错），连接器列表整页 500。
+        "sync_connector",
         // ⚠️ `sys_user` **已于 2026-09-18 从本清单移出**（原注释：「用户表（登录时需要无租户过滤查询）」）。
         //    历史问题：整表不隔离 → 除登录之外的**所有** sys_user 查询都没有租户条件，
         //    于是 `selectUserPage` 的租户条件只能靠 HTTP 查询参数传入（不传＝全库可见），

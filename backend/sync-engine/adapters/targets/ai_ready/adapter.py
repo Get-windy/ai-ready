@@ -264,6 +264,10 @@ class AiReadyTargetAdapter(TargetAdapter):
         `sync_from` / `sync_to` = 本次**抓取的时间窗**（用户口径 2026-10-15：
         「日期间隔是多久」）。全量时为 None = 不限窗口；增量时 from = 上次成功时间。
         记下它才能回答"这次到底覆盖了哪段"，也才能做分片累加核实。
+
+        `job_id`（V11.754.0）**不在 INSERT 的列清单里**：先按原样插入，成功后再用一句
+        UPDATE 补上 —— 这样在没执行迁移的旧库上同步依然能跑（补那句会降级并跳过）。
+        见 core/job_recorder.attach_history_job_id。
         """
         async with self._get_session() as session:
             result = await session.execute(
@@ -293,7 +297,20 @@ class AiReadyTargetAdapter(TargetAdapter):
             )
             log_id = result.scalar_one()
             await session.commit()
-            return int(log_id)
+            log_id = int(log_id)
+
+            # ── 运行归属（V11.754.0）──
+            # 新库：补一句 UPDATE 把这条历史挂到当前 job 上；
+            # 旧库：那句会报「列不存在」→ 降级跳过（同步不受影响）。
+            # 没有 job 上下文（once 模式 / 单跑脚本）时这里一句 SQL 都不发。
+            try:
+                from core.job_recorder import attach_history_job_id
+
+                await attach_history_job_id(tenant_id=tenant_id, log_id=log_id)
+            except Exception as e:  # noqa: BLE001 - 观测列绝不阻断同步
+                logger.debug("补写 sync_history.job_id 失败（不影响同步）: {}", e)
+
+            return log_id
 
     async def get_last_full_progress(
         self,
@@ -575,7 +592,12 @@ class AiReadyTargetAdapter(TargetAdapter):
             # 页里动态维护，改完不用改代码）；表里没有该 (config, 单据类型) 的记录时，
             # 回退到 ql361_mapping.py 里的硬编码映射。这里只查一次、覆盖本批全部记录。
             from adapters.mapping.ql361_mapping import load_db_mappings
-            db_map = load_db_mappings(bill_type, source_name, mapping_profile)
+            # 映射模型 v2：只读 mapping_status='PUBLISHED'，scope 区分表头/明细；
+            # transform_config 与 value_map_code 由加载器编译进「转换表达式」第三元，
+            # 本函数的返回结构与改造前一致（三元组），这里无需额外处理。
+            # tenant_id 只用于值字典 `sync_value_mapping` 的取值口径（平台通用 0 优先）。
+            db_map = load_db_mappings(bill_type, source_name, mapping_profile,
+                                      tenant_id=tenant_id)
             if db_map:
                 logger.info("单据 {} 使用**数据表里**的字段映射（表头 {} 条 / 明细 {} 条）",
                             bill_type, len(db_map.get("header") or []), len(db_map.get("detail") or []))

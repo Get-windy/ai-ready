@@ -2246,12 +2246,26 @@ def _history_start(cur, conn, ctx: Dict[str, Any], kind: str) -> Optional[int]:
     """给某个 kind 开一条 running 台账；ctx 为空（独立跑脚本）时返回 None 不记账。"""
     if not ctx:
         return None
+    # job_id（V11.754.0）：把这条步骤挂到当前运行的 sync_job 上。
+    # 老库没有这一列 → `history_job_id_column()` 返回 "NULL"，同一条 SQL 依然成立
+    # （`NULL` 是合法字面量），不必为旧库再维护第二条 INSERT。
+    from core.job_recorder import current_job_id, history_job_id_column
+
+    job_col = history_job_id_column()
+    params: Tuple[Any, ...] = (
+        ctx.get("tenant_id"), ctx.get("config_id"), ctx.get("config_name"),
+        ctx.get("source_type"), ctx.get("sync_type") or "full", "master:%s" % kind,
+        ctx.get("trigger_type") or "manual",
+    )
+    if job_col == "job_id":
+        params += (current_job_id(),)
     cur.execute(
         "INSERT INTO sync_history (tenant_id, config_id, config_name, source_type, sync_direction, "
-        "sync_type, bill_type, status, start_time, last_activity_at, trigger_type, create_time) "
-        "VALUES (%s, %s, %s, %s, 'inbound', %s, %s, 'running', NOW(), NOW(), %s, NOW()) RETURNING id",
-        (ctx.get("tenant_id"), ctx.get("config_id"), ctx.get("config_name"), ctx.get("source_type"),
-         ctx.get("sync_type") or "full", "master:%s" % kind, ctx.get("trigger_type") or "manual"))
+        "sync_type, bill_type, status, start_time, last_activity_at, trigger_type, create_time, "
+        f"{job_col}) "
+        "VALUES (%s, %s, %s, %s, 'inbound', %s, %s, 'running', NOW(), NOW(), %s, NOW(), "
+        f"{'%s' if job_col == 'job_id' else 'NULL'}) RETURNING id",
+        params)
     log_id = cur.fetchone()[0]
     # ⚠️ 必须**立刻提交**：紧接着的 _sync_* 出错时会 conn.rollback()，
     # 不提交的话这条 running 行会跟着一起消失，"跑失败了却查不到任何记录"。

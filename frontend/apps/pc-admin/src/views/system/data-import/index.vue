@@ -438,291 +438,16 @@
           key="mapping"
           tab="字段映射"
         >
-          <div class="master-detail-layout">
-            <!-- 左侧平台列表 -->
-            <div class="sidebar">
-              <div class="sidebar-header">
-                <span class="sidebar-title">可同步平台</span>
-              </div>
-              <!--
-                字段映射是**同步平台级、全租户通用**的（存在 sync_field_mapping 的 config_id=0 那条），
-                所以左栏按**平台**去重展示、不带租户名。原先用的是租户的配置列表：
-                标题写着"已配置平台"、名字还带租户后缀（如「来肯云商（皇朝酒店用品商行）」），
-                既与"通用"的口径不符，也等于每个租户各看到自己那一份。
-              -->
-              <a-menu
-                v-model:selected-keys="selectedMappingConfigKeys"
-                mode="inline"
-                @click="onMappingConfigMenuClick"
-              >
-                <a-menu-item
-                  v-for="p in mappingPlatforms"
-                  :key="p.sourceType"
-                >
-                  <div class="menu-item-content">
-                    <CloudOutlined />
-                    <span class="menu-item-text">{{ p.systemName }}</span>
-                  </div>
-                </a-menu-item>
-              </a-menu>
-              <a-empty
-                v-if="mappingPlatforms.length === 0"
-                description="暂无可同步平台"
-              />
-            </div>
-
-            <!-- 右侧字段映射 -->
-            <div class="detail-panel">
-              <a-empty
-                v-if="!selectedMappingConfig"
-                description="请在左侧选择一个平台"
-              />
-              <div
-                v-else
-                class="mapping-detail"
-              >
-                <!-- 数据集合分类选择 -->
-                <div class="domain-selector">
-                  <span class="domain-label">数据集合：</span>
-                  <a-radio-group
-                    v-model:value="selectedDomain"
-                    button-style="solid"
-                    size="small"
-                    @change="onDomainChange"
-                  >
-                    <a-radio-button
-                      v-for="d in domainCategories"
-                      :key="d.key"
-                      :value="d.key"
-                    >
-                      {{ d.label }}
-                    </a-radio-button>
-                  </a-radio-group>
-                </div>
-
-                <!-- 单据类型子Tab -->
-                <a-tabs
-                  v-if="filteredBillTypes.length > 0"
-                  v-model:active-key="selectedBillType"
-                  size="small"
-                  @change="loadFieldMappings"
-                >
-                  <a-tab-pane
-                    v-for="bt in filteredBillTypes"
-                    :key="bt"
-                    :tab="getBillTypeLabel(bt)"
-                  />
-                </a-tabs>
-                <a-empty
-                  v-else
-                  description="该平台未配置此数据集合的单据类型"
-                  style="padding: 40px 0;"
-                >
-                  <template #extra>
-                    <a-button
-                      size="small"
-                      @click="editConfig(selectedMappingConfig)"
-                    >
-                      去配置单据类型
-                    </a-button>
-                  </template>
-                </a-empty>
-
-                <template v-if="filteredBillTypes.length > 0">
-                  <!--
-                    平台通用映射（profile=default）**租户只读**：一个租户改坏会让所有租户的
-                    导入一起出错，所以这里只展示、不给编辑入口，要定制只能「复制为新方案」。
-                    平台管理员（system:dataimport:manage）不受此限。
-                  -->
-                  <a-alert
-                    v-if="isGeneralMapping"
-                    type="info"
-                    show-icon
-                    style="margin-bottom:8px"
-                    message="平台通用字段映射（只读）"
-                    description="这份映射由平台统一维护、所有租户共用，修改会影响全部租户的导入。如需为本租户定制，请点「复制为新方案」，然后到「同步配置」里选用；发现问题请反馈给平台管理员。"
-                  />
-                  <div class="mapping-toolbar">
-                    <a-space>
-                      <a-button
-                        size="small"
-                        :loading="templateLoading"
-                        :disabled="isGeneralMapping"
-                        @click="initFromTemplate"
-                      >
-                        <template #icon>
-                          <ThunderboltOutlined />
-                        </template>
-                        从模板初始化
-                      </a-button>
-                      <a-button
-                        size="small"
-                        type="primary"
-                        :disabled="isGeneralMapping"
-                        @click="showCreateMapping"
-                      >
-                        <template #icon>
-                          <PlusOutlined />
-                        </template>
-                        添加映射
-                      </a-button>
-                      <a-button
-                        size="small"
-                        :loading="mappingSaving"
-                        :disabled="isGeneralMapping"
-                        @click="batchSaveMappings"
-                      >
-                        <template #icon>
-                          <SaveOutlined />
-                        </template>
-                        保存
-                      </a-button>
-                      <a-button
-                        size="small"
-                        @click="copyMappingAsNewProfile"
-                      >
-                        <template #icon>
-                          <CopyOutlined />
-                        </template>
-                        复制为新方案
-                      </a-button>
-                    </a-space>
-                  </div>
-
-                  <!--
-                    表格滚动（2026-09-30 定稿，前面三次都修错过，务必看清）：
-                    · 本页**不用 antd 的 `:scroll`** —— 实测它在这个表格上会把表头 `<th>`
-                      的宽度算成 0（13 个表头单元格、文字都在 DOM 里，视觉上却是表格上方
-                      一大片空白）；而完全去掉 `:scroll` 表头立刻正常，但横竖都滚不动。
-                    · 所以改成**外层容器滚动**：`.table-scroll-area` 限高 + overflow:auto，
-                      表头正常、滚动也只在表格区域内，不带动整页。
-                    另：一个单据类型 110+ 行、每行还带输入框，**必须分页**，否则明显卡。
-                  -->
-                  <div class="table-scroll-area">
-                  <ArVxeTable
-                    :columns="mappingColumns"
-                    :data-source="mappingRows"
-                    :pagination="mappingPagination"
-                    size="small"
-                    row-key="id"
-                    :row-selection="{ selectedRowKeys: selectedMappingRows, onChange: onMappingRowSelect }"
-                   :scroll="{ x: 'max-content' }">
-                    <template #bodyCell="{ column, record, index }">
-                      <template v-if="column.key === 'index'">
-                        {{ index + 1 }}
-                      </template>
-                      <template v-if="column.key === 'localField'">
-                        <a-select
-                          v-model:value="record.targetField"
-                          size="small"
-                          style="width: 150px"
-                          show-search
-                          :filter-option="filterOption"
-                          @change="onLocalFieldChange(record)"
-                        >
-                          <a-select-option
-                            v-for="f in localFieldOptions"
-                            :key="f.value"
-                            :value="f.value"
-                          >
-                            {{ f.label }} ({{ f.value }})
-                          </a-select-option>
-                        </a-select>
-                      </template>
-                      <template v-if="column.key === 'localLabel'">
-                        {{ record.targetLabel }}
-                      </template>
-                      <template v-if="column.key === 'externalField'">
-                        <a-select
-                          v-model:value="record.sourceField"
-                          size="small"
-                          style="width: 150px"
-                          show-search
-                          :filter-option="filterOption"
-                          @change="onExternalFieldChange(record)"
-                        >
-                          <a-select-option
-                            v-for="f in externalFieldOptions"
-                            :key="f.value"
-                            :value="f.value"
-                          >
-                            {{ f.label }} ({{ f.value }})
-                          </a-select-option>
-                        </a-select>
-                      </template>
-                      <template v-if="column.key === 'externalLabel'">
-                        {{ record.sourceLabel }}
-                      </template>
-                      <template v-if="column.key === 'transformType'">
-                        <a-select
-                          v-model:value="record.transformType"
-                          size="small"
-                          style="width: 100px"
-                        >
-                          <a-select-option value="direct">
-                            直接映射
-                          </a-select-option>
-                          <a-select-option value="enum">
-                            枚举转换
-                          </a-select-option>
-                          <a-select-option value="formula">
-                            公式
-                          </a-select-option>
-                          <a-select-option value="default">
-                            默认值
-                          </a-select-option>
-                        </a-select>
-                      </template>
-                      <template v-if="column.key === 'transformRule'">
-                        <a-input
-                          v-model:value="record.transformRule"
-                          size="small"
-                          placeholder="JSON"
-                          style="width: 120px"
-                        />
-                      </template>
-                      <template v-if="column.key === 'defaultValue'">
-                        <a-input
-                          v-model:value="record.defaultValue"
-                          size="small"
-                          style="width: 80px"
-                        />
-                      </template>
-                      <template v-if="column.key === 'required'">
-                        <a-checkbox v-model:checked="record.required" />
-                      </template>
-                      <template v-if="column.key === 'status'">
-                        <a-switch
-                          :checked="record.status === 1"
-                          size="small"
-                          @change="(checked: any) => toggleMappingStatus(record, checked as boolean)"
-                        />
-                      </template>
-                      <template v-if="column.key === 'action'">
-                        <a-space>
-                          <!-- 「编辑」按钮已移除：本表格各字段均为行内可编辑（下拉/输入框/勾选/开关），
-                               原按钮绑定的 editMapping() 函数体是空的、点击无任何反应。 -->
-                          <a-popconfirm
-                            title="确定删除？"
-                            @confirm="deleteMapping(record, index)"
-                          >
-                            <a-button
-                              type="link"
-                              danger
-                              size="small"
-                            >
-                              删除
-                            </a-button>
-                          </a-popconfirm>
-                        </a-space>
-                      </template>
-                    </template>
-                  </ArVxeTable>
-                  </div>
-                </template>
-              </div>
-            </div>
-          </div>
+          <!--
+            字段映射已切到 v2 组件（方案 + 草稿/已发布 + 校验/预览）：
+            旧的内联实现直接读写 `sync_field_mapping`（config_id = 0），
+            无法表达草稿、版本与回滚，逐行行内编辑也很容易误改全租户共用的那份。
+          -->
+          <SyncMappingPanel
+            :platforms="mappingPlatforms"
+            :bill-types="pendingMappingBillTypes"
+            :initial-source-type="pendingMappingSourceType"
+          />
         </a-tab-pane>
 
         <a-tab-pane
@@ -1037,6 +762,60 @@
               </ArVxeTable>
             </div>
           </div>
+        </a-tab-pane>
+
+        <!--
+          ────────────── iPaaS 控制台（5 个 Tab） ──────────────
+          这些 Tab 的数据来自新接口 `/v1/sync-ipaas`，与老的 `sync-config` / `sync-history`
+          链路并行：老的负责「配置 / 映射 / 导入」，新的负责「可观测（任务、错误、调度、连接器）」。
+          ⚠️ 每个面板都用 v-if 懒加载：一进页面就把 5 个 Tab 的接口全打一遍，既慢又浪费。
+        -->
+        <a-tab-pane
+          key="ipaas-overview"
+          tab="总览"
+        >
+          <IpaasDashboard
+            v-if="ipaasTabLoaded"
+            @navigate="mappingIpaasNavigate"
+          />
+        </a-tab-pane>
+
+        <a-tab-pane
+          key="ipaas-connectors"
+          tab="连接器"
+        >
+          <IpaasConnectors v-if="ipaasTabLoaded" />
+        </a-tab-pane>
+
+        <a-tab-pane
+          key="ipaas-jobs"
+          tab="任务运行"
+        >
+          <IpaasJobs
+            v-if="ipaasTabLoaded"
+            :configs="ipaasConfigOptions"
+            @navigate="mappingIpaasNavigate"
+          />
+        </a-tab-pane>
+
+        <a-tab-pane
+          key="ipaas-errors"
+          tab="错误队列"
+        >
+          <IpaasErrors
+            v-if="ipaasTabLoaded"
+            :configs="ipaasConfigOptions"
+          />
+        </a-tab-pane>
+
+        <a-tab-pane
+          key="ipaas-schedules"
+          tab="调度"
+        >
+          <IpaasSchedules
+            v-if="ipaasTabLoaded"
+            @navigate="mappingIpaasNavigate"
+          />
         </a-tab-pane>
       </PageTabs>
 
@@ -1399,37 +1178,92 @@
 
 <script setup lang="ts">
 import ArVxeTable from '@/components/ArVxeTable/index.vue'
-import { ref, reactive, onMounted, onUnmounted, computed, h } from 'vue'
+import { ref, reactive, onMounted, onUnmounted, computed, h, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import PageTabs from '@/components/PageTabs/PageTabs.vue'
+import SyncMappingPanel from './components/SyncMappingPanel.vue'
+// iPaaS 控制台（新接口 /v1/sync-ipaas）：五个面板各自独立，逻辑不塞进本页
+import IpaasDashboard from './components/IpaasDashboard.vue'
+import IpaasConnectors from './components/IpaasConnectors.vue'
+import IpaasJobs from './components/IpaasJobs.vue'
+import IpaasErrors from './components/IpaasErrors.vue'
+import IpaasSchedules from './components/IpaasSchedules.vue'
 import { message, Modal } from 'ant-design-vue'
 import type { RuleObject } from 'ant-design-vue/es/form'
 import {
   PlusOutlined, EditOutlined, DeleteOutlined, ReloadOutlined,
-  ApiOutlined, CloudOutlined, ThunderboltOutlined, SaveOutlined,
-  SyncOutlined, PlayCircleOutlined, PauseCircleOutlined, CopyOutlined,
+  ApiOutlined, CloudOutlined,
+  SyncOutlined, PlayCircleOutlined, PauseCircleOutlined,
 } from '@ant-design/icons-vue'
 import request from '@/utils/request'
 
 // ── 主Tab ──
+/**
+ * 页签顺序按「配置 → 可观测」推进：
+ *   前四个是老的配置/映射/历史/死信链路，后五个是 iPaaS 控制台（新接口 /v1/sync-ipaas）。
+ * 两组并存是**刻意的**：老链路负责"怎么同步"，iPaaS 负责"同步得怎么样"。
+ */
 const PAGE_TABS = [
   { key: 'config', label: '同步配置' },
   { key: 'mapping', label: '字段映射' },
   { key: 'history', label: '同步历史' },
   { key: 'deadletter', label: '异常单据' },
+  { key: 'ipaas-overview', label: '总览' },
+  { key: 'ipaas-connectors', label: '连接器' },
+  { key: 'ipaas-jobs', label: '任务运行' },
+  { key: 'ipaas-errors', label: '错误队列' },
+  { key: 'ipaas-schedules', label: '调度' },
 ]
 /**
  * 支持 `?tab=history|deadletter` 深链：平台「同步任务」页只到「已投递」为止，
  * 它链到本页看同步结果/异常单据（见 admin/data/sync/index.vue 顶部提示条）。
  */
-const MAIN_TAB_KEYS = ['config', 'mapping', 'history', 'deadletter']
+const MAIN_TAB_KEYS = [
+  'config', 'mapping', 'history', 'deadletter',
+  'ipaas-overview', 'ipaas-connectors', 'ipaas-jobs', 'ipaas-errors', 'ipaas-schedules',
+]
 const route = useRoute()
 const mainTab = ref(
   typeof route.query.tab === 'string' && MAIN_TAB_KEYS.includes(route.query.tab)
     ? route.query.tab
     : 'config',
 )
+
+// ── iPaaS 控制台接入 ──
+
+/**
+ * iPaaS 面板是否已挂载。
+ *
+ * 五个面板各拉自己的接口；一旦进了页面就全挂上，等于一次打 5 个接口（总览还打 3 个），
+ * 而用户多数时候只看其中一两个。所以**第一次切到 iPaaS 页签时才挂载**，之后常驻
+ * （保留筛选与分页状态，来回切不丢）。
+ */
+const ipaasTabLoaded = ref(mainTab.value.startsWith('ipaas-'))
+watch(mainTab, (tab) => {
+  if (tab.startsWith('ipaas-')) ipaasTabLoaded.value = true
+})
+
+/**
+ * 同步配置下拉项（任务运行 / 错误队列共用）。
+ *
+ * 直接由老链路的 `configs` 派生，不额外请求接口：两份数据源会让下拉与实际配置不同步。
+ * 单据类型跟随所选平台（注册表取不到时为空，触发抽屉里就只按配置默认跑）。
+ */
+const ipaasConfigOptions = computed(() =>
+  (configs.value || []).map((c: any) => ({
+    id: c.id,
+    label: c.displayName || getSystemName(c.sourceType) || `#${c.id}`,
+    sourceType: c.sourceType,
+    billTypes: ((sourceDetails.value.find((s: any) => s.systemCode === c.sourceType)?.billTypes as any[]) || [])
+      .map((b: any) => ({ code: String(b.code), name: b.name })),
+  })),
+)
+
+/** 子面板请求父级切页签（如「去同步配置修改」），切完不再回跳 */
+function mappingIpaasNavigate(key: string) {
+  mainTab.value = key
+}
 
 // ── 平台列表 ──
 const configs = ref<any[]>([])
@@ -1441,15 +1275,8 @@ const updateAllBusy = ref(false)
 const selectedConfigKeys = ref<number[]>([])
 const selectedConfig = ref<any>(null)
 
-const selectedMappingConfigKeys = ref<string[]>([])
-const selectedMappingConfig = ref<any>(null)
-
-/**
- * 字段映射是**同步平台级、全租户通用**的：记录存在 `sync_field_mapping` 里
- * `source_config_id = 0` 那条（表里该列 NOT NULL，用 0 作"通用"的约定值）。
- * 前端读写都走这个 id，避免"只改了某个租户私有的一份、别的租户不生效"。
- */
-const MAPPING_GLOBAL_CONFIG_ID = 0
+/** 从「同步配置」抽屉跳到「字段映射」时，要自动选中的源平台（v2 面板用 prop 接收） */
+const pendingMappingSourceType = ref<string>('')
 
 /** 可同步平台清单（全租户通用，来自引擎注册表，经 /v1/sync-config/sources 返回） */
 const mappingPlatforms = computed<any[]>(() =>
@@ -1458,6 +1285,34 @@ const mappingPlatforms = computed<any[]>(() =>
     systemName: s.systemName || s.systemCode,
   })),
 )
+
+/**
+ * 「字段映射」面板的单据类型下拉数据源。
+ *
+ * 真源仍是引擎注册表（`billTypes` + `billGroups` 里的资料类），这里做两件事：
+ *   ① 合并 billTypes 与 billGroups 的成员（资料类只登记在分组里，不重复录入）；
+ *   ② 用父页面的 MASTER_TYPE_LABELS / billTypeName 补中文名，避免下拉里只有 `601` 这种代号。
+ * 注意 `billTypeName` 依赖 `sourceDetails`，这里只传编码与名称，不传平台（下游按需拼接）。
+ */
+const pendingMappingBillTypes = computed<Array<{ code: string; name?: string }>>(() => {
+  const out = new Map<string, string>()
+  const add = (code?: any, name?: any) => {
+    const c = String(code ?? '').trim()
+    if (!c) return
+    if (!out.has(c)) out.set(c, String(name ?? c))
+  }
+  for (const src of sourceDetails.value || []) {
+    for (const b of (src?.billTypes as any[]) || []) add(b?.code, b?.name)
+    for (const g of (src?.billGroups as any[]) || []) {
+      for (const code of (g?.billTypes as any[]) || []) add(code, MASTER_TYPE_LABELS[String(code)] || code)
+    }
+  }
+  // 注册表拿不到（引擎未起）时退回基础资料名称表，保证至少能维护资料类映射
+  if (out.size === 0) {
+    for (const [code, name] of Object.entries(MASTER_TYPE_LABELS)) add(code, name)
+  }
+  return Array.from(out, ([code, name]) => ({ code, name }))
+})
 
 // ── 配置表单 ──
 const configDrawerVisible = ref(false)
@@ -1603,304 +1458,6 @@ const configFormRules: Record<string, RuleObject | RuleObject[]> = {
   ],
 }
 
-// ── 字段映射 ──
-const selectedBillType = ref('')
-const mappingRows = ref<any[]>([])
-const selectedMappingRows = ref<number[]>([])
-const mappingSaving = ref(false)
-/**
- * 字段映射是否**成功加载**过。
- * 保存走的是「全量覆盖」接口（batchSaveMappings 把整表提交上去），
- * 若加载失败后表格是空的，用户一点保存就会把服务端的映射全部清空 —— 必须禁止这种情况。
- */
-const mappingLoaded = ref(false)
-const templateLoading = ref(false)
-const selectedDomain = ref('')
-
-/**
- * 数据集合分类（按业务域分组）
- *
- * 分组与成员同样来自引擎注册表（`billGroups`），不再硬编码 ——
- * 新增一个外部平台或调整单据归属时，前端无需改动。
- */
-const domainCategories = computed(() => {
-  const src = sourceDetails.value.find(
-    (s: any) => s.systemCode === selectedMappingConfig.value?.sourceType,
-  )
-  return ((src?.billGroups as any[]) || []).map((g: any) => ({
-    key: g.key,
-    label: g.label,
-    billTypes: g.billTypes || [],
-  }))
-})
-
-// 根据选中的数据集合列出可维护映射的单据类型
-const filteredBillTypes = computed(() => {
-  if (!selectedMappingConfig.value) return []
-  const domain = domainCategories.value.find((d: any) => d.key === selectedDomain.value)
-  if (!domain) return []
-  // ⚠️ 这里**不能再按某个租户配置勾选的 billTypes 过滤**：左栏现在是「同步平台」，
-  //    字段映射是**平台级、全租户通用**的，能维护的范围 = 该平台支持的全部单据类型。
-  //    （原先用 selectedMappingConfig.billTypes 过滤 —— 改成平台对象后该字段不存在，
-  //      过滤结果恒为空 ⇒ 单据类型选不到 ⇒ 字段映射永远不加载。）
-  return domain.billTypes
-})
-
-function onDomainChange() {
-  // 切换数据集合时，自动选中第一个可用的单据类型
-  if (filteredBillTypes.value.length > 0) {
-    selectedBillType.value = filteredBillTypes.value[0]
-    loadFieldMappings()
-  } else {
-    selectedBillType.value = ''
-    mappingRows.value = []
-    mappingLoaded.value = false
-  }
-}
-
-// 本地字段选项（根据单据类型动态生成）
-const localFieldOptions = computed(() => {
-  const bt = selectedBillType.value
-  if (bt === '601' || bt === '604') {
-    return [
-      { value: 'partyCode', label: '往来单位编码' },
-      { value: 'partyName', label: '往来单位名称' },
-      { value: 'shortName', label: '简称' },
-      { value: 'contact', label: '联系人' },
-      { value: 'phone', label: '联系电话' },
-      { value: 'address', label: '地址' },
-      { value: 'settlementType', label: '结算方式' },
-      { value: 'partyType', label: '往来类型' },
-      { value: 'remark', label: '备注' },
-    ]
-  } else if (bt === '504') {
-    return [
-      { value: 'productCode', label: '商品编码' },
-      { value: 'productName', label: '商品名称' },
-      { value: 'barcode', label: '条码' },
-      { value: 'unit', label: '单位' },
-      { value: 'categoryName', label: '商品分类' },
-      { value: 'costPrice', label: '成本价' },
-      { value: 'salePrice', label: '零售价' },
-      { value: 'spec', label: '规格' },
-    ]
-  } else if (bt === '801' || bt === '802' || bt === '803') {
-    return [
-      { value: 'productCode', label: '商品编码' },
-      { value: 'warehouseCode', label: '仓库编码' },
-      { value: 'quantity', label: '库存数量' },
-      { value: 'batchNo', label: '批次号' },
-      { value: 'productionDate', label: '生产日期' },
-    ]
-  } else if (bt.startsWith('1')) {
-    // 销售类单据
-    return [
-      { value: 'billNo', label: '单据编号' },
-      { value: 'billDate', label: '单据日期' },
-      { value: 'customerCode', label: '客户编码' },
-      { value: 'customerName', label: '客户名称' },
-      { value: 'productCode', label: '商品编码' },
-      { value: 'productName', label: '商品名称' },
-      { value: 'quantity', label: '数量' },
-      { value: 'unitPrice', label: '单价' },
-      { value: 'amount', label: '金额' },
-      { value: 'warehouseCode', label: '仓库编码' },
-      { value: 'remark', label: '备注' },
-    ]
-  } else if (bt.startsWith('2')) {
-    // 采购类单据
-    return [
-      { value: 'billNo', label: '单据编号' },
-      { value: 'billDate', label: '单据日期' },
-      { value: 'supplierCode', label: '供应商编码' },
-      { value: 'supplierName', label: '供应商名称' },
-      { value: 'productCode', label: '商品编码' },
-      { value: 'productName', label: '商品名称' },
-      { value: 'quantity', label: '数量' },
-      { value: 'unitPrice', label: '单价' },
-      { value: 'amount', label: '金额' },
-      { value: 'warehouseCode', label: '仓库编码' },
-      { value: 'remark', label: '备注' },
-    ]
-  } else if (bt.startsWith('3')) {
-    // 财务类单据
-    return [
-      { value: 'billNo', label: '单据编号' },
-      { value: 'billDate', label: '单据日期' },
-      { value: 'partyCode', label: '往来单位编码' },
-      { value: 'partyName', label: '往来单位名称' },
-      { value: 'amount', label: '金额' },
-      { value: 'balance', label: '余额' },
-      { value: 'settlementType', label: '结算方式' },
-      { value: 'remark', label: '备注' },
-    ]
-  }
-  // 基础资料（bill_type = `master:<kind>`，如 master:goods）**没有**可选的本地下拉 ——
-  // 上面的硬编码分支只覆盖单据类型，走到这里恒为 []，而单元格是 a-select（不能自由输入）
-  // ⇒ 「本地字段」根本选不了，表现为"字段映射页维护不了基础资料"（2026-10-16 用户实报）。
-  // 这里改成**从该类型已登记的映射行派生**：那些 targetField 就是这张目标表真实接收的列
-  // （真源在 sync_field_mapping），不硬编码 25 类资料的字段清单。
-  const known = new Map<string, string>()
-  for (const row of mappingRows.value) {
-    const f = (row as any).targetField
-    if (f && !known.has(f)) known.set(f, (row as any).targetLabel || f)
-  }
-  return Array.from(known, ([value, label]) => ({ value, label }))
-})
-
-// 外链字段选项（示例，实际应从API获取）
-const externalFieldOptions = computed(() => {
-  const bt = selectedBillType.value
-  if (bt === '601') {
-    return [
-      { value: 'customer_code', label: '客户编码' },
-      { value: 'customer_name', label: '客户名称' },
-      { value: 'short_name', label: '简称' },
-      { value: 'contact_person', label: '联系人' },
-      { value: 'phone', label: '电话' },
-      { value: 'address', label: '地址' },
-      { value: 'settlement_type', label: '结算方式' },
-      { value: 'remark', label: '备注' },
-    ]
-  } else if (bt === '604') {
-    return [
-      { value: 'supplier_code', label: '供应商编码' },
-      { value: 'supplier_name', label: '供应商名称' },
-      { value: 'short_name', label: '简称' },
-      { value: 'contact_person', label: '联系人' },
-      { value: 'phone', label: '电话' },
-      { value: 'address', label: '地址' },
-      { value: 'remark', label: '备注' },
-    ]
-  } else if (bt === '504') {
-    return [
-      { value: 'product_code', label: '商品编码' },
-      { value: 'product_name', label: '商品名称' },
-      { value: 'barcode', label: '条码' },
-      { value: 'unit', label: '单位' },
-      { value: 'category', label: '分类' },
-      { value: 'cost_price', label: '成本价' },
-      { value: 'sale_price', label: '零售价' },
-      { value: 'spec', label: '规格' },
-    ]
-  } else if (bt === '801' || bt === '802' || bt === '803') {
-    return [
-      { value: 'product_code', label: '商品编码' },
-      { value: 'warehouse_code', label: '仓库编码' },
-      { value: 'quantity', label: '库存数量' },
-      { value: 'batch_no', label: '批次号' },
-      { value: 'production_date', label: '生产日期' },
-    ]
-  } else if (bt.startsWith('1')) {
-    return [
-      { value: 'bill_no', label: '单据编号' },
-      { value: 'bill_date', label: '单据日期' },
-      { value: 'customer_code', label: '客户编码' },
-      { value: 'customer_name', label: '客户名称' },
-      { value: 'product_code', label: '商品编码' },
-      { value: 'product_name', label: '商品名称' },
-      { value: 'quantity', label: '数量' },
-      { value: 'unit_price', label: '单价' },
-      { value: 'amount', label: '金额' },
-      { value: 'warehouse_code', label: '仓库编码' },
-      { value: 'remark', label: '备注' },
-    ]
-  } else if (bt.startsWith('2')) {
-    return [
-      { value: 'bill_no', label: '单据编号' },
-      { value: 'bill_date', label: '单据日期' },
-      { value: 'supplier_code', label: '供应商编码' },
-      { value: 'supplier_name', label: '供应商名称' },
-      { value: 'product_code', label: '商品编码' },
-      { value: 'product_name', label: '商品名称' },
-      { value: 'quantity', label: '数量' },
-      { value: 'unit_price', label: '单价' },
-      { value: 'amount', label: '金额' },
-      { value: 'warehouse_code', label: '仓库编码' },
-      { value: 'remark', label: '备注' },
-    ]
-  } else if (bt.startsWith('3')) {
-    return [
-      { value: 'bill_no', label: '单据编号' },
-      { value: 'bill_date', label: '单据日期' },
-      { value: 'party_code', label: '往来单位编码' },
-      { value: 'party_name', label: '往来单位名称' },
-      { value: 'amount', label: '金额' },
-      { value: 'balance', label: '余额' },
-      { value: 'settlement_type', label: '结算方式' },
-      { value: 'remark', label: '备注' },
-    ]
-  }
-  return []
-})
-
-/**
- * 字段映射是**分页的**：一个单据类型 110+ 行、每行还带多个输入框，
- * 一次性全渲染会明显卡（用户反馈"很卡"）。每页 50 行，DOM 里的行数降下来。
- */
-const mappingPagination = {
-  pageSize: 50,
-  showSizeChanger: true,
-  pageSizeOptions: ['20', '50', '100'],
-  showTotal: (total: number) => `共 ${total} 条`,
-}
-
-/**
- * 表格滚动配置。
- *
- * ⚠️ `x` **必须给具体像素**，不能写 `'max-content'`：给字符串时 antd 算不出每列的
- * 实际宽度，表头 `<th>` 会变成 `width:0` —— DOM 里 13 个表头单元格都在、文字也都在，
- * 但视觉上就是表格上方**一大片空白**（用户连着报过两次"没有表头"）。
- * `y` 让表体高度固定，滚动只发生在表格内、不带动整页。
- */
-const mappingScroll = { x: 1500, y: 480 }
-
-/**
- * 当前看的是不是**平台通用映射**（profile=default）。
- *
- * 口径（用户 2026-09-29）：通用映射**租户只读** —— 一个租户改坏会让所有租户的导入一起出错；
- * 要定制就「复制为新方案」改自己那份，通用那份只有平台管理员（system:dataimport:manage）能改。
- */
-const isGeneralMapping = computed(() =>
-  !selectedMappingConfig.value?.mappingProfile
-  || selectedMappingConfig.value?.mappingProfile === 'default')
-
-/** 复制当前映射为新方案（租户定制用，不动通用那份） */
-async function copyMappingAsNewProfile() {
-  const name = window.prompt('新方案名称（租户自定义，英文/数字，如 tenant_a）：')
-  if (!name) return
-  const profile = name.trim()
-  if (!profile || profile === 'default') { message.warning('方案名不能为空，也不能用 default'); return }
-  // 批量接口收的是**数组**（每条自己带 billType / profile），不是包装对象
-  const payload = mappingRows.value.map((r, idx) => ({
-    billType: selectedBillType.value,
-    profile,
-    sourceField: r.sourceField, sourceLabel: r.sourceLabel,
-    targetField: r.targetField, targetLabel: r.targetLabel,
-    transformType: r.transformType, transformRule: r.transformRule,
-    defaultValue: r.defaultValue, required: r.required, sortOrder: idx + 1, status: 1,
-  }))
-  try {
-    await request.post('/v1/sync-config/0/field-mappings/batch', payload)
-    message.success(`已复制为新方案「${profile}」，请在「同步配置」里把映射方案选成它`)
-    await loadMappingProfiles()
-  } catch (e: any) { message.error(e?.message || '复制失败') }
-}
-
-const mappingColumns = [
-  { title: '序号', key: 'index', width: 60, align: 'center' as const },
-  { title: '本地字段', key: 'localField', width: 180 },
-  { title: '本地字段名', key: 'localLabel', width: 120 },
-  { title: '外链字段', key: 'externalField', width: 180 },
-  { title: '外链字段名', key: 'externalLabel', width: 120 },
-  { title: '转换类型', key: 'transformType', width: 120 },
-  { title: '转换规则', key: 'transformRule', width: 140 },
-  { title: '默认值', key: 'defaultValue', width: 100 },
-  { title: '必填', key: 'required', width: 60, align: 'center' as const },
-  { title: '状态', key: 'status', width: 80, align: 'center' as const },
-  { title: '操作', key: 'action', width: 120, fixed: 'right' as const },
-]
-
 // ── 方法 ──
 async function loadConfigs() {
   try {
@@ -2009,12 +1566,11 @@ function directionColor(_dir: string): string {
 }
 
 function getBillTypeLabel(bt: string): string {
-  // ⚠️ 这个函数**两个 tab 都在用**：字段映射 tab 看 `selectedMappingConfig`、
-  // 同步历史 tab 看 `selectedHistoryConfig`。原先只取前者 ⇒ 在同步历史里
-  // sourceType 是 undefined ⇒ 查不到中文名 ⇒ 列表显示 `601` 这种代号
+  // ⚠️ 「同步历史」tab 取的是 `selectedHistoryConfig`，取不到再逐级回退。
+  // 原先这里优先取字段映射 tab 的选中平台 ⇒ 在同步历史里 sourceType 是 undefined
+  // ⇒ 查不到中文名 ⇒ 列表显示 `601` 这种代号
   //（用户反馈「同步的是哪个模块显示的是代号，这个不合理」）。
-  const sourceType = selectedMappingConfig.value?.sourceType
-    || selectedHistoryConfig.value?.sourceType
+  const sourceType = selectedHistoryConfig.value?.sourceType
     || selectedConfig.value?.sourceType
     || configForm.sourceType
   return billTypeName(sourceType, bt)
@@ -2042,11 +1598,8 @@ async function loadMappedBillTypeCount() {
 function gotoFieldMapping() {
   configDrawerVisible.value = false
   mainTab.value = 'mapping'
-  const p = mappingPlatforms.value.find(x => x.sourceType === configForm.sourceType)
-  if (p) {
-    selectedMappingConfigKeys.value = [p.sourceType]
-    onMappingConfigMenuClick({ key: p.sourceType })
-  }
+  // v2 面板自己按 sourceType 加载方案，这里只把「该选哪个平台」传过去
+  pendingMappingSourceType.value = configForm.sourceType
 }
 
 function handleRefresh() {
@@ -2057,17 +1610,6 @@ function handleRefresh() {
 function onConfigMenuClick({ key }: any) {
   const cfg = configs.value.find(c => c.id === key)
   selectedConfig.value = cfg
-}
-
-function onMappingConfigMenuClick({ key }: any) {
-  // key 现在是**平台编码**（如 ql361），不再是某个租户配置的 id。
-  // 字段映射是平台级通用的，所以用 config_id = 0 去取那份通用记录；
-  // 仍带一个 id 给下游模板用（保存时也走 0）。
-  const p = mappingPlatforms.value.find(x => x.sourceType === key)
-  selectedMappingConfig.value = p ? { ...p, id: MAPPING_GLOBAL_CONFIG_ID } : null
-  // 数据集合的取值随平台变化（分组来自引擎注册表），默认取第一个
-  selectedDomain.value = domainCategories.value[0]?.key || ''
-  onDomainChange()
 }
 
 function showCreateConfig() {
@@ -2845,148 +2387,6 @@ async function toggleStatus(cfg: any) {
   }
 }
 
-async function loadFieldMappings() {
-  if (!selectedMappingConfig.value || !selectedBillType.value) return
-  mappingLoaded.value = false
-  try {
-    const res = await request.get(
-      `/v1/sync-config/${selectedMappingConfig.value.id}/field-mappings/${selectedBillType.value}`
-    )
-    mappingRows.value = (Array.isArray(res) ? res : []).map((m: any) => ({
-      id: m.id,
-      sourceField: m.sourceField || '',
-      sourceLabel: m.sourceLabel || '',
-      targetField: m.targetField || '',
-      targetLabel: m.targetLabel || '',
-      transformType: m.transformType || 'direct',
-      transformRule: m.transformRule || '',
-      defaultValue: m.defaultValue || '',
-      required: !!m.required,
-      status: m.status ?? 1,
-    }))
-    mappingLoaded.value = true
-  } catch (e) {
-    // 静默清空 + 下游「保存」是全量覆盖 ⇒ 用户会在不知情下把服务端映射清空，必须显式报错并锁住保存
-    console.error('[外链同步] 加载字段映射失败', e)
-    mappingRows.value = []
-    mappingLoaded.value = false
-    message.error('加载字段映射失败，请重试（未加载成功前不允许保存，以免覆盖服务端配置）')
-  }
-}
-
-function filterOption(input: string, option: any) {
-  return option.label.toLowerCase().includes(input.toLowerCase())
-}
-
-function onLocalFieldChange(record: any) {
-  const opt = localFieldOptions.value.find(f => f.value === record.targetField)
-  if (opt) record.targetLabel = opt.label
-}
-
-function onExternalFieldChange(record: any) {
-  const opt = externalFieldOptions.value.find(f => f.value === record.sourceField)
-  if (opt) record.sourceLabel = opt.label
-}
-
-let mappingSeq = 0
-function showCreateMapping() {
-  mappingRows.value.push({
-    id: `new_${++mappingSeq}`,
-    sourceField: '',
-    sourceLabel: '',
-    targetField: '',
-    targetLabel: '',
-    transformType: 'direct',
-    transformRule: '',
-    defaultValue: '',
-    required: false,
-    status: 1,
-  })
-}
-
-function deleteMapping(record: any, index: number) {
-  mappingRows.value.splice(index, 1)
-}
-
-function toggleMappingStatus(record: any, checked: boolean) {
-  record.status = checked ? 1 : 0
-}
-
-function onMappingRowSelect(keys: number[]) {
-  selectedMappingRows.value = keys
-}
-
-async function batchSaveMappings() {
-  if (!selectedMappingConfig.value || !selectedBillType.value) return
-  // 提交前守卫：本接口是全量覆盖语义，未成功加载过就提交 = 把服务端映射清空
-  if (!mappingLoaded.value) {
-    message.error('字段映射尚未成功加载，已禁止保存（避免覆盖服务端已有配置）。请重新选择后重试。')
-    return
-  }
-  mappingSaving.value = true
-  try {
-    const payload = mappingRows.value.map((r, idx) => ({
-      id: typeof r.id === 'number' ? r.id : undefined,
-      sourceConfigId: selectedMappingConfig.value.id,
-      billType: selectedBillType.value,
-      sourceField: r.sourceField,
-      sourceLabel: r.sourceLabel,
-      targetField: r.targetField,
-      targetLabel: r.targetLabel,
-      transformType: r.transformType,
-      transformRule: r.transformRule,
-      defaultValue: r.defaultValue,
-      required: r.required,
-      status: r.status,
-      sortOrder: idx,
-    }))
-    const res = await request.post(
-      `/v1/sync-config/${selectedMappingConfig.value.id}/field-mappings/batch`,
-      payload
-    )
-    message.success('保存成功')
-    mappingRows.value = (Array.isArray(res) ? res : []).map((m: any) => ({
-      id: m.id,
-      sourceField: m.sourceField || '',
-      sourceLabel: m.sourceLabel || '',
-      targetField: m.targetField || '',
-      targetLabel: m.targetLabel || '',
-      transformType: m.transformType || 'direct',
-      transformRule: m.transformRule || '',
-      defaultValue: m.defaultValue || '',
-      required: !!m.required,
-      status: m.status ?? 1,
-    }))
-  } catch (e: any) { message.error(e?.message || '保存失败') }
-  finally { mappingSaving.value = false }
-}
-
-async function initFromTemplate() {
-  if (!selectedMappingConfig.value || !selectedBillType.value) return
-  templateLoading.value = true
-  try {
-    const res = await request.post(
-      `/v1/sync-config/${selectedMappingConfig.value.id}/field-mappings/init-template`,
-      null,
-      { params: { billType: selectedBillType.value } }
-    )
-    message.success('已从模板初始化')
-    mappingRows.value = (Array.isArray(res) ? res : []).map((m: any) => ({
-      id: m.id,
-      sourceField: m.sourceField || '',
-      sourceLabel: m.sourceLabel || '',
-      targetField: m.targetField || '',
-      targetLabel: m.targetLabel || '',
-      transformType: m.transformType || 'direct',
-      transformRule: m.transformRule || '',
-      defaultValue: m.defaultValue || '',
-      required: !!m.required,
-      status: m.status ?? 1,
-    }))
-  } catch (e: any) { message.error(e?.message || '初始化失败') }
-  finally { templateLoading.value = false }
-}
-
 function handleError(err: any) { console.warn('[ErrorBoundary]', err) }
 
 // ── 同步历史 ──
@@ -3469,8 +2869,6 @@ onUnmounted(() => {
 
 .config-detail .detail-header h3 { margin: 0; font-size: 18px; }
 
-.mapping-detail { min-height: 500px; }
-
 /*
  * 表格滚动区：限高 + 双向滚动，且**只在表格区域内滚**（不带动整页）。
  * 之所以不用 antd 的 :scroll —— 见模板里的注释：它会把表头 th 宽度算成 0。
@@ -3486,30 +2884,6 @@ onUnmounted(() => {
   top: 0;
   z-index: 2;
   background: var(--surface-sunken);
-}
-
-.mapping-toolbar {
-  display: flex;
-  justify-content: flex-end;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--border-subtle);
-  margin-bottom: 12px;
-}
-
-.domain-selector {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 0 12px;
-  border-bottom: 1px solid var(--border-subtle);
-  margin-bottom: 4px;
-}
-
-.domain-label {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--text-1);
-  white-space: nowrap;
 }
 
 .error-text {

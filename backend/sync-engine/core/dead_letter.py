@@ -26,6 +26,7 @@ from sqlalchemy import text
 from config import settings
 
 from .db import get_session_factory
+from .job_recorder import build_payload, classify_error, enrich_failure
 
 
 def _fingerprint(
@@ -49,12 +50,22 @@ async def record_failure(
     page_no: Optional[int] = None,
     bill_id: Optional[str] = None,
     error_detail: Optional[str] = None,
+    error_type: Optional[str] = None,
+    payload: Optional[Dict[str, Any]] = None,
 ) -> None:
     """
     记录一次失败。
 
     同一 fingerprint 已存在时累加 attempts 并把状态重新置为 pending；
     attempts 达到上限则置为 dead（不再自动重投，等待人工介入）。
+
+    <p><b>错误队列增强（V11.754.0）</b>：额外写 `job_id`（当前运行，来自
+    `job_recorder.job_context` 的 contextvar）、`error_type`（FETCH/WRITE/VALIDATE/UNKNOWN）、
+    `payload`（失败页码/单据 id 等可复现信息，**已脱敏**）。</p>
+
+    <p>实现上是**两段**：先按原列清单 INSERT（老库上必须能成功），再用一句 UPDATE
+    补新列。这样 V11.754 没执行时死信照样能记，只是少了三个观测字段 ——
+    绝不能因为"多记了几个字段"把失败记录本身写丢。</p>
     """
     fp = _fingerprint(tenant_id, config_id, bill_type, page_no, bill_id)
     next_retry = datetime.now() + timedelta(minutes=int(settings.DEAD_LETTER_BACKOFF_MINUTES))
@@ -106,6 +117,27 @@ async def record_failure(
         "已记录死信: tenant={} config={} bill={} page={} billId={} err={}",
         tenant_id, config_id, bill_type, page_no, bill_id, str(error)[:200],
     )
+
+    # ── 错误队列增强（V11.754.0；旧库自动降级，绝不影响上面的死信落地）──
+    try:
+        etype = error_type or classify_error(error)
+        # payload 至少带上"卡在哪"的定位信息；调用方传的明细优先合并进来
+        detail_payload: Dict[str, Any] = {
+            "billType": bill_type,
+            "pageNo": page_no,
+            "billId": bill_id,
+            "errorType": etype,
+        }
+        if payload:
+            detail_payload.update(payload)
+        await enrich_failure(
+            tenant_id=int(tenant_id),
+            fingerprint=fp,
+            error_type=etype,
+            payload=build_payload(detail_payload),
+        )
+    except Exception as e:  # noqa: BLE001 - 观测字段写失败不影响死信本身
+        logger.warning("补写死信增强字段失败（不影响死信记录）: {}", e)
 
 
 async def due_dead_letters(limit: Optional[int] = None) -> List[Dict[str, Any]]:

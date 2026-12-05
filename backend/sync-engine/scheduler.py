@@ -25,6 +25,9 @@ from core.dead_letter import (
     mark_attempted,
     new_dead_letters_since,
 )
+from core.job_recorder import (TRIGGER_CRON, finish_job, job_context,
+                               new_job_id, start_job, stats_from_master,
+                               summarize_results)
 from core.orchestrator import TenantSyncOrchestrator
 
 # 每个配置的作业 id 前缀
@@ -159,22 +162,78 @@ class SyncScheduler:
             logger.info("移除已停用的同步作业: configId={}", stale_id)
 
     async def _run_config(self, config_id: int, sync_type: str) -> None:
-        """执行单个配置的同步（防同配置并发）"""
+        """执行单个配置的同步（防同配置并发）
+
+        <p><b>运行元数据（V11.754.0）</b>：cron 触发**没有**调用方给的 jobId，
+        这里用 `new_job_id("cron_<configId>")` 生成一个（形如
+        `cron_7_20260101120000_ab12cd34`，人能看出「定时、哪条配置、何时」），
+        登记 `sync_job`（trigger_type=cron），并把它放进 contextvar ——
+        期间写出的 `sync_history` / 死信都会带上，从而一次定时运行可归组。</p>
+
+        <p>登记与收尾都只记日志，绝不影响同步本身（旧库没跑 V11.754 时自动降级）。</p>
+        """
         if config_id in self._running:
             logger.warning("配置 {} 的同步正在执行中，跳过本次调度", config_id)
             return
 
+        # 租户要等 sync_config 内部才读配置，这里先取配置只为拿 tenant_id（job 归属）。
+        tenant_id: Optional[int] = None
+        cfg: Dict[str, Any] = {}
+        try:
+            from core.db import get_config_by_id
+
+            cfg = await get_config_by_id(config_id) or {}
+            if cfg:
+                tenant_id = int(cfg["tenant_id"])
+        except Exception as e:                              # noqa: BLE001
+            logger.warning("读取配置 {} 的租户失败（运行元数据将跳过）: {}", config_id, e)
+
+        job_id = new_job_id(f"cron_{config_id}")
         self._running.add(config_id)
         try:
-            logger.info("=== 定时同步开始 configId={} ===", config_id)
-            await self._orchestrator.sync_config(
-                config_id=config_id,
-                sync_type=sync_type,
-                trigger_type="cron",
-            )
+            logger.info("=== 定时同步开始 configId={} jobId={} ===", config_id, job_id)
+            with job_context(job_id):
+                if tenant_id:
+                    try:
+                        await start_job(
+                            tenant_id=tenant_id, config_id=config_id, job_id=job_id,
+                            source_type=(cfg or {}).get("source_type"),
+                            sync_type=sync_type, trigger_type=TRIGGER_CRON,
+                            bill_types=(cfg or {}).get("bill_types") or [],
+                        )
+                    except Exception as e:                  # noqa: BLE001
+                        logger.warning("登记定时同步运行失败（不影响同步）: {}", e)
+
+                result: Dict[str, Any] = {}
+                try:
+                    result = await self._orchestrator.sync_config(
+                        config_id=config_id,
+                        sync_type=sync_type,
+                        trigger_type="cron",
+                    )
+                except Exception as e:
+                    logger.error("定时同步异常 configId={}: {}", config_id, e)
+                    result = {"success": False, "message": str(e), "results": {}}
+                finally:
+                    if tenant_id:
+                        try:
+                            summary = summarize_results(result.get("results"))
+                            status = summary["status"]
+                            # 一件都没跑（配置停用/被占用）→ cancelled；异常 → failed
+                            if not result.get("results"):
+                                status = ("cancelled" if not result.get("error")
+                                          else "failed")
+                            await finish_job(
+                                tenant_id=tenant_id, job_id=job_id,
+                                status=status,
+                                stats={**summary["stats"],
+                                       **stats_from_master(result.get("master"))},
+                                error=(result.get("error") or summary["error"]
+                                       or result.get("message")),
+                            )
+                        except Exception as e:              # noqa: BLE001
+                            logger.warning("写定时同步运行汇总失败（不影响同步）: {}", e)
             logger.info("=== 定时同步结束 configId={} ===", config_id)
-        except Exception as e:
-            logger.error("定时同步异常 configId={}: {}", config_id, e)
         finally:
             self._running.discard(config_id)
 

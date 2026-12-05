@@ -208,6 +208,24 @@ class SyncPipeline:
             result = await self._sync_one(bill_type, bill_type_name, incremental)
             results[bill_type] = result
 
+            # 每跑完一类就推进 job 的「已完成步骤数」，让页面能显示"第几步/共几步"
+            # （原先只有内存 _JOBS 且不含步骤粒度）。写失败不影响同步。
+            try:
+                from .job_recorder import current_job_id, update_job_progress
+
+                jid = current_job_id()
+                if jid:
+                    await update_job_progress(
+                        tenant_id=self.tenant_id, job_id=jid,
+                        finished_steps=len(results),
+                        records={
+                            "records_synced": sum(r.success_count for r in results.values()),
+                            "records_total": sum(r.total_records for r in results.values()),
+                        },
+                    )
+            except Exception as e:  # noqa: BLE001
+                logger.debug("更新运行进度失败（不影响同步）: {}", e)
+
             # 暂停了就**不再往下一个单据类型走**：本次到此为止，
             # 下次同步会从各自类型的断点（pages_fetched）接着跑
             if is_paused():
@@ -625,6 +643,8 @@ class SyncPipeline:
 
             # 落死信表：日志会滚走、容器会重建，失败必须有个可查、可重投的载体。
             # 写死信本身失败时只记日志，不能掩盖原始异常。
+            # error_type / payload（V11.754.0）：让错误队列能区分"卡在拉取还是写库"，
+            # 并带上失败页码与单据类型；payload 里绝不含账号口令（见 job_recorder.build_payload）。
             try:
                 await record_failure(
                     tenant_id=self.tenant_id,
@@ -632,6 +652,7 @@ class SyncPipeline:
                     bill_type=bill_type,
                     error=str(e),
                     error_detail="\n".join(result.error_messages[:50]),
+                    payload={"pageNo": result.page_count, "syncType": result.sync_type},
                 )
             except Exception as de:
                 logger.error("写死信失败（原始错误见上）: {}", de)

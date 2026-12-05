@@ -23,6 +23,7 @@ ql361 ERP → AI-Ready 数据字段映射配置
 """
 from __future__ import annotations
 
+import json
 import time
 from typing import Any, Dict, List, Optional, Tuple, Union
 
@@ -1031,37 +1032,343 @@ def map_ql361_to_ai_ready(bill_type: str, record: Dict[str, Any]) -> Optional[Di
 #
 # 表里存的是**已经裁剪好的单一目标列**（不像代码里是候选列表），所以规则更直接。
 
-# 进程内缓存 {(source_type, bill_type): (缓存时刻, 规则)}。
+# ── 映射 v2（V11.753.0__Mature_Sync_Mapping_Model.sql）读取口径 ──
+#
+# v2 给 `sync_field_mapping` 加了这些列（**只加列，不删旧列**）：
+#   · scope            HEADER / DETAIL —— 显式区分表头与明细，不再靠「明细.」前缀猜；
+#   · mapping_status   DRAFT / PUBLISHED —— 本引擎**只读已发布**的映射；
+#   · transform_config JSONB —— 结构化转换参数（date_format / scale / trim / value / default …）；
+#   · value_map_code   —— 指向 `sync_value_mapping.map_code` 的值字典（枚举转换）；
+#   · profile_id / mapping_version / source_type —— 方案与版本元数据。
+#
+# ⚠️ 兼容旧库是硬要求：迁移没跑过的库没有这些列，按新 SQL 查会直接 UndefinedColumn。
+#    本模块用 `information_schema.columns` 先探一次列，再决定用新 SQL 还是旧 SQL；
+#    若探测本身失败（表不存在 / 权限不足），再退一层 try/except(UndefinedColumn)。
+#
+# ⚠️ 返回结构**保持不变**：`{"header": [(源字段, 目标列, 转换)], "detail": [...]}`。
+#    转换参数一律**编码进第三元（转换名）**，不新增键、不改元组长度 —— 调用方
+#    （adapters/targets/ai_ready/adapter.py 的 map_with_db_rules / _write_details）
+#    只需按名解析，其余逻辑零改动。
+
+# 进程内缓存 {(source_type, bill_type, profile): (缓存时刻, 规则)}。
 # TTL 让"改了映射"在没有重启引擎的情况下也能在一段时间后自动生效。
-_DB_RULE_CACHE: Dict[Tuple[str, str], Tuple[float, Optional[Dict[str, List[Tuple[str, str, str]]]]]] = {}
+_DB_RULE_CACHE: Dict[Tuple[str, str, str],
+                     Tuple[float, Optional[Dict[str, List[Tuple[str, str, str]]]]]] = {}
 _DB_RULE_CACHE_TTL = 300.0      # 秒；改完映射最多等 5 分钟，或重启引擎立即生效
+
+# 明细字段的旧标记：导出脚本把明细行的 source_label 写成「明细.<中文名>」
+_DETAIL_LABEL_PREFIX = "明细."
+
+# 值字典（sync_value_mapping）里表示「平台通用」的租户
+_PLATFORM_TENANT_ID = 0
+
+
+def _parse_jsonb(value: Any) -> Any:
+    """
+    宽松解析 JSONB 列。
+
+    psycopg2 对 JSONB 默认已经反序列化成 dict/list；只有显式注册了
+    `psycopg2.extras.register_default_json` 之类或旧驱动才拿到字符串。
+    两种都要吃得下，且**解析失败不抛**（一格坏 JSON 不该让整批映射作废）。
+    """
+    if value is None or isinstance(value, (dict, list, int, float, bool)):
+        return value
+    if isinstance(value, (bytes, bytearray)):
+        try:
+            value = value.decode("utf-8")
+        except Exception:                        # noqa: BLE001
+            return None
+    if isinstance(value, str):
+        s = value.strip()
+        if not s:
+            return None
+        try:
+            return json.loads(s)
+        except (ValueError, TypeError):
+            return value                         # 不是 JSON：原样返回，交给调用方判断
+    return value
+
+
+def parse_transform_expr(conv: Optional[str]) -> Tuple[Optional[str], Optional[dict]]:
+    """
+    拆解「转换表达式」→ `(转换函数名, 参数字典)`。
+
+    表达式两种形态：
+      · `to_float`                     —— 纯函数名（旧数据、代码种子映射都是这种）；
+      · `to_float:{"scale":2}`         —— 函数名 + JSON 参数（v2 的 transform_config）；
+      · `enum:{"a":"b"}`               —— 枚举值字典（value_map_code 解析结果内联）；
+      · `direct:{...}` / `direct`      —— 不转换，参数忽略。
+
+    解析不出来时**退化成 direct 语义**（返回 None 函数名），绝不让一条怪表达式
+    变成「值被丢掉」。
+    """
+    if not conv:
+        return None, None
+    text_ = str(conv).strip()
+    name, sep, tail = text_.partition(":")
+    name = name.strip() or None
+    params: Optional[dict] = None
+    if sep:
+        parsed = _parse_jsonb(tail)
+        if isinstance(parsed, dict):
+            params = parsed
+        elif parsed is not None and name == "enum":
+            # `enum:xx` 指向的是字典码而不是内联 JSON —— 这里没有字典可查，
+            # 返回 None 让上层保留原值（宁可不转，也不能清空）
+            return None, None
+    return name, params
+
+
+# ── transform_config 语义（与 Java/迁移侧的回填口径对齐）──────────────────
+# 迁移把旧数据回填成：
+#   default    → {"value": <default_value>}
+#   to_date    → {"format": "yyyy-MM-dd"}
+#   to_float   → {"scale": 2}
+#   to_str     → {"trim": true}
+# 其余类型 → {}（无参数）。
+# 这里按**保守**方向实现：只做不会改变既有行为的加工（小数位、日期格式、去空白、
+# 空值默认值），未来新增的字段（prefix/suffix、regex 之类）不认识就忽略并留日志。
+_DATE_FORMAT_PY = {
+    "yyyy-MM-dd": "%Y-%m-%d",
+    "yyyy/MM/dd": "%Y/%m/%d",
+    "yyyyMMdd": "%Y%m%d",
+    "yyyy-MM-dd HH:mm:ss": "%Y-%m-%d %H:%M:%S",
+}
+
+
+def _apply_transform_params(value: Any, name: Optional[str],
+                            params: Optional[dict], raw: Any) -> Any:
+    """把 transform_config / enum 字典**作用到已转换的值**上（就地语义，返回新值）"""
+    if not params or value is None:
+        # `default` 的 {"value": x} 用在**源值为空**时；空值在调用方已被跳过，
+        # 所以这里只需处理「值非空」的加工。
+        return value
+
+    # ① 枚举字典：{源值: 目标值}；没有命中时原样返回（不让未知码变成空）
+    if name == "enum" or "items" in params or "mapping" in params:
+        table = params.get("items") or params.get("mapping") or params
+        if isinstance(table, dict) and table:
+            key = str(raw).strip() if not isinstance(raw, (dict, list)) else raw
+            if key in table:
+                return table[key]
+            if raw in table:
+                return table[raw]
+            return value                       # 命中不到：保留原值（translate 后仍可用）
+
+    # ② 小数位：{"scale": 2}
+    scale = params.get("scale")
+    if name in ("to_float",) and isinstance(scale, int) and 0 <= scale <= 12:
+        try:
+            return round(float(value), scale)
+        except (TypeError, ValueError):
+            return value
+
+    # ③ 日期格式：{"format": "yyyy-MM-dd"}
+    fmt = params.get("format")
+    if name in ("to_date", "to_datetime") and isinstance(fmt, str):
+        py_fmt = _DATE_FORMAT_PY.get(fmt)
+        if py_fmt:
+            try:
+                from datetime import datetime as _dt
+                moment = _dt.strptime(str(value), "%Y-%m-%d" if len(str(value)) == 10
+                                      else "%Y-%m-%d %H:%M:%S")
+                return moment.strftime(py_fmt)
+            except (ValueError, TypeError):
+                return value
+        # 不认识的格式（如 'yyyy年MM月dd日'）：保持原值并提示一次，
+        # 绝不返回 None —— 那会让日期整列变空
+        logger.debug("transform_config.format={} 暂不支持，保持原值", fmt)
+
+    # ④ 去空白：{"trim": true}
+    if params.get("trim") is True and isinstance(value, str):
+        return value.strip()
+
+    return value
+
+
+def _compile_transform_expr(convert_type: Optional[str],
+                            transform_config: Any,
+                            value_map_code: Optional[str],
+                            value_maps: Optional[Dict[str, Any]]) -> str:
+    """
+    把 (transform_type, transform_config, value_map_code) 合成**一个**转换表达式。
+
+    为什么要合成：返回结构必须保持三元组（见上方说明），所以参数只能挂在第三元。
+    优先级：值字典（value_map_code）> 结构化参数（transform_config）。
+      · 有字典 → `enum:{...}`，字典里没命中的值由 `_apply_transform_params` 原样返回；
+      · 无字典但有参数 → `to_float:{"scale":2}` 这类；
+      · 都没有 → 原样的函数名（与改造前**完全一致**，旧映射行为不变）。
+    """
+    name = (convert_type or "direct").strip() or "direct"
+    params: Optional[dict] = None
+    if isinstance(transform_config, dict):
+        params = {k: v for k, v in transform_config.items() if v not in (None, "", [], {})}
+        # 只保留认识的键，避免把无关元数据（如 {"fromMigration":true}）塞进表达式
+        # 反而让解析端误判成参数
+        params = {k: v for k, v in params.items()
+                  if k in ("scale", "format", "trim", "value", "items", "mapping", "prefix", "suffix")}
+        if not params:
+            params = None
+
+    if value_map_code:
+        items = (value_maps or {}).get(str(value_map_code))
+        if isinstance(items, dict) and items:
+            # 字典命中优先级最高：枚举值必须按字典翻，不能再叠小数位/日期加工
+            return f"enum:{json.dumps(items, ensure_ascii=False, default=str)}"
+        logger.debug("value_map_code={} 在 sync_value_mapping 里没有条目，忽略",
+                     value_map_code)
+
+    if params:
+        return f"{name}:{json.dumps(params, ensure_ascii=False, default=str)}"
+    return name
+
+
+def _load_value_maps(cur, source_type: str,
+                     tenant_id: int = _PLATFORM_TENANT_ID) -> Dict[str, Any]:
+    """
+    读值字典 `sync_value_mapping`（v2 新表）→ `{map_code: items}`。
+
+    · 表不存在（旧库）或读失败 ⇒ 返回空字典，映射照常按 transform_type 生效；
+    · 租户口径：函数签名没有 tenant 参数（调用方不传），**优先平台通用 tenant_id=0**；
+      若传了具体租户，则「该租户优先、platform 兜底」（同码时以租户那份为准）。
+    """
+    maps: Dict[str, Any] = {}
+    try:
+        cur.execute(
+            "SELECT map_code, items_json FROM sync_value_mapping "
+            "WHERE source_type = %s AND deleted = 0 AND status = 1 "
+            "  AND tenant_id IN (%s, %s) "
+            "ORDER BY tenant_id DESC",             # 具体租户排在 0 前面 → 先写先赢
+            (source_type, tenant_id, _PLATFORM_TENANT_ID),
+        )
+        for code, items in cur.fetchall():
+            if not code or code in maps:
+                continue
+            parsed = _parse_jsonb(items)
+            if isinstance(parsed, dict) and parsed:
+                maps[str(code)] = parsed
+    except Exception as e:                           # noqa: BLE001
+        # 旧库没有 sync_value_mapping、或列名不一致：不影响主流程，滚动事务避免后续查询失败
+        logger.debug("读取 sync_value_mapping 失败（旧库可忽略）: {}", str(e)[:120])
+    return maps
+
+
+def _has_v2_columns(cur) -> bool:
+    """
+    探测 `sync_field_mapping` 是否已有 v2 列（scope / mapping_status / transform_config…）。
+
+    用 `information_schema.columns` 一次性拿全部列名：一次往返、不产生错误事务。
+    探测本身失败（表不存在 / 权限不足）时按**旧库**处理，让上层走旧 SQL。
+    """
+    try:
+        cur.execute(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_name = 'sync_field_mapping' "
+            "  AND column_name IN ('scope', 'mapping_status', 'transform_config', 'value_map_code')"
+        )
+        cols = {row[0] for row in cur.fetchall()}
+    except Exception as e:                           # noqa: BLE001
+        logger.debug("探测 sync_field_mapping 列失败，按旧库处理: {}", str(e)[:120])
+        return False
+    # 只要没有 mapping_status 就按旧库读：v2 的「只读已发布」前提不成立时，
+    # 继续用旧口径（status=1）才与改造前一致
+    return "mapping_status" in cols
+
+
+def _query_mapping_rows(cur, bill_type: str, profile: str, v2: bool,
+                        tenant_id: int) -> List[tuple]:
+    """
+    按「平台通用/本租户 + 单据类型 + 方案」查映射行。
+
+    口径：`source_config_id = 0` 是**约定值**（表里该列 NOT NULL），表示「该同步平台通用」。
+    方案行可以落在 `tenant_id=0`（平台通用方案）或具体租户（租户自有方案）。
+    这里必须带 tenant_id：否则两个租户都建了同名 profile 时会把两家的行混在一起。
+    """
+    if v2:
+        # v2：只读**已发布**（DRAFT 是编辑中的草稿，读进来会让半成品映射上生产）
+        sql = (
+            "SELECT source_field, source_label, target_field, transform_type, "
+            "       scope, transform_config, value_map_code "
+            "FROM sync_field_mapping "
+            "WHERE source_config_id = 0 AND bill_type = %s AND profile = %s "
+            "  AND tenant_id = %s "
+            "  AND deleted = 0 AND status = 1 AND mapping_status = 'PUBLISHED' "
+            "ORDER BY sort_order"
+        )
+    else:
+        # 旧库：没有 mapping_status / scope，只能按 status=1 判「已启用」
+        sql = (
+            "SELECT source_field, source_label, target_field, transform_type, "
+            "       NULL, NULL, NULL "
+            "FROM sync_field_mapping "
+            "WHERE source_config_id = 0 AND bill_type = %s AND profile = %s "
+            "  AND tenant_id = %s "
+            "  AND deleted = 0 AND status = 1 "
+            "ORDER BY sort_order"
+        )
+    cur.execute(sql, (bill_type, profile, tenant_id))
+    return cur.fetchall()
+
+
+def _fetch_mapping_rows(cur, bill_type: str, profile: str, v2: bool,
+                        tenant_id: int) -> List[tuple]:
+    """
+    读取顺序（租户隔离）：
+      ① 本租户 + 指定方案；② 平台通用 + 指定方案；
+      ③ 本租户 + default；④ 平台通用 + default。
+    这样租户自有方案优先，平台方案兜底，且不会把两个租户的同名方案混在一起。
+    """
+    tid = int(tenant_id or _PLATFORM_TENANT_ID)
+    rows = _query_mapping_rows(cur, bill_type, profile, v2, tid)
+    if not rows and tid != 0:
+        rows = _query_mapping_rows(cur, bill_type, profile, v2, 0)
+    if not rows and profile != "default":
+        rows = _query_mapping_rows(cur, bill_type, "default", v2, tid)
+        if not rows and tid != 0:
+            rows = _query_mapping_rows(cur, bill_type, "default", v2, 0)
+    return rows
 
 
 def load_db_mappings(bill_type: str,
                      source_type: str = "ql361",
-                     profile: str = "default") -> Optional[Dict[str, List[Tuple[str, str, str]]]]:
+                     profile: str = "default",
+                     tenant_id: int = _PLATFORM_TENANT_ID
+                     ) -> Optional[Dict[str, List[Tuple[str, str, str]]]]:
     """
-    从 `sync_field_mapping` 读**该同步平台通用**的字段映射。
+    从 `sync_field_mapping` 读**该同步平台通用**的字段映射（映射模型 v2）。
 
     ★ 口径（用户 2026-09-29）：「这个字段映射关系和同步平台数据应该是**所有租户都可以通用的**！
       只是 a 租户同步过来的就同步到自己的租户内」。所以：
         · **映射规则**是**同步平台级**的 —— 一条记录服务所有租户，改一处全租户生效；
-          用 `source_config_id IS NULL` 标识（不挂在任何租户的配置下）。
+          用 `source_config_id = 0` 标识（表里该列 NOT NULL，不能用 NULL 表达）。
         · **同步过来的数据**才按租户隔离（写入时盖 `tenant_id`）。
         · **登录账号等隐私**属于各租户的 `sync_data_source`（那条本来就按租户存）。
 
-     表里若还留着"挂在某个 config 下"的旧记录（早期按租户灌的那批），本函数**不读**它们，
-     避免"改了某个租户那份、别的租户不生效"这种隐蔽的不一致。
+    v2 读取口径（V11.753.0 迁移之后）：
+        · `mapping_status = 'PUBLISHED'` —— **只读已发布映射**，DRAFT 一律不读；
+        · `scope = 'DETAIL'` 判定明细行；scope 为空 / 列不存在时**回退**旧的
+          `source_label` 前缀「明细.」判断（旧库、旧数据都还能跑）；
+        · `transform_config` 与 `value_map_code` 一并取出，编译进第三元表达式
+          （见 `_compile_transform_expr`）；
+        · `value_map_code` 按 `(source_type, map_code)` 从 `sync_value_mapping` 取
+          `items_json`，**优先平台通用 tenant_id=0**（函数原本没有租户维度）。
+
+    Args:
+        bill_type:   单据类型（如 "601"）
+        source_type: 同步平台类型（"ql361"），同时用于查值字典
+        profile:     映射方案（default = 平台通用那套）
+        tenant_id:   值字典的租户维度（默认 0 = 平台通用；传具体租户时该租户优先）
 
     Returns:
         `{"header": [(源字段, 目标列, 转换), ...], "detail": [...]}`；
-        没有通用记录时返回 None（调用方回退到代码里的种子映射）。
-        明细规则靠 `source_label` 前缀 `明细.` 区分（导出时的约定）。
+        没有通用记录 / 读表失败时返回 None（调用方回退到代码里的种子映射）。
+        第三元「转换」的形态见 `parse_transform_expr`：
+        纯函数名（旧）、`名称:{参数}`（transform_config）、`enum:{字典}`（value_map_code）。
 
-    说明：结果按 (source_type, bill_type) 进程内缓存 —— 一次同步要处理几万条记录，
-    不能每条都查库。改了映射需重启引擎生效（cache TTL 见下方）。
+    说明：结果按 (source_type, bill_type, profile) 进程内缓存 300 秒 —— 一次同步要处理
+    几万条记录，不能每条都查库；改完映射最多等 5 分钟，或重启引擎立即生效。
     """
-    key = (source_type, bill_type, profile)
+    key = (source_type, bill_type, profile, int(tenant_id or _PLATFORM_TENANT_ID))
     cached = _DB_RULE_CACHE.get(key)
     if cached is not None and (time.time() - cached[0]) < _DB_RULE_CACHE_TTL:
         return cached[1]
@@ -1073,39 +1380,42 @@ def load_db_mappings(bill_type: str,
             host=settings.DB_HOST, port=settings.DB_PORT, user=settings.DB_USER,
             password=settings.DB_PASSWORD, dbname=settings.DB_NAME, connect_timeout=5,
         )
-        cur = conn.cursor()
-        # `source_config_id = 0` 是**约定值**：表示"该同步平台通用"，不属于任何租户的配置
-        #（表里这列是 NOT NULL，所以不能用 NULL 表达）。通用记录服务所有租户。
-        # `profile` 是**映射方案**：默认 default（= 平台通用那套）。配置里选了别的方案就取那套；
-        # 该方案一条都没有时**回退 default**，保证"不选方案"与改造前行为完全一致。
-        cur.execute(
-            "SELECT source_field, source_label, target_field, transform_type "
-            "FROM sync_field_mapping "
-            "WHERE source_config_id = 0 AND bill_type = %s AND profile = %s "
-            "  AND deleted = 0 AND status = 1 "
-            "ORDER BY sort_order",
-            (bill_type, profile),
-        )
-        fetched = cur.fetchall()
-        if not fetched and profile != "default":
-            cur.execute(
-                "SELECT source_field, source_label, target_field, transform_type "
-                "FROM sync_field_mapping "
-                "WHERE source_config_id = 0 AND bill_type = %s AND profile = 'default' "
-                "  AND deleted = 0 AND status = 1 "
-                "ORDER BY sort_order",
-                (bill_type,),
-            )
-            fetched = cur.fetchall()
-        header, detail = [], []
-        for src, label, tgt, conv in fetched:
-            if not src or not tgt:
-                continue
-            # 导出时把明细字段的 source_label 写成「明细.<字段>」以作区分
-            (detail if str(label or "").startswith("明细.") else header).append(
-                (src, tgt, conv or "direct"))
-        cur.close()
-        conn.close()
+        try:
+            cur = conn.cursor()
+            v2 = _has_v2_columns(cur)
+            try:
+                fetched = _fetch_mapping_rows(cur, bill_type, profile, v2, tenant_id)
+            except Exception as e:                   # noqa: BLE001
+                # 兜底：迁移只跑了一半（列名有、值不对）或权限受限 —— 退回旧口径，
+                # 不能让同步整体失败。psycopg2 报错后事务已 aborted，必须 rollback 再重试。
+                undef = type(e).__name__ in ("UndefinedColumn", "ProgrammingError")
+                if not undef:
+                    raise
+                logger.warning("按 v2 口径读 sync_field_mapping 失败（{}），回退旧口径",
+                               str(e)[:120])
+                conn.rollback()
+                cur = conn.cursor()
+                v2 = False
+                fetched = _fetch_mapping_rows(cur, bill_type, profile, v2, tenant_id)
+
+            # 值字典（v2 新表；旧库/读失败时是空字典 → 只用 transform_type，行为与旧版一致）
+            value_maps = _load_value_maps(cur, source_type, tenant_id) if v2 else {}
+
+            header, detail = [], []
+            for row in fetched:
+                src, label, tgt, conv, scope = row[0], row[1], row[2], row[3], row[4]
+                tcfg = row[5] if len(row) > 5 else None
+                vcode = row[6] if len(row) > 6 else None
+                if not src or not tgt:
+                    continue
+                # 明细判定：v2 的 scope 优先；为空/不存在时回退「明细.」前缀
+                is_detail = (str(scope or "").strip().upper() == "DETAIL"
+                             or str(label or "").startswith(_DETAIL_LABEL_PREFIX))
+                expr = _compile_transform_expr(conv, _parse_jsonb(tcfg), vcode, value_maps)
+                (detail if is_detail else header).append((src, tgt, expr))
+            cur.close()
+        finally:
+            conn.close()
         if header or detail:
             result = {"header": header, "detail": detail}
     except Exception as e:                       # noqa: BLE001
@@ -1116,6 +1426,11 @@ def load_db_mappings(bill_type: str,
     return result
 
 
+def clear_mapping_cache() -> None:
+    """清空映射缓存（Java 侧发布映射后可调用，免等 300 秒 TTL）"""
+    _DB_RULE_CACHE.clear()
+
+
 def map_with_db_rules(record: Dict[str, Any],
                       rules: List[Tuple[str, str, str]],
                       target_table: str) -> Dict[str, Any]:
@@ -1124,7 +1439,10 @@ def map_with_db_rules(record: Dict[str, Any],
 
     Args:
         record:       源记录
-        rules:        [(源字段, 目标列, 转换), ...]
+        rules:        [(源字段, 目标列, 转换), ...]；转换可能是：
+                        · 纯函数名（旧映射 / 代码种子）—— 行为与改造前完全一致；
+                        · `名称:{参数}` —— transform_config（scale/format/trim…）；
+                        · `enum:{字典}` —— value_map_code 解析出的枚举值字典。
         target_table: 目标主表名（仅用于返回结构对齐）
     """
     data: Dict[str, Any] = {}
@@ -1135,12 +1453,15 @@ def map_with_db_rules(record: Dict[str, Any],
         # status 已由 translate_status() 翻成**目标表自己的码**：
         #   · 整型状态机（0/1/2…）再走 to_int 无害；
         #   · 字符串状态机（confirmed/posted/draft）走 to_int 会变成 None，
-        #     表现为“新同步的单据状态整列为空/默认值”。
+        #     表现为"新同步的单据状态整列为空/默认值"。
         # 因此这里对 status 原样落库，不再套转换函数。
         if src_field == "status" and tgt_col == "status":
             value = raw
         else:
-            value = transform_value(raw, conv)
+            name, params = parse_transform_expr(conv)
+            value = transform_value(raw, name)
+            # 参数加工（枚举字典 / 小数位 / 日期格式 / 去空白）——无参数时是空操作
+            value = _apply_transform_params(value, name, params, raw)
         if value is None:
             continue
         data[tgt_col] = alias_person_name(src_field, tgt_col, value)

@@ -23,6 +23,7 @@ from sqlalchemy import text
 from adapters.mapping import BILL_TYPE_TABLE_MAPPING
 from config import settings
 from core.db import get_session_factory
+from core.job_recorder import TRIGGER_API
 
 # 回滚清空的确认词：必须由调用方显式带上，防止"少传一个参数就把数据清了"
 PURGE_CONFIRM_WORD = "PURGE"
@@ -250,6 +251,10 @@ async def trigger_master_sync(request: web.Request) -> web.Response:
 
     与单据同步（/api/sync/trigger）分开：单据只带出"用到的"资料，
     这一步才把源系统的档案全量搬过来。
+
+    <p><b>运行元数据（V11.754.0）</b>：一次资料同步也登记一条 `sync_job`
+    （sync_type=master，trigger_type=api），job_id 形如 `master_<config>_<时刻>_<随机>`。
+    这样「同步历史」里那批 `master:<kind>` 行能按 job_id 归到同一次运行下。</p>
     """
     try:
         body = await request.json()
@@ -260,6 +265,12 @@ async def trigger_master_sync(request: web.Request) -> web.Response:
     if not config_id:
         return web.json_response({"success": False, "message": "缺少 config_id"}, status=400)
 
+    from core.db import get_config_by_id
+
+    config = await get_config_by_id(int(config_id))
+    if config is None:
+        return web.json_response({"success": False, "message": "同步配置不存在"}, status=404)
+
     # 与「更新」同一口径：并发作业会把事件循环卡死（见 orchestrator._SYNC_LOCK），
     # 派发前直接拒绝，别让页面提示"已启动"却什么也没跑。
     from core.orchestrator import TenantSyncOrchestrator, sync_busy
@@ -267,22 +278,49 @@ async def trigger_master_sync(request: web.Request) -> web.Response:
         return web.json_response(
             {"success": False, "message": "引擎正在执行其它同步作业，请稍后再试"})
 
+    from core.job_recorder import (finish_job, job_context, new_job_id,
+                                  start_job, stats_from_master)
+
     orchestrator = TenantSyncOrchestrator()
     kinds = body.get("kinds")
     incremental = bool(body.get("incremental"))
+    tenant_id = int(config["tenant_id"])
+    job_id = new_job_id(f"master_{int(config_id)}")
 
     async def _run_master_job() -> None:
         # 基础资料同步也走 task_begin/end：它不登记在 _JOBS 里，不标记的话
         # 空闲自动停机会把正在跑的它当成"引擎闲着"掐掉。
         task_begin()
-        try:
-            await orchestrator.sync_master(int(config_id), kinds,
-                                           trigger_type="manual",
-                                           incremental=incremental)
-        except Exception:                              # noqa: BLE001
-            logger.exception("基础资料同步失败")
-        finally:
-            task_end()
+        with job_context(job_id):
+            try:
+                await start_job(
+                    tenant_id=tenant_id, config_id=int(config_id), job_id=job_id,
+                    source_type=config.get("source_type"), sync_type="master",
+                    trigger_type=TRIGGER_API, bill_types=list(kinds) if kinds else [],
+                )
+            except Exception as e:                      # noqa: BLE001
+                logger.warning("登记同步运行失败（不影响同步）: {}", e)
+            result: Dict[str, Any] = {}
+            try:
+                result = await orchestrator.sync_master(int(config_id), kinds,
+                                                        trigger_type="manual",
+                                                        incremental=incremental)
+                if not result.get("success"):
+                    logger.warning("基础资料同步存在失败项: {}", result.get("failed"))
+            except Exception:                          # noqa: BLE001
+                logger.exception("基础资料同步失败")
+            finally:
+                try:
+                    failed = result.get("failed")
+                    await finish_job(
+                        tenant_id=tenant_id, job_id=job_id,
+                        status="success" if result.get("success") else "failed",
+                        stats=stats_from_master(result),
+                        error=(f"失败项: {failed}" if failed else None),
+                    )
+                except Exception as e:                  # noqa: BLE001
+                    logger.warning("写同步运行汇总失败（不影响同步）: {}", e)
+                task_end()
 
     # 异步模式（页面用）：基础资料整档要几分钟，不能让 HTTP 一直挂着。
     # 结果看「同步历史」里 `master:<kind>` 那些行。
@@ -291,20 +329,47 @@ async def trigger_master_sync(request: web.Request) -> web.Response:
         return web.json_response({
             "success": True,
             "async": True,
+            "jobId": job_id,
             "message": "基础资料同步已启动，可在「同步历史」查看结果",
         })
 
     # 同步模式（脚本/工具用）：保留原来的"等它跑完再返回"。
     task_begin()
-    try:
-        result = await orchestrator.sync_master(int(config_id), kinds,
-                                                trigger_type="manual",
-                                                incremental=incremental)
-    except Exception as e:                            # noqa: BLE001
-        logger.exception("基础资料同步失败")
-        return web.json_response({"success": False, "message": str(e)}, status=500)
-    finally:
-        task_end()
+    with job_context(job_id):
+        try:
+            await start_job(
+                tenant_id=tenant_id, config_id=int(config_id), job_id=job_id,
+                source_type=config.get("source_type"), sync_type="master",
+                trigger_type=TRIGGER_API, bill_types=list(kinds) if kinds else [],
+            )
+        except Exception as e:                          # noqa: BLE001
+            logger.warning("登记同步运行失败（不影响同步）: {}", e)
+        result = {}
+        try:
+            result = await orchestrator.sync_master(int(config_id), kinds,
+                                                    trigger_type="manual",
+                                                    incremental=incremental)
+        except Exception as e:                            # noqa: BLE001
+            logger.exception("基础资料同步失败")
+            try:
+                await finish_job(tenant_id=tenant_id, job_id=job_id,
+                                 status="failed", error=str(e))
+            except Exception:                             # noqa: BLE001
+                pass
+            return web.json_response({"success": False, "message": str(e)}, status=500)
+        finally:
+            try:
+                if result:
+                    failed = result.get("failed")
+                    await finish_job(
+                        tenant_id=tenant_id, job_id=job_id,
+                        status="success" if result.get("success") else "failed",
+                        stats=stats_from_master(result),
+                        error=(f"失败项: {failed}" if failed else None),
+                    )
+            except Exception as e:                        # noqa: BLE001
+                logger.warning("写同步运行汇总失败（不影响同步）: {}", e)
+            task_end()
 
     return web.json_response(result)
 
@@ -502,10 +567,18 @@ async def update_all_bill_types(request: web.Request) -> web.Response:
 
 async def _run_update_all_job(job: Dict[str, Any], config: Dict[str, Any],
                               config_id: int, bill_types: List[str]) -> None:
-    """「更新全部」后台执行：逐类型补漏 + 增量，最后基础资料增量。"""
+    """「更新全部」后台执行：逐类型补漏 + 增量，最后基础资料增量。
+
+    运行元数据：登记的 `sync_job` 的 total_steps = 单据类型数 + 1（末尾那步基础资料），
+    每跑完一类推进 finished_steps。
+    """
+    from core.job_recorder import (finish_job, job_context, start_job,
+                                  stats_from_master,
+                                  update_job_progress)
     from core.orchestrator import TenantSyncOrchestrator
     from core.repair import repair_status_from_records
 
+    tenant_id = int(config["tenant_id"])
     orchestrator = TenantSyncOrchestrator(
         page_size=settings.PAGE_SIZE,
         page_delay=settings.PAGE_DELAY,
@@ -513,110 +586,193 @@ async def _run_update_all_job(job: Dict[str, Any], config: Dict[str, Any],
         retry_delay=settings.RETRY_DELAY,
     )
     task_begin()
-    try:
-        for bt in bill_types:
-            job["currentBillType"] = bt
-            try:
-                # ① 本地补漏（不访问源系统）
-                repair = await asyncio.to_thread(
-                    repair_status_from_records,
-                    settings.db_url_sync,
-                    int(config["tenant_id"]),
-                    config_id,
-                    bt,
-                    False,
-                )
-                repair_info = (repair.get("results") or {}).get(bt, {})
-                # ② 增量拉新
-                result = await orchestrator.sync_config(
-                    config_id=config_id,
-                    sync_type="incremental",
-                    trigger_type="manual",
-                    bill_types=[bt],
-                )
-                job["progress"][bt] = {
-                    "repair": repair_info,
-                    "syncSuccess": result.get("success"),
-                }
-                logger.info("更新全部 [{}]: 补漏更新 {} 条；增量 {}", bt,
-                            repair_info.get("updated", 0), result.get("success"))
-            except Exception as e:                      # noqa: BLE001
-                # 单类失败不阻断其余类型
-                job["progress"][bt] = {"error": str(e)[:200]}
-                logger.exception("更新全部 [{}] 失败", bt)
+    with job_context(job["jobId"]):
+        try:
+            await start_job(
+                tenant_id=tenant_id, config_id=config_id, job_id=job["jobId"],
+                source_type=job.get("sourceType"), sync_type="update",
+                trigger_type=TRIGGER_API, bill_types=list(bill_types) + ["master"],
+            )
+        except Exception as e:                          # noqa: BLE001
+            logger.warning("登记同步运行失败（不影响同步）: {}", e)
 
-        # ③ 基础资料增量（最近 24h 成功过的项会自动跳过）
-        job["currentBillType"] = None
-        master = await orchestrator.sync_master(config_id, trigger_type="manual",
-                                                incremental=True)
-        job["master"] = {"success": master.get("success")}
-        # 单类失败不阻断其余类型，但整轮不能还报 success —— 否则前端无法区分
-        # 「全部成功」和「跑完了，但有几类失败」。
-        has_failure = any(
-            ("error" in info) or info.get("syncSuccess") is False
-            for info in job["progress"].values()
-        )
-        job["status"] = "partial" if has_failure else "success"
-    except Exception as e:                              # noqa: BLE001
-        logger.exception("更新全部失败")
-        job["status"] = "failed"
-        job["error"] = str(e)
-    finally:
-        job["finishedAt"] = datetime.now().isoformat(timespec="seconds")
-        task_end()
+        synced = failed_cnt = total_cnt = 0
+        finished_steps = 0
+        try:
+            for bt in bill_types:
+                job["currentBillType"] = bt
+                try:
+                    # ① 本地补漏（不访问源系统）
+                    repair = await asyncio.to_thread(
+                        repair_status_from_records,
+                        settings.db_url_sync,
+                        tenant_id,
+                        config_id,
+                        bt,
+                        False,
+                    )
+                    repair_info = (repair.get("results") or {}).get(bt, {})
+                    # ② 增量拉新
+                    result = await orchestrator.sync_config(
+                        config_id=config_id,
+                        sync_type="incremental",
+                        trigger_type="manual",
+                        bill_types=[bt],
+                    )
+                    job["progress"][bt] = {
+                        "repair": repair_info,
+                        "syncSuccess": result.get("success"),
+                    }
+                    # 累加计数供 sync_job 汇总（run 级 stats）
+                    for r in (result.get("results") or {}).values():
+                        total_cnt += int(r.get("total_records") or 0)
+                        synced += int(r.get("success_count") or 0)
+                        failed_cnt += (int(r.get("failed_count") or 0)
+                                       + int(r.get("biz_failed") or 0))
+                    logger.info("更新全部 [{}]: 补漏更新 {} 条；增量 {}", bt,
+                                repair_info.get("updated", 0), result.get("success"))
+                except Exception as e:                      # noqa: BLE001
+                    # 单类失败不阻断其余类型
+                    job["progress"][bt] = {"error": str(e)[:200]}
+                    logger.exception("更新全部 [{}] 失败", bt)
+                finished_steps += 1
+                try:
+                    await update_job_progress(
+                        tenant_id=tenant_id, job_id=job["jobId"],
+                        finished_steps=finished_steps,
+                        records={"records_synced": synced, "records_total": total_cnt},
+                    )
+                except Exception:                           # noqa: BLE001
+                    pass
+
+            # ③ 基础资料增量（最近 24h 成功过的项会自动跳过）
+            job["currentBillType"] = None
+            master = await orchestrator.sync_master(config_id, trigger_type="manual",
+                                                    incremental=True)
+            job["master"] = {"success": master.get("success")}
+            ms = stats_from_master(master)
+            total_cnt += ms["records_total"]
+            synced += ms["records_synced"]
+            failed_cnt += ms["records_failed"]
+            # 单类失败不阻断其余类型，但整轮不能还报 success —— 否则前端无法区分
+            # 「全部成功」和「跑完了，但有几类失败」。
+            has_failure = any(
+                ("error" in info) or info.get("syncSuccess") is False
+                for info in job["progress"].values()
+            )
+            job["status"] = "partial" if has_failure else "success"
+        except Exception as e:                              # noqa: BLE001
+            logger.exception("更新全部失败")
+            job["status"] = "failed"
+            job["error"] = str(e)
+        finally:
+            job["finishedAt"] = datetime.now().isoformat(timespec="seconds")
+            try:
+                await finish_job(
+                    tenant_id=tenant_id, job_id=job["jobId"],
+                    status="failed" if job["status"] == "failed" else job["status"],
+                    stats={"records_total": total_cnt, "records_synced": synced,
+                           "records_failed": failed_cnt},
+                    error=job.get("error"),
+                    finished_steps=finished_steps + 1,
+                )
+            except Exception as e:                          # noqa: BLE001
+                logger.warning("写同步运行汇总失败（不影响同步）: {}", e)
+            task_end()
 
 
 async def _run_update_job(job: Dict[str, Any], config: Dict[str, Any],
                           config_id: int, bill_type: str) -> None:
-    """「更新」的后台执行：① 本地补漏（sync_records 重放）② 增量拉新。"""
+    """「更新」的后台执行：① 本地补漏（sync_records 重放）② 增量拉新。
+
+    运行元数据：登记 `sync_job`（sync_type=update、trigger_type=api），
+    期间写出的 `sync_history`（含 master:* 台账）都带同一个 job_id。
+    """
+    from core.job_recorder import (finish_job, job_context, start_job,
+                                  stats_from_master, summarize_results)
     from core.orchestrator import TenantSyncOrchestrator
     from core.repair import repair_status_from_records
 
+    tenant_id = int(config["tenant_id"])
     task_begin()
-    job["currentBillType"] = bill_type
-    try:
-        # ① 本地补齐：不改源系统，只 UPDATE 不一致的 status；
-        #    走安全闸门，本地审核/审批改过的行不会被回退（见 core/repair.py）
-        repair = await asyncio.to_thread(
-            repair_status_from_records,
-            settings.db_url_sync,
-            int(config["tenant_id"]),
-            config_id,
-            bill_type,
-            False,
-        )
-        job["repair"] = (repair.get("results") or {}).get(bill_type, {})
-        logger.info("更新：本地补漏完成 [{}] {}", bill_type, job["repair"])
+    with job_context(job["jobId"]):
+        try:
+            await start_job(
+                tenant_id=tenant_id, config_id=config_id, job_id=job["jobId"],
+                source_type=job.get("sourceType"), sync_type="update",
+                trigger_type=TRIGGER_API, bill_types=[bill_type],
+            )
+        except Exception as e:                          # noqa: BLE001
+            logger.warning("登记同步运行失败（不影响同步）: {}", e)
 
-        # ② 增量拉新：只拉水位之后的新增/变更
-        orchestrator = TenantSyncOrchestrator(
-            page_size=settings.PAGE_SIZE,
-            page_delay=settings.PAGE_DELAY,
-            max_retries=settings.MAX_RETRIES,
-            retry_delay=settings.RETRY_DELAY,
-        )
-        result = await orchestrator.sync_config(
-            config_id=config_id,
-            sync_type="incremental",
-            trigger_type="manual",
-            bill_types=[bill_type],
-        )
-        job["result"] = result
-        job["status"] = "success" if result.get("success") else "partial"
-    except Exception as e:                              # noqa: BLE001
-        logger.exception("更新失败: bill_type={}", bill_type)
-        job["status"] = "failed"
-        job["error"] = str(e)
-    finally:
-        job["currentBillType"] = None
-        job["finishedAt"] = datetime.now().isoformat(timespec="seconds")
-        task_end()
+        job["currentBillType"] = bill_type
+        try:
+            # ① 本地补齐：不改源系统，只 UPDATE 不一致的 status；
+            #    走安全闸门，本地审核/审批改过的行不会被回退（见 core/repair.py）
+            repair = await asyncio.to_thread(
+                repair_status_from_records,
+                settings.db_url_sync,
+                tenant_id,
+                config_id,
+                bill_type,
+                False,
+            )
+            job["repair"] = (repair.get("results") or {}).get(bill_type, {})
+            logger.info("更新：本地补漏完成 [{}] {}", bill_type, job["repair"])
+
+            # ② 增量拉新：只拉水位之后的新增/变更
+            orchestrator = TenantSyncOrchestrator(
+                page_size=settings.PAGE_SIZE,
+                page_delay=settings.PAGE_DELAY,
+                max_retries=settings.MAX_RETRIES,
+                retry_delay=settings.RETRY_DELAY,
+            )
+            result = await orchestrator.sync_config(
+                config_id=config_id,
+                sync_type="incremental",
+                trigger_type="manual",
+                bill_types=[bill_type],
+            )
+            job["result"] = result
+            job["status"] = "success" if result.get("success") else "partial"
+        except Exception as e:                              # noqa: BLE001
+            logger.exception("更新失败: bill_type={}", bill_type)
+            job["status"] = "failed"
+            job["error"] = str(e)
+        finally:
+            job["currentBillType"] = None
+            job["finishedAt"] = datetime.now().isoformat(timespec="seconds")
+            try:
+                summary = summarize_results((job.get("result") or {}).get("results"))
+                stats = {**summary["stats"],
+                         **stats_from_master((job.get("result") or {}).get("master"))}
+                error_text = job.get("error") or summary["error"]
+                await finish_job(
+                    tenant_id=tenant_id, job_id=job["jobId"],
+                    status="failed" if job["status"] == "failed" else summary["status"],
+                    stats=stats, error=error_text,
+                )
+            except Exception as e:                          # noqa: BLE001
+                logger.warning("写同步运行汇总失败（不影响同步）: {}", e)
+            task_end()
 
 
 async def _run_job(job: Dict[str, Any], sync_type: str,
                    bill_types: list | None = None,
                    force: bool = False) -> None:
-    """后台执行一次同步"""
+    """后台执行一次同步
+
+    <p><b>运行元数据（V11.754.0）</b>：开始前把这次运行登记进 `sync_job`
+    （tenant_id / config_id / job_id / trigger_type=manual / 单据类型清单），
+    并在整个执行期间把 job_id 挂到 contextvar 上 —— 期间写出的每一行
+    `sync_history` 与死信都会带上它，从而「一次运行 → 多个步骤」可归组。
+    结束时按 success / partial / failed 写汇总。</p>
+
+    <p>登记失败一律只记日志：job 元数据是旁路观测，绝不能让它把同步挡住
+    （旧库没跑 V11.754 时 job_recorder 会自动降级）。</p>
+    """
+    from core.job_recorder import (finish_job, job_context, start_job,
+                                  summarize_results)
     from core.orchestrator import TenantSyncOrchestrator
 
     orchestrator = TenantSyncOrchestrator(
@@ -626,31 +782,66 @@ async def _run_job(job: Dict[str, Any], sync_type: str,
         retry_delay=settings.RETRY_DELAY,
     )
     task_begin()
-    try:
-        result = await orchestrator.sync_config(
-            config_id=job["configId"],
-            sync_type=sync_type,
-            trigger_type="manual",
-            bill_types=bill_types,
-            force=force,
-        )
-        job["result"] = result
-        if result.get("success"):
-            job["status"] = "success"
-        elif not result.get("results"):
-            # 压根没跑起来（配置停用/不存在/正被另一轮占用），不是"部分失败"
-            job["status"] = "skipped"
-        else:
-            job["status"] = "partial"
-    except Exception as e:
-        logger.exception("同步任务失败: jobId={}", job["jobId"])
-        job["status"] = "failed"
-        job["error"] = str(e)
-    finally:
-        job["finishedAt"] = datetime.now().isoformat(timespec="seconds")
-        # 清忙标记 + 刷新"最后一次结束时刻"（空闲自动停机据此计时，见 main.idle_autostop）。
-        # 用 time.monotonic 而不是 wall clock：系统时间被调整时不该让"空闲多久"算错。
-        task_end()
+    with job_context(job["jobId"]):
+        try:
+            await start_job(
+                tenant_id=int(job["tenantId"]),
+                config_id=int(job["configId"]),
+                job_id=job["jobId"],
+                source_type=job.get("sourceType"),
+                sync_type=sync_type,
+                trigger_type=TRIGGER_API,
+                bill_types=bill_types or job.get("billTypes") or [],
+            )
+        except Exception as e:                          # noqa: BLE001
+            logger.warning("登记同步运行失败（不影响同步）: {}", e)
+
+        try:
+            result = await orchestrator.sync_config(
+                config_id=job["configId"],
+                sync_type=sync_type,
+                trigger_type="manual",
+                bill_types=bill_types,
+                force=force,
+            )
+            job["result"] = result
+            if result.get("success"):
+                job["status"] = "success"
+            elif not result.get("results"):
+                # 压根没跑起来（配置停用/不存在/正被另一轮占用），不是"部分失败"
+                job["status"] = "skipped"
+            else:
+                job["status"] = "partial"
+        except Exception as e:
+            logger.exception("同步任务失败: jobId={}", job["jobId"])
+            job["status"] = "failed"
+            job["error"] = str(e)
+        finally:
+            job["finishedAt"] = datetime.now().isoformat(timespec="seconds")
+            # ── 收尾汇总 ──
+            # skipped（一件都没跑）按 cancelled 记：既不谎报成功，也不谎报失败。
+            try:
+                summary = summarize_results((job.get("result") or {}).get("results"))
+                status = summary["status"]
+                error_text = summary["error"]
+                if job["status"] == "skipped":
+                    status = "cancelled"
+                    error_text = (job.get("result") or {}).get("message") or "本次未执行同步"
+                elif job["status"] == "failed":
+                    status = "failed"
+                    error_text = job.get("error") or error_text
+                await finish_job(
+                    tenant_id=int(job["tenantId"]),
+                    job_id=job["jobId"],
+                    status=status,
+                    stats=summary["stats"],
+                    error=error_text,
+                )
+            except Exception as e:                      # noqa: BLE001
+                logger.warning("写同步运行汇总失败（不影响同步）: {}", e)
+            # 清忙标记 + 刷新"最后一次结束时刻"（空闲自动停机据此计时，见 main.idle_autostop）。
+            # 用 time.monotonic 而不是 wall clock：系统时间被调整时不该让"空闲多久"算错。
+            task_end()
 
 
 def task_begin() -> None:
