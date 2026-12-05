@@ -31,6 +31,9 @@ public class MyBatisPlusConfig {
         "sys_tenant",             // 租户表本身
         "sys_platform_setting",   // 平台级键值配置（无 tenant_id）
         "sys_professional_service", // 专业服务目录（平台资产，tenant_id=0）
+        // 套餐目录是平台资产（tenant_id=0），平台后台增删改查必须跨租户。
+        // 不忽略时平台会话（tenant_id=1）会把这条平台目录过滤掉，套餐管理页读空/改 0 行。
+        "sys_tenant_package",
         // 租户↔菜单授权表（系统 → 租户管理 → 模块授权，菜单 62004）：
         // ⚠️ 这张表的 `tenant_id` 是**数据归属**（「给哪个租户授了什么菜单」），不是「会话租户过滤条件」——
         // 平台侧必须跨租户读写它。不忽略时 `deleteByTenantId(2)` 会被注入 `AND tenant_id = 1`（会话租户）
