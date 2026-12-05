@@ -103,9 +103,21 @@ export interface PartnerAssessment {
   remark?: string
 }
 
+/**
+ * 分页入参统一转成后端规范 pageNum / pageSize。
+ * 页面内部仍用 page/size 维护分页状态，HTTP 边界只发规范字段。
+ */
+function toPageParams(params: Record<string, any> = {}) {
+  const { page, size, ...rest } = params
+  const result: Record<string, any> = { ...rest }
+  if (page !== undefined) result.pageNum = page
+  if (size !== undefined) result.pageSize = size
+  return result
+}
+
 export const partnerAdminApi = {
   partners(params: Record<string, any>) {
-    return request.get('/partner/admin/partners', params)
+    return request.get('/partner/admin/partners', toPageParams(params))
   },
   createPartner(data: Record<string, any>) {
     return request.post('/partner/admin/partners', data)
@@ -138,19 +150,19 @@ export const partnerAdminApi = {
     return request.put(`/partner/admin/referral-codes/${id}/status`, { status })
   },
   bindings(params: Record<string, any>) {
-    return request.get('/partner/admin/bindings', params)
+    return request.get('/partner/admin/bindings', toPageParams(params))
   },
   bindTenant(data: Record<string, any>) {
     return request.post('/partner/admin/bindings', data)
   },
   commissions(params: Record<string, any>) {
-    return request.get('/partner/admin/commissions', params)
+    return request.get('/partner/admin/commissions', toPageParams(params))
   },
   auditCommission(id: number, approved: boolean, remark?: string) {
     return request.post(`/partner/admin/commissions/${id}/audit`, { approved, remark })
   },
   settlements(params: Record<string, any>) {
-    return request.get('/partner/admin/settlements', params)
+    return request.get('/partner/admin/settlements', toPageParams(params))
   },
   createSettlement(data: Record<string, any>) {
     return request.post('/partner/admin/settlements', data)
@@ -162,7 +174,7 @@ export const partnerAdminApi = {
     return request.post(`/partner/admin/settlements/${id}/pay`)
   },
   assessments(params: Record<string, any>) {
-    return request.get('/partner/admin/assessments', params)
+    return request.get('/partner/admin/assessments', toPageParams(params))
   },
   saveAssessment(data: Record<string, any>) {
     return request.post('/partner/admin/assessments', data)

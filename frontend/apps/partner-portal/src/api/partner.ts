@@ -16,6 +16,15 @@ export interface PartnerProfile {
   email?: string
 }
 
+/** 分页入参统一转成后端规范 pageNum / pageSize（页面内部仍用 page/size 维护状态）。 */
+function toPageParams(params: Record<string, any> = {}) {
+  const { page, size, ...rest } = params
+  const result: Record<string, any> = { ...rest }
+  if (page !== undefined) result.pageNum = page
+  if (size !== undefined) result.pageSize = size
+  return result
+}
+
 export const partnerApi = {
   async login(username: string, password: string) {
     const res = await portalRequest.post<{ token: string; profile: PartnerProfile }>('/auth/login', {
@@ -36,16 +45,16 @@ export const partnerApi = {
     return portalRequest.get('/portal/dashboard')
   },
   tenants(params: Record<string, any>) {
-    return portalRequest.get('/portal/tenants', params)
+    return portalRequest.get('/portal/tenants', toPageParams(params))
   },
   commissions(params: Record<string, any>) {
-    return portalRequest.get('/portal/commissions', params)
+    return portalRequest.get('/portal/commissions', toPageParams(params))
   },
   settlements(params: Record<string, any>) {
-    return portalRequest.get('/portal/settlements', params)
+    return portalRequest.get('/portal/settlements', toPageParams(params))
   },
   assessments(params: Record<string, any>) {
-    return portalRequest.get('/portal/assessments', params)
+    return portalRequest.get('/portal/assessments', toPageParams(params))
   },
   materials() {
     return portalRequest.get('/portal/materials')

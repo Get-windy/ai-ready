@@ -46,9 +46,9 @@ public class PartnerPortalController {
     @GetMapping("/tenants")
     public Result<Map<String, Object>> tenants(
             @RequestParam(required = false) String keyword,
-            @RequestParam(defaultValue = "1") long page,
-            @RequestParam(defaultValue = "10") long size) {
-        return Result.ok(portalService.tenants(partnerId(), keyword, page, size));
+            @RequestParam(defaultValue = "1") Long pageNum,
+            @RequestParam(defaultValue = "10") Long pageSize) {
+        return Result.ok(portalService.tenants(partnerId(), keyword, pageNum, pageSize));
     }
 
     @Operation(summary = "佣金明细")
@@ -57,9 +57,9 @@ public class PartnerPortalController {
     public Result<Map<String, Object>> commissions(
             @RequestParam(required = false) Integer status,
             @RequestParam(required = false) String type,
-            @RequestParam(defaultValue = "1") long page,
-            @RequestParam(defaultValue = "10") long size) {
-        return Result.ok(portalService.commissions(partnerId(), status, type, page, size));
+            @RequestParam(defaultValue = "1") Long pageNum,
+            @RequestParam(defaultValue = "10") Long pageSize) {
+        return Result.ok(portalService.commissions(partnerId(), status, type, pageNum, pageSize));
     }
 
     @Operation(summary = "结算单")
@@ -67,18 +67,18 @@ public class PartnerPortalController {
     @GetMapping("/settlements")
     public Result<Map<String, Object>> settlements(
             @RequestParam(required = false) Integer status,
-            @RequestParam(defaultValue = "1") long page,
-            @RequestParam(defaultValue = "10") long size) {
-        return Result.ok(portalService.settlements(partnerId(), status, page, size));
+            @RequestParam(defaultValue = "1") Long pageNum,
+            @RequestParam(defaultValue = "10") Long pageSize) {
+        return Result.ok(portalService.settlements(partnerId(), status, pageNum, pageSize));
     }
 
     @Operation(summary = "考核结果")
     @SaCheckLogin
     @GetMapping("/assessments")
     public Result<Map<String, Object>> assessments(
-            @RequestParam(defaultValue = "1") long page,
-            @RequestParam(defaultValue = "10") long size) {
-        return Result.ok(portalService.assessments(partnerId(), page, size));
+            @RequestParam(defaultValue = "1") Long pageNum,
+            @RequestParam(defaultValue = "10") Long pageSize) {
+        return Result.ok(portalService.assessments(partnerId(), pageNum, pageSize));
     }
 
     @Operation(summary = "推广素材与专属链接")

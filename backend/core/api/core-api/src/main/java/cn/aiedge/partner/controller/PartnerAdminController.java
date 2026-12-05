@@ -55,9 +55,9 @@ public class PartnerAdminController {
     public Result<Page<Partner>> partners(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Integer status,
-            @RequestParam(defaultValue = "1") long page,
-            @RequestParam(defaultValue = "10") long size) {
-        return Result.ok(adminService.page(keyword, status, page, size));
+            @RequestParam(defaultValue = "1") Long pageNum,
+            @RequestParam(defaultValue = "10") Long pageSize) {
+        return Result.ok(adminService.page(keyword, status, pageNum, pageSize));
     }
 
     @Operation(summary = "新建伙伴（可同时创建负责人账号）")
@@ -152,9 +152,9 @@ public class PartnerAdminController {
     public Result<Map<String, Object>> bindings(
             @RequestParam(required = false) Long partnerId,
             @RequestParam(required = false) String tenantKeyword,
-            @RequestParam(defaultValue = "1") long page,
-            @RequestParam(defaultValue = "10") long size) {
-        return Result.ok(adminService.pageBindings(partnerId, tenantKeyword, page, size));
+            @RequestParam(defaultValue = "1") Long pageNum,
+            @RequestParam(defaultValue = "10") Long pageSize) {
+        return Result.ok(adminService.pageBindings(partnerId, tenantKeyword, pageNum, pageSize));
     }
 
     @Operation(summary = "手工绑定/改绑租户")
@@ -173,9 +173,9 @@ public class PartnerAdminController {
             @RequestParam(required = false) Long partnerId,
             @RequestParam(required = false) Integer status,
             @RequestParam(required = false) String type,
-            @RequestParam(defaultValue = "1") long page,
-            @RequestParam(defaultValue = "10") long size) {
-        return Result.ok(commissionService.page(partnerId, status, type, page, size));
+            @RequestParam(defaultValue = "1") Long pageNum,
+            @RequestParam(defaultValue = "10") Long pageSize) {
+        return Result.ok(commissionService.page(partnerId, status, type, pageNum, pageSize));
     }
 
     @Operation(summary = "佣金审核")
@@ -197,9 +197,9 @@ public class PartnerAdminController {
     public Result<Page<PartnerSettlement>> settlements(
             @RequestParam(required = false) Long partnerId,
             @RequestParam(required = false) Integer status,
-            @RequestParam(defaultValue = "1") long page,
-            @RequestParam(defaultValue = "10") long size) {
-        return Result.ok(settlementService.page(partnerId, status, page, size));
+            @RequestParam(defaultValue = "1") Long pageNum,
+            @RequestParam(defaultValue = "10") Long pageSize) {
+        return Result.ok(settlementService.page(partnerId, status, pageNum, pageSize));
     }
 
     @Operation(summary = "生成结算单")
@@ -238,9 +238,9 @@ public class PartnerAdminController {
     public Result<Page<PartnerAssessment>> assessments(
             @RequestParam(required = false) Long partnerId,
             @RequestParam(required = false) String period,
-            @RequestParam(defaultValue = "1") long page,
-            @RequestParam(defaultValue = "10") long size) {
-        return Result.ok(assessmentService.page(partnerId, period, page, size));
+            @RequestParam(defaultValue = "1") Long pageNum,
+            @RequestParam(defaultValue = "10") Long pageSize) {
+        return Result.ok(assessmentService.page(partnerId, period, pageNum, pageSize));
     }
 
     @Operation(summary = "新建/更新考核目标并重算")
