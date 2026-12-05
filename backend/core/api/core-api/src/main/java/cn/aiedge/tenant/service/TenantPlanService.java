@@ -59,11 +59,8 @@ public class TenantPlanService {
     public Map<String, Object> overview(Long tenantId) {
         SysTenant tenant = requireTenant(tenantId);
         String level = tenant.getLevel();
-        List<SysTenantPackage> packages = packageMapper.selectList(
-                new LambdaQueryWrapper<SysTenantPackage>()
-                        .eq(SysTenantPackage::getDeleted, 0)
-                        .eq(SysTenantPackage::getStatus, 1)
-                        .orderByAsc(SysTenantPackage::getSortOrder));
+        // 套餐目录是平台资产（tenant_id=0），必须忽略租户插件；否则租户会话查不到
+        List<SysTenantPackage> packages = packageMapper.selectActiveIgnoreTenant();
         SysTenantPackage current = packages.stream()
                 .filter(p -> p.getPackageCode() != null && p.getPackageCode().equalsIgnoreCase(level))
                 .findFirst().orElse(null);
@@ -103,12 +100,8 @@ public class TenantPlanService {
         if (Long.valueOf(1L).equals(tenantId)) {
             throw BusinessException.badRequest("平台租户无需购买档位");
         }
-        SysTenantPackage pkg = packageMapper.selectOne(
-                new LambdaQueryWrapper<SysTenantPackage>()
-                        .eq(SysTenantPackage::getPackageCode, packageCode)
-                        .eq(SysTenantPackage::getDeleted, 0)
-                        .eq(SysTenantPackage::getStatus, 1));
-        if (pkg == null) {
+        SysTenantPackage pkg = packageMapper.selectByCodeIgnoreTenant(packageCode);
+        if (pkg == null || pkg.getStatus() == null || pkg.getStatus() != 1) {
             throw BusinessException.notFound("套餐不存在或已停用：" + packageCode);
         }
         String mode = payMode == null ? "OFFLINE" : payMode.trim().toUpperCase();
@@ -269,10 +262,7 @@ public class TenantPlanService {
     }
 
     private void activate(TenantPlanOrder order, Long operatorId) {
-        SysTenantPackage pkg = packageMapper.selectOne(
-                new LambdaQueryWrapper<SysTenantPackage>()
-                        .eq(SysTenantPackage::getPackageCode, order.getToLevel())
-                        .eq(SysTenantPackage::getDeleted, 0));
+        SysTenantPackage pkg = packageMapper.selectByCodeIgnoreTenant(order.getToLevel());
         if (pkg == null) {
             throw BusinessException.notFound("套餐不存在：" + order.getToLevel());
         }
