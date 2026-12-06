@@ -280,6 +280,9 @@ services:
       SYNC_ALERT_CHECK_INTERVAL_MINUTES: ${SYNC_ALERT_CHECK_INTERVAL_MINUTES:-15}
       # 租户 cron 的业务时区（容器默认 UTC）
       SCHEDULE_TIMEZONE: ${SCHEDULE_TIMEZONE:-Asia/Shanghai}
+      # 详情接口并发。单次详情是同步的主要耗时点：8→12 为保守提速；
+      # 若源站出现 429/超时，可在 .env 下调回 8，无需改代码。
+      DETAIL_CONCURRENCY: ${DETAIL_CONCURRENCY:-12}
       # sync_records 原始报文掩码：off / secrets / pii
       SYNC_RECORD_MASK_MODE: ${SYNC_RECORD_MASK_MODE:-secrets}
       DB_HOST: postgres

@@ -925,7 +925,7 @@ class SyncPipeline:
         # 原先是一条一条 `await`，每单约 0.66 秒纯等网络。905 会计凭证有 20.9 万条，
         # 实测 4.65 小时才跑 2.5 万条（11.9%）⇒ 全量要 39 小时，用户会以为"卡死了"。
         # 这里用信号量限并发（默认 8，可用环境变量调），既快又不会把源站打满。
-        concurrency = int(os.environ.get("DETAIL_CONCURRENCY", "8"))
+        concurrency = int(os.environ.get("DETAIL_CONCURRENCY", "12"))
         sem = asyncio.Semaphore(max(1, concurrency))
         done = {"n": 0}
 
