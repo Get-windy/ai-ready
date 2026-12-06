@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
@@ -24,6 +24,7 @@ from core.dead_letter import (
     due_dead_letters,
     mark_attempted,
     new_dead_letters_since,
+    rollback_attempted,
 )
 from core.job_recorder import (TRIGGER_CRON, finish_job, job_context,
                                new_job_id, start_job, stats_from_master,
@@ -32,6 +33,14 @@ from core.orchestrator import TenantSyncOrchestrator
 
 # 每个配置的作业 id 前缀
 _JOB_PREFIX = "cfg_"
+
+# 死信重投：单轮最多派发多少组 (config_id, bill_type)。
+# 为什么要限：一轮把几十个组同时打到同一个源站等于自造限流/封号风险；
+# 超出的组**不标记**、自然留到下一轮（间隔 DEAD_LETTER_RETRY_INTERVAL_MINUTES 分钟）。
+MAX_GROUPS_PER_RUN = 10
+
+# 组间礼貌间隔（秒）：给源站喘息，避免连续请求触发限流。
+_GROUP_DISPATCH_GAP_SECONDS = 0.2
 
 
 class SyncScheduler:
@@ -415,12 +424,33 @@ class SyncScheduler:
 
     async def _retry_dead_letters(self) -> None:
         """
-        扫描到期的死信并重新触发其所属配置的同步。
+        扫描到期的死信，按 **(config_id, bill_type)** 分组精准重投。
 
-        设计取舍：**不逐条精确重投单张单据** —— 源适配器没有「按单号拉取」的通用契约，
-        逐条重投得为每个平台各写一套。改为重新触发该配置的增量同步：增量窗口会覆盖
-        失败的记录；重投后若仍失败，`record_failure` 会把 attempts 累加，
-        达到 `DEAD_LETTER_MAX_ATTEMPTS` 自动转 dead 并告警。
+        <p><b>精准到单据类型（本轮改造）</b>：旧实现按 config_id 去重，然后触发整个配置的
+        增量同步 —— 一件「收款单」失败会把该配置的 28 类单据全重跑一遍，既打源站接口，
+        又把本已正常的类型重新拉一遍。现在改为按 (config_id, bill_type) 分组，
+        每组只触发 `bill_types=[该类型]` 的增量同步（trigger_type=retry）。</p>
+
+        <p><b>单条重放仍未实现</b>：源适配器没有「按单号拉取单张单据」的通用契约
+        （各平台接口形态不同，逐条重放得为每个平台各写一套），所以这里做到的是
+        「按单据类型精准重投」—— 粒度是一类单据，不是一张单据。切勿把本方法
+        当成单条重放使用。</p>
+
+        <p><b>每轮上限</b> `MAX_GROUPS_PER_RUN`：一轮最多派发 10 组，避免一次把源站打爆；
+        超出的组**不标记**，下一轮（间隔
+        `DEAD_LETTER_RETRY_INTERVAL_MINUTES` 分钟）继续。</p>
+
+        <p><b>标记策略</b>：
+        <ul>
+          <li>配置正在跑（`self._running`）→ 跳过且**不标记**，下一轮再试，
+              而不是像旧实现那样先全局 mark_attempted 再跳过（等于白等一个退避窗口）；</li>
+          <li>派发成功后 → 对该组的死信 id 调 `mark_attempted`（推后一个退避窗口）；</li>
+          <li>派发抛异常 → 调 `rollback_attempted` 把 `next_retry_at` 拉回当前，
+              下一轮立刻重试（attempts 不扣减，由 record_failure 维护，
+              只有真正再失败才会累加并最终转 dead 告警）。</li>
+        </ul></p>
+
+        <p>无论有无派发，最后都跑 `_alert_new_dead()`（行为保留）。</p>
         """
         try:
             pending = await due_dead_letters()
@@ -428,23 +458,75 @@ class SyncScheduler:
             logger.error("读取待重投死信失败: {}", e)
             return
 
-        if pending:
-            # 同一配置只重跑一次，不必按死信条数跑 N 次
-            config_ids = sorted({int(r["config_id"]) for r in pending if r.get("config_id")})
-            await mark_attempted([int(r["id"]) for r in pending])
-            logger.info("死信重投：待处理 {} 条，涉及 {} 个配置", len(pending), len(config_ids))
-            for config_id in config_ids:
-                if config_id in self._running:
-                    logger.info("配置 {} 正在同步，本轮死信重投跳过", config_id)
-                    continue
+        # ── 按 (config_id, bill_type) 分组；无 config_id 或 bill_type 的行无从精准重投 ──
+        groups: Dict[Tuple[int, str], List[int]] = {}
+        ungroupable = 0
+        for row in pending:
+            config_id = row.get("config_id")
+            bill_type = (row.get("bill_type") or "").strip()
+            if not config_id or not bill_type:
+                ungroupable += 1
+                continue
+            groups.setdefault((int(config_id), bill_type), []).append(int(row["id"]))
+
+        if ungroupable:
+            logger.warning(
+                "死信重投：{} 条记录缺少 config_id/bill_type，无法按类型重投（保持 pending 等人工处理）",
+                ungroupable,
+            )
+
+        total_groups = len(groups)
+        # 只取前 MAX_GROUPS_PER_RUN 组；其余留到下一轮（不标记）
+        batch = list(groups.items())[:MAX_GROUPS_PER_RUN]
+        dispatched = 0
+        skipped_running = 0
+
+        for (config_id, bill_type), ids in batch:
+            # 同一 config 在跑 → 本轮不派发、不标记，下一轮自然再被扫到
+            if config_id in self._running:
+                skipped_running += 1
+                logger.info(
+                    "配置 {} 正在同步，本轮跳过死信重投：billType={} 条数={}",
+                    config_id, bill_type, len(ids),
+                )
+                continue
+
+            try:
+                await self._orchestrator.sync_config(
+                    config_id=config_id,
+                    sync_type="incremental",
+                    trigger_type="retry",
+                    bill_types=[bill_type],
+                )
+            except Exception as e:
+                # 派发本身失败（没跑起来）→ 回滚时间闸门，下一轮立即重试
+                logger.error(
+                    "死信重投派发失败 configId={} billType={} 条数={}: {}",
+                    config_id, bill_type, len(ids), e,
+                )
                 try:
-                    await self._orchestrator.sync_config(
-                        config_id=config_id,
-                        sync_type="incremental",
-                        trigger_type="cron",
-                    )
-                except Exception as e:
-                    logger.error("死信重投执行失败 configId={}: {}", config_id, e)
+                    await rollback_attempted(ids)
+                except Exception as e2:                      # noqa: BLE001
+                    logger.error("回滚死信重投标记失败（下一轮将延后）: {}", e2)
+                continue
+
+            # 只有真正派发出去才标记；标记失败不影响下一组继续跑
+            try:
+                await mark_attempted(ids)
+            except Exception as e:                           # noqa: BLE001
+                logger.error(
+                    "标记死信已重投失败 configId={} billType={}: {}",
+                    config_id, bill_type, e,
+                )
+            dispatched += 1
+
+            # 礼貌间隔：组间给源站喘息，避免被限流
+            await asyncio.sleep(_GROUP_DISPATCH_GAP_SECONDS)
+
+        logger.info(
+            "死信重投：本轮 groups={} dispatched={} skipped-running={} skipped-limit={}",
+            total_groups, dispatched, skipped_running, max(0, total_groups - len(batch)),
+        )
 
         await self._alert_new_dead()
 

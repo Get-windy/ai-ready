@@ -7,7 +7,8 @@
 
 现在的行为：
 - 任何一次「重试耗尽」都落一条 `sync_dead_letter`（同一条失败累加 attempts，不刷屏）；
-- 调度器周期扫描到期死信，重新触发其所属配置的增量同步；
+- 调度器周期扫描到期死信，按 **(config_id, bill_type)** 分组，每组只重投该配置的
+  **这一种单据类型**（增量、trigger_type=retry），不再把整个配置的所有单据类型重跑一遍；
 - 累计失败达到 `DEAD_LETTER_MAX_ATTEMPTS` 标记为 `dead` 并告警
   （webhook 未配置时只写日志，不静默丢弃）。
 
@@ -195,6 +196,33 @@ async def mark_attempted(ids: List[int]) -> None:
         await session.execute(
             sql, {"ids": ids, "delay": int(settings.DEAD_LETTER_BACKOFF_MINUTES)}
         )
+        await session.commit()
+
+
+async def rollback_attempted(ids: List[int]) -> None:
+    """
+    回滚「已重投一次」的标记（派发**抛异常**时用）。
+
+    `mark_attempted` 把 `next_retry_at` 推后了一个退避窗口；如果这次派发压根没跑起来
+    （orchestrator 抛异常、引擎锁被占用等），不该让这条死信白等一个窗口 ——
+    把 `next_retry_at` 拉回当前时间，下一轮扫描立刻能再试。
+
+    说明：不做 attempts 扣减 —— attempts 由 `record_failure` 维护，
+    这里只是把「时间闸门」打开，避免出现 attempts 与重投次数对不上的假象。
+    """
+    if not ids:
+        return
+    sql = text(
+        """
+        UPDATE sync_dead_letter
+        SET status = 'pending',
+            next_retry_at = now()
+        WHERE id = ANY(:ids)
+        """
+    )
+    factory = get_session_factory()
+    async with factory() as session:
+        await session.execute(sql, {"ids": ids})
         await session.commit()
 
 
