@@ -2583,25 +2583,66 @@ async def run_master_sync(client, db_dsn: str, tenant_id: int,
 
     Returns:
         {kind: 结果描述}
+
+    Raises:
+        RuntimeError: 上一轮资料同步的工作线程还没收尾（见 core/master_executor.py ⑥）。
+
+    <p><b>线程模型（2026-10-29 事故的修法）</b>：除了 `kinds=["image"]` 这一条，
+    整段资料同步都在**一个工作线程的私有事件循环**里执行（`core/master_executor.py`），
+    主事件循环只 await 它 —— 资料量上万条时，阻塞写库只拖慢那个线程，
+    `/health` 与页面请求照常调度。</p>
+
+    <p>⚠️ 因此本函数**只能在主事件循环里调用**（它要用 `asyncio.sleep` 轮询线程结果），
+    内部不能再被别的线程 invoke。图片项例外：`_localize_master_images` 用的是
+    SQLAlchemy async 会话（绑定主循环的引擎），**必须留在主循环**跑 —— 见下方 image 分支。</p>
     """
-    import os
+    from core.master_executor import run_in_worker
+
+    kinds = kinds or MASTER_ORDER
+
+    # ⚠️ 只有一个 kind 且是 image 时**不能进线程**：图片本地化走 asyncpg/SQLAlchemy，
+    #    而 `core.db` 的 async 引擎绑定主循环，跨 loop 使用会直接崩。
+    #    这条路径（同步历史里「同步此项 → 商品图片」）保持原样，在主循环里跑。
+    if [k for k in kinds if k in SOURCES] == ["image"]:
+        return await _run_master_sync_inline(client, db_dsn, tenant_id, kinds, phase,
+                                            history_ctx, incremental)
+
+    # 其余情况整体进工作线程：那里的 psycopg2 连接、日志、台账全按线程私有处理
+    return await run_in_worker(
+        lambda: _run_master_sync_inline(client, db_dsn, tenant_id, kinds, phase,
+                                        history_ctx, incremental),
+        label=f"tenant={tenant_id}",
+    )
+
+
+async def _run_master_sync_inline(client, db_dsn: str, tenant_id: int,
+                                  kinds: List[str],
+                                  phase: Optional[str],
+                                  history_ctx: Optional[Dict[str, Any]],
+                                  incremental: bool) -> Dict[str, str]:
+    """
+    资料同步的**主体**（真正干活的那一层）。
+
+    <p>**必须**在 `core/master_executor.run_in_worker` 的工作线程里被 await ——
+    本函数自己开/关 psycopg2 连接，那条连接只在调用它的那个线程里用，
+    与主事件循环无关（这正是"写库不再卡住事件循环"的实现方式）。</p>
+
+    <p>唯一例外是 `kinds=["image"]`：它不做 SQL 只做图片下载 + SQLAlchemy 写，
+    由 `run_master_sync` 在主循环里直接 await（见那里的说明）。</p>
+    """
     import psycopg2
 
     from core.db import phase_allows_master_absolute_write
+    from core.master_executor import configure_session
 
     absolute_write_allowed = phase_allows_master_absolute_write(phase)
     explicit_kinds = bool(kinds)
-    kinds = kinds or MASTER_ORDER
     results: Dict[str, str] = {}
     conn = psycopg2.connect(db_dsn)
     cur = conn.cursor()
-    # 这里的 SQL 是**阻塞式** psycopg2，直接跑在事件循环线程上：一旦撞上行锁，
-    # 整个引擎（含 /health）都会失去响应（2026-10-29 实报：所有 HTTP 请求 30s 超时）。
-    # 给锁等待设上限 —— 宁可这一条失败回滚，也不要无限期卡住事件循环。
-    try:
-        cur.execute("SET lock_timeout = '10s'")
-    except Exception as e:                              # noqa: BLE001
-        logger.warning("设置 lock_timeout 失败（继续执行）: {}", str(e)[:100])
+    # 阻塞式 psycopg2 的语句都跑在**工作线程**上，但仍要给等待设上限：
+    # 撞上行锁时不能让这个线程一直霸着（详情见 core/master_executor.configure_session）。
+    configure_session(cur, conn)
     ctx: Dict[str, Any] = dict(history_ctx) if history_ctx else {}
     if ctx:
         ctx.setdefault("tenant_id", tenant_id)

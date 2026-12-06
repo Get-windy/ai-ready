@@ -355,7 +355,7 @@ class TenantSyncOrchestrator:
 
         from adapters.sources import create_source
         from config import settings
-        from core.master_sync import MASTER_SYNC_TABLES, run_master_sync
+        from core.master_sync import MASTER_SYNC_TABLES
 
         tenant_id = int(config["tenant_id"])
         source = create_source(
@@ -386,10 +386,20 @@ class TenantSyncOrchestrator:
                 # 资料项也按该配置选的映射方案读已发布映射（default = 平台通用）
                 "mapping_profile": config.get("mapping_profile") or "default",
             }
-            results = await run_master_sync(client, settings.db_url_sync, tenant_id, kinds,
-                                            phase=config.get("phase"),
-                                            history_ctx=master_history_ctx,
-                                            incremental=incremental)
+            results = await self._run_master_stage(
+                client=client,
+                source_type=config["source_type"],
+                source_username=config["source_username"] or "",
+                source_password=config["source_password"] or "",
+                base_url=config["base_url"] or None,
+                tenant_id=tenant_id,
+                config_id=config_id,
+                kinds=kinds,
+                phase=config.get("phase"),
+                history_ctx=master_history_ctx,
+                incremental=incremental,
+                db_dsn=settings.db_url_sync,
+            )
             # 基础资料也是批量写入（run_master_sync 内部多次 commit），统计会陈旧；
             # 按本次**真的写过**的表刷新一次（跳过"跳过"=被权威方闸门拦下、没写）。
             master_tables: set = set()
@@ -415,6 +425,83 @@ class TenantSyncOrchestrator:
             }
         finally:
             await source.close()
+
+    async def _run_master_stage(
+        self,
+        *,
+        client,
+        source_type: str,
+        source_username: str,
+        source_password: str,
+        base_url: Optional[str],
+        tenant_id: int,
+        config_id: int,
+        kinds: Optional[List[str]],
+        phase: Optional[str],
+        history_ctx: Dict[str, Any],
+        incremental: bool,
+        db_dsn: str,
+    ) -> Dict[str, str]:
+        """
+        跑一次**资料阶段**（`core.master_sync.run_master_sync` 在工作线程里执行）。
+
+        ⚠️ **为什么不能直接把主循环的 `client` 递进去**（2026-10-29 事故的修法）：
+
+        资料同步的写库是阻塞 psycopg2 —— 直接在事件循环线程上跑，几万条商品/条码会把
+        事件循环整段卡死，`/health` 与页面全部请求超时。现在整段搬到工作线程的**私有
+        事件循环**里（见 core/master_executor.py），而 psycopg2 连接与 HTTP client
+        **都必须在该线程内新建**：
+
+          · psycopg2 连接不能跨线程使用（`run_master_sync` 自己按 db_dsn 建连接，OK）；
+          · `QLAPIClient` 的令牌桶 `RateLimiter`、`QLAuthManager._login_lock` 都是
+            `asyncio.Lock()`，绑定**创建它时的事件循环** ⇒ 主循环里的 client 拿到工作
+            线程的循环里用会抛 "is bound to a different event loop"。
+
+        所以这里只用配置里的**标量参数**在工作线程内重建 source + 登录；
+        主循环那份 `source` 保持不动（它的 `finally` 里照常 close），
+        两边各自一个会话，**不会**互相踢下线 —— ql361 的「后登录踢前登录」只发生在
+        用**同一账号重新登录**时，而这里只是各自持有自己的 tok/sign。
+
+        唯一例外是 `kinds=["image"]`（同步历史里「同步此项 → 商品图片」）：
+        它走 SQLAlchemy async 会话、绑定主循环的引擎，**不能进线程**，
+        直接在主循环里用主循环的 client 跑。
+        """
+        from core.master_sync import run_master_sync
+
+        only_image = bool(kinds) and [str(k) for k in kinds] == ["image"]
+        if only_image:
+            return await run_master_sync(client, db_dsn, tenant_id, kinds,
+                                         phase=phase, history_ctx=history_ctx,
+                                         incremental=incremental)
+
+        from adapters.sources import create_source
+        from core.master_executor import run_in_worker
+
+        async def _in_thread() -> Dict[str, str]:
+            """工作线程内：新建 source（含自己的 client）→ 登录 → 跑资料同步。"""
+            worker_source = create_source(
+                source_type,
+                username=source_username,
+                password=source_password,
+                base_url=base_url,
+                bill_types=None,
+            )
+            try:
+                await worker_source.authenticate()
+                worker_client = getattr(worker_source, "client", None)
+                if worker_client is None:
+                    raise RuntimeError("该数据源未实现基础资料同步")
+                return await run_master_sync(worker_client, db_dsn, tenant_id, kinds,
+                                             phase=phase, history_ctx=history_ctx,
+                                             incremental=incremental)
+            finally:
+                # 工作线程内的 HTTP 会话必须在**它自己的循环**里关，不能丢给主循环
+                try:
+                    await worker_source.close()
+                except Exception as e:                  # noqa: BLE001
+                    logger.warning("关闭资料同步工作线程的数据源失败: {}", str(e)[:160])
+
+        return await run_in_worker(_in_thread, label=f"tenant={tenant_id} config={config_id}")
 
     # ==================== 内部实现 ====================
 
