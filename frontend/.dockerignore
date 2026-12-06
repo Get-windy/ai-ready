@@ -12,19 +12,34 @@ dist
 .playwright
 coverage
 
+# Electron 打包产物（print-client 的离线安装包，单个 .exe 就近 100MB、
+# win-unpacked 里还有整份解包目录）。本镜像是 web 端 nginx，用不到；容器内
+# `pnpm install --ignore-scripts` 也不会重新生成它。
+**/release
+**/release/**
+**/win-unpacked
+**/win-unpacked/**
+
 # 测试与报告产物
 test-results
 playwright-report
 tool-results
 
-# Electron 桌面端的发布产物（约 400MB：exe/asar/chromium dll）。
-# Web 镜像只构建各前端 App 的静态资源，完全用不到这些安装包；
-# 不排除会把构建上下文从几 MB 撑到 400MB+（实测 transfer 413MB 且持续增长）。
-**/release
+# AI 助手工作目录（.atcode 会随会话落在仓库各处，含工作流 JSON 与截图）
+.atcode
+**/.atcode
 
-# 排查用截图/扫描结果（非构建输入）
+# 端到端测试截图与页面扫描截图：数十张 PNG，只供人工核对 UI，构建不读
+# （vite 只从 <app>/public 与 src 里的显式 import 取资源；public 已确认只有 34KB）
 **/screenshots
+**/screenshots/**
 **/scan-results
+**/scan-results/**
+
+# 仓库根/子目录里遗留的调试截图（曾由工具直接写到 frontend 下）
+*.png
+*.jpg
+*.jpeg
 
 # 本地日志与临时文件
 *.log
@@ -39,3 +54,17 @@ _probe_targets.json
 .vscode
 .git
 .gitignore
+
+# 压缩包与录屏（误提交的素材，构建不需要）
+**/*.zip
+**/*.7z
+**/*.rar
+**/*.tar
+**/*.tar.gz
+**/*.tgz
+**/*.mp4
+**/*.mov
+
+# 说明：**不要**排除 apps/*/public 与 src/assets —— vite 会把它们打包进 dist，
+# 排掉就是线上缺图。上面按「构建不读取的产物 / 人工核对用的截图 / 打包件」三类
+# 精确排除，业务源码与 public 资源一律保留。
