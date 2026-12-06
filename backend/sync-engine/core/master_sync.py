@@ -761,8 +761,89 @@ async def _sync_simple(client, cur, conn, kind: str, tenant_id: int) -> str:
     if kind == "customer":
         _bridge_crm_customers(cur, tenant_id)
 
+    # 客户等级的「级别默认价」还要落 `erp_customer_grade_discount` ——
+    # 「商品价格管理 → 客户级别折扣设置」这个 tab 读的就是它（不是 biz_customer_grade）。
+    discount_msg = ""
+    if kind == "grade":
+        dok, dfail = _sync_customer_grade_discount(cur, conn, rows, tenant_id)
+        discount_msg = f"；级别折扣写入 {dok} / 失败 {dfail}"
+
     conn.commit()
-    return f"{kind:10} {table:22} 源 {len(rows):5} → 写入 {ok:5} / 跳过 {skip} / 失败 {fail}"
+    return (f"{kind:10} {table:22} 源 {len(rows):5} → 写入 {ok:5} / 跳过 {skip} / "
+            f"失败 {fail}{discount_msg}")
+
+
+def _sync_customer_grade_discount(cur, conn, rows: List[Dict[str, Any]],
+                                  tenant_id: int) -> Tuple[int, int]:
+    """
+    客户等级默认价 → `erp_customer_grade_discount`。
+
+    <p>客户等级接口每行带 `defaultprice`，形如 `外围餐饮店*1.00` / `零售价*1.00`：
+    前半是**基础价类型**（8 个价格等级名、零售价、批发价、最低售价），
+    后半是计算符与计算数。商品价格管理页的「客户级别折扣设置」直接读这张表，
+    不写它的话该子标签就是空的（2026-12-06 实报）。</p>
+    """
+    cols = _coltypes(cur, "erp_customer_grade_discount")
+    if not cols:
+        return 0, 0
+    ok = fail = 0
+    for row in rows:
+        name = str(row.get("fullname") or row.get("dtypefullname") or "").strip()
+        dp = str(row.get("defaultprice") or "").strip()
+        if not name or not dp:
+            continue
+        m = re.match(r"^(.*?)([+\-*/])\s*(\d+(?:\.\d+)?)$", dp)
+        if not m:
+            continue
+        base, op, value = m.group(1).strip(), m.group(2), float(m.group(3))
+        if not base:
+            continue
+        gid = None
+        try:
+            cur.execute(
+                "SELECT id FROM biz_customer_grade WHERE tenant_id = %s AND grade_code = %s LIMIT 1",
+                (tenant_id, str(row.get("dealertypeid") or "")))
+            g = cur.fetchone()
+            if g:
+                gid = g[0]
+        except Exception:                               # noqa: BLE001
+            conn.rollback()
+        data: Dict[str, Any] = {
+            "tenant_id": tenant_id,
+            "grade_id": gid,
+            "grade_name": name,
+            "base_price_type": base,
+            "calc_operator": op,
+            "calc_value": value,
+            "preview_text": f"客户级别【{name}】的订货价格={dp}",
+            "status": 1,
+            "deleted": 0,
+        }
+        data = {k: v for k, v in data.items() if k in cols and v is not None}
+        try:
+            cur.execute(
+                "SELECT id FROM erp_customer_grade_discount WHERE tenant_id = %s "
+                "AND grade_name = %s AND deleted = 0 LIMIT 1", (tenant_id, name))
+            found = cur.fetchone()
+            if found:
+                sets = ", ".join(f"{k} = %s" for k in data)
+                cur.execute(f"UPDATE erp_customer_grade_discount SET {sets} WHERE id = %s",
+                            list(data.values()) + [found[0]])
+            else:
+                if "id" in cols:
+                    data["id"] = next_id()
+                ks = list(data)
+                cur.execute(
+                    f"INSERT INTO erp_customer_grade_discount ({','.join(ks)}) "
+                    f"VALUES ({','.join(['%s'] * len(ks))})", [data[k] for k in ks])
+            ok += 1
+        except Exception as e:                          # noqa: BLE001
+            conn.rollback()
+            fail += 1
+            if fail <= 3:
+                logger.warning("级别折扣写入失败 [{}]: {}", name[:24],
+                               str(e).splitlines()[0][:110])
+    return ok, fail
 
 
 def _bridge_crm_customers(cur, tenant_id: int) -> None:
