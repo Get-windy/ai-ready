@@ -12,18 +12,147 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import random
 import time
 import weakref
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from email.utils import parsedate_to_datetime
+from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 from loguru import logger
 
 from config import settings
+from core.circuit import CircuitOpenError, get_breaker, host_of
 from core.readonly import assert_readonly_method
 
 from .auth import QLAuthManager, QLAuthError
+
+
+# ── 重试退避参数 ──
+#
+# 原先的退避是**线性**的（`1.5 * (attempt + 1)`、`3 * (attempt + 1)`）：前几次等待太短，
+# 源站正在抖的时候几乎等于连打；而次数一多又平得离谱，没有\"越等越久\"的收敛压力。
+# 现在统一成**指数退避 + 抖动**（见 `backoff_delay`）：
+#     delay = min(cap, base * 2**attempt) * (0.5 + random())
+#   · base=1s、cap=60s：第 0 次 0.5~1s、第 1 次 1~2s、第 2 次 2~4s…第 5 次起封顶 30~60s；
+#   · 乘 `0.5 + random()` 是**抖动**：同一时刻有多个 client/任务在重试时，
+#     不抖的话它们会整齐地一起打到源站（惊群），抖动把尖峰摊平。
+# 上限 cap 保证\"不能无限等\"：哪怕源站要求等一小时，我们最多等 60s 再决定（见 Retry-After 处理）。
+BACKOFF_BASE_SECONDS = 1.0
+BACKOFF_CAP_SECONDS = 60.0
+
+#: 需要优先读 `Retry-After` 的状态码（限流 / 暂时不可用）
+RETRY_AFTER_STATUS = (429, 503)
+
+
+def backoff_delay(attempt: int, base: float = BACKOFF_BASE_SECONDS,
+                  cap: float = BACKOFF_CAP_SECONDS) -> float:
+    """
+    指数退避 + 抖动：`min(cap, base * 2**attempt) * (0.5 + random())`。
+
+    Args:
+        attempt: 第几次重试（0 起）
+        base: 基数秒（默认 1s）
+        cap: 单次等待上限秒（默认 60s）
+
+    Returns:
+        本次应等待的秒数：指数部分封顶在 `cap`，抖动系数取 `0.5 + random()` ∈ [0.5, 1.5)，
+        因此结果落在 `[min(cap, ...)*0.5, cap*1.5)` 之内（封顶后上界是 1.5×cap）。
+        **已过指数增长阶段的第 2 次之后（attempt≥6）仍然不会无界**：上界恒为 1.5×cap。
+
+    Examples:
+        >>> 0.5 <= backoff_delay(0) <= 1.0
+        True
+        >>> backoff_delay(99) <= 60.0
+        True
+    """
+    exponent = min(cap, base * (2 ** max(0, int(attempt))))
+    return max(0.0, exponent * (0.5 + random.random()))
+
+
+def parse_retry_after(value: Optional[str]) -> Optional[float]:
+    """
+    解析 `Retry-After` 响应头，返回秒数；解析不出来返回 None（由调用方回落退避）。
+
+    支持两种格式（RFC 9110）：
+      · 秒数：`"120"`；
+      · HTTP-date：`"Wed, 21 Oct 2015 07:28:00 GMT"` ⇒ 用 `email.utils.parsedate_to_datetime`
+        转成绝对时间后减去当前时间。
+
+    ⚠️ 日期格式的时间**可能是过去**（时钟偏差 / 源站回了个旧头），此时直接返回 0 秒，
+       不要返回负数 —— 负的等待时间会让 `asyncio.sleep` 立刻返回，等于没等。
+    """
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    try:
+        seconds = float(text)
+    except ValueError:
+        seconds = None
+    if seconds is not None:
+        if seconds < 0:
+            return 0.0
+        return seconds
+    try:
+        when = parsedate_to_datetime(text)
+    except (TypeError, ValueError):
+        return None
+    if when is None:
+        return None
+    try:
+        now = datetime.now(tz=when.tzinfo) if when.tzinfo else datetime.now()
+        delta = (when - now).total_seconds()
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return max(0.0, delta)
+
+
+def wait_from_response(
+    response: Optional[httpx.Response],
+    attempt: int,
+    cap: float = BACKOFF_CAP_SECONDS,
+) -> Tuple[float, str]:
+    """
+    计算下次重试前的等待时间：429/503 优先 `Retry-After`，否则指数退避。
+
+    Returns:
+        `(秒数, 来源说明)` —— 说明只用于日志（"Retry-After" / "指数退避"）。
+
+    等待时长**一律受 cap 约束**：源站说 `Retry-After: 3600` 也不会让我们真的睡一小时，
+    最多 cap 秒后再试一次（届时若还 429，会被新一轮重试/熔断再次挡住）。
+    """
+    if response is not None and int(response.status_code) in RETRY_AFTER_STATUS:
+        retry_after = parse_retry_after(response.headers.get("Retry-After"))
+        if retry_after is not None:
+            return min(cap, max(0.0, retry_after)), "Retry-After"
+    return backoff_delay(attempt, cap=cap), "指数退避"
+
+
+def is_rate_limited(exc: BaseException) -> bool:
+    """是不是限流/暂时不可用（429 / 503）—— 这类要读 Retry-After 并继续重试"""
+    if isinstance(exc, httpx.HTTPStatusError):
+        return int(exc.response.status_code) in RETRY_AFTER_STATUS
+    return False
+
+
+def is_retryable_error(exc: BaseException) -> bool:
+    """
+    这个异常值不值得重试。
+
+    · 熔断打开（`CircuitOpenError`）**绝不重试** —— 唯一正确的动作是往上抛；
+    · 429 / 503 ⇒ 可重试（并且优先按 Retry-After 等）；
+    · 其它 5xx、超时、连接类错误 ⇒ 可重试；
+    · 业务 4xx（400/403/404/422…）与认证错误 ⇒ **不重试**，重试只会重复同一个错误。
+    """
+    if isinstance(exc, CircuitOpenError):
+        return False
+    if isinstance(exc, httpx.HTTPStatusError):
+        status = int(exc.response.status_code)
+        return status in RETRY_AFTER_STATUS or 500 <= status <= 599
+    return isinstance(exc, httpx.TransportError)
 
 
 # 活着的令牌桶（弱引用）—— 供**运行时动态调速率**用（见 set_global_rate）。
@@ -238,6 +367,7 @@ class QLAPIClient:
 
         Raises:
             QLAuthError: 认证相关错误
+            CircuitOpenError: 熔断打开（见 core/circuit.py）—— **不经重试**，直接上抛
             ReadOnlyViolation: 试图调用写接口（单向只读护栏，见 core/readonly.py）
             httpx.HTTPError: HTTP 请求错误
         """
@@ -277,7 +407,24 @@ class QLAPIClient:
 
         logger.debug("API 请求: {} postdata={}", method, _summarize_params(postdata))
 
+        # 熔断器：维度 = (source_type="ql361", host)。**在重试循环之外**取一次 ——
+        # 它是按 (source_type, host) 共享的稳定状态（见 core/circuit.py），
+        # 不随这个 client 实例生灭，否则每轮同步重建 client 就把熔断清零了。
+        try:
+            breaker = get_breaker("ql361", host_of(self.auth.api_base))
+        except Exception:                                   # noqa: BLE001
+            # 还没登录时 api_base 会抛 QLAuthError —— 那本来就该由 ensure_logged_in 处理；
+            # 这里绝不能因为"取不到 host"就把请求挡住，退化成固定 key。
+            breaker = get_breaker("ql361", "?")
+
+        last_error: Optional[BaseException] = None
+
         for attempt in range(3):
+            # ── 熔断前置检查：打开期间**一个请求都不发** ──
+            # CircuitOpenError 直接往上抛（本函数的调用方 pipeline 也不重试它）：
+            # 熔断的意义就是快速失败，任何一层若把它当普通异常退避重试，熔断就等于没做。
+            await breaker.before_request()
+
             try:
                 response = await self.auth.client.post(
                     build_url(),
@@ -299,24 +446,76 @@ class QLAPIClient:
                         # 退避后再试：同一 ql361 账号被多处以「后登录踢前登录」的方式占用
                         # （本机同时跑同步 daemon 与调试脚本时，双方会反复互踢），
                         # 紧跟着立即重试往往还是失败，白耗掉重试次数。
-                        await asyncio.sleep(1.5 * (attempt + 1))
+                        # 认证失败**不计入熔断**（不是"对方挂了"，是我们自己的会话问题），
+                        # 这里记为成功只为了让连续失败计数不被认证抖动污染。
+                        breaker.record_success()
+                        await asyncio.sleep(backoff_delay(attempt))
                         continue
+                    # 业务错误（源站明确答复"这个请求不合法"）：不是对方不健康，
+                    # 计入熔断只会掩盖真实故障 ⇒ 不上报失败，直接抛给调用方。
+                    breaker.record_success()
                     raise QLApiError(f"API 错误 [{method}]: {msg}")
 
+                breaker.record_success()
                 logger.debug("API 响应: {} type={}", method, result.get("type"))
                 return result
 
-            except httpx.HTTPStatusError as e:
-                if e.response.status_code == 401:
-                    logger.warning("HTTP 401，尝试重新登录")
-                    await self.auth.login(force=True)
-                    continue
+            except CircuitOpenError:
+                # 理论上到不了这里（before_request 在 try 之外），保险起见原样上抛
                 raise
 
-            except httpx.TimeoutException:
+            except httpx.HTTPStatusError as e:
+                status = int(e.response.status_code)
+                last_error = e
+                if status == 401:
+                    # 会话过期：先重登再一次（认证问题不计熔断）
+                    logger.warning("HTTP 401，尝试重新登录")
+                    breaker.record_success()
+                    await self.auth.login(force=True)
+                    continue
+
+                breaker.record_failure(e)
+
+                if status == 429:
+                    # 限流：优先按 Retry-After 等（受 cap 约束），等完再试
+                    wait, source = wait_from_response(e.response, attempt)
+                    if attempt < 2:
+                        logger.warning(
+                            "API 限流 429，{}/3 重试：按 {} 等待 {:.1f}s",
+                            attempt + 1, source, wait,
+                        )
+                        await asyncio.sleep(wait)
+                        continue
+                elif status == 503:
+                    wait, source = wait_from_response(e.response, attempt)
+                    if attempt < 2:
+                        logger.warning(
+                            "API 暂时不可用 503，{}/3 重试：按 {} 等待 {:.1f}s",
+                            attempt + 1, source, wait,
+                        )
+                        await asyncio.sleep(wait)
+                        continue
+                elif 500 <= status <= 599 and attempt < 2:
+                    wait = backoff_delay(attempt)
+                    logger.warning(
+                        "API 服务端错误 {}，{}/3 重试：指数退避等待 {:.1f}s",
+                        status, attempt + 1, wait,
+                    )
+                    await asyncio.sleep(wait)
+                    continue
+                # 其它 4xx（业务拒绝，如 400/403/404/422）：**不重试**，重试只会重复同一个错
+                raise
+
+            except (httpx.TimeoutException, httpx.TransportError) as e:
+                # 超时 / 连接类错误（连接被拒、对端复位、读超时）都算"对方不可用"
+                last_error = e
+                breaker.record_failure(e)
                 if attempt < 2:
-                    wait = (attempt + 1) * 3
-                    logger.warning("API 超时，{}/3 重试 ({}s)", attempt + 1, wait)
+                    wait = backoff_delay(attempt)
+                    logger.warning(
+                        "API 请求失败（{}），{}/3 重试：指数退避等待 {:.1f}s",
+                        type(e).__name__, attempt + 1, wait,
+                    )
                     await asyncio.sleep(wait)
                     continue
                 raise
@@ -327,7 +526,10 @@ class QLAPIClient:
         #    「用户已退出登录」（同一账号在别处登录会被踢），该分支整个消失 ——
         #    客户分类因此少 3 个节点（政府单位/企业单位/部队）、11 个客户挂不上分类，
         #    而日志里只有一行 WARNING，没有任何失败痕迹。
-        raise QLAuthError(f"API 调用失败（{method}）：3 次重试后仍未通过认证")
+        #
+        # 附带 `from last_error`：重试耗尽的真实原因（超时/503/…）必须能顺着异常链查到，
+        # 否则只看到"仍未通过认证"会把人往认证问题上带（实际可能是对方 5xx）。
+        raise QLAuthError(f"API 调用失败（{method}）：3 次重试后仍未通过认证") from last_error
 
     async def get_bill_list(
         self,

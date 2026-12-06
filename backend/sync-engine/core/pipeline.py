@@ -24,15 +24,70 @@ import os
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
+import httpx
 from loguru import logger
 
+from .circuit import CircuitOpenError
 from .dead_letter import record_failure
 from .source import SourceAdapter
 from .target import TargetAdapter
 
 from .mapper import DataMapper
+
+
+# ── 重试口径 ──
+#
+# 退避/可重试判定与数据源客户端**共用同一套实现**（`adapters/sources/ql361/client.py`）：
+# 两层各写一套的话，调了一处的参数另一处没跟上，排查时看到的就是"有时候等 3 秒、
+# 有时候等 30 秒"的玄学。这里只做延迟导入（适配器层依赖 core，顶层互导会成环）。
+def _retry_helpers():
+    from adapters.sources.ql361.client import (  # noqa: PLC0415 - 惰性导入避免循环依赖
+        BACKOFF_BASE_SECONDS,
+        BACKOFF_CAP_SECONDS,
+        backoff_delay,
+        wait_from_response,
+    )
+
+    return BACKOFF_BASE_SECONDS, BACKOFF_CAP_SECONDS, backoff_delay, wait_from_response
+
+
+def _is_retryable(exc: BaseException) -> bool:
+    """
+    这个异常值不值得重试（判定与 client 层一致）：
+
+    · 熔断打开 ⇒ 不重试；
+    · 429/503、其它 5xx、超时、连接错误 ⇒ 重试；
+    · 业务 4xx（400/403/404/422…）、认证错误、解析错误 ⇒ 不重试。
+    """
+    if isinstance(exc, CircuitOpenError):
+        return False
+    if isinstance(exc, httpx.HTTPStatusError):
+        status = int(exc.response.status_code)
+        return status in (429, 503) or 500 <= status <= 599
+    if isinstance(exc, httpx.TransportError):
+        return True
+    # 非 HTTP 异常（适配器自己包装的 RuntimeError / QLAuthError 等）：
+    # 保持原有的"一律可重试"判定，不改变既有行为。
+    return True
+
+
+def _error_kind(exc: BaseException) -> str:
+    """错误分类标签，只用于日志（429/5xx/超时/业务/其它）"""
+    if isinstance(exc, CircuitOpenError):
+        return "熔断打开"
+    if isinstance(exc, httpx.HTTPStatusError):
+        status = int(exc.response.status_code)
+        if status in (429, 503):
+            return f"HTTP {status}（限流/暂不可用）"
+        if 500 <= status <= 599:
+            return f"HTTP {status}（服务端错误）"
+        return f"HTTP {status}（业务错误，不重试）"
+    if isinstance(exc, httpx.TransportError):
+        return f"传输层错误（{type(exc).__name__}）"
+    return f"其它错误（{type(exc).__name__}）"
+
 
 
 # ── 暂停开关（模块级）──
@@ -915,7 +970,20 @@ class SyncPipeline:
         page: int,
         last_sync: Optional[datetime],
     ) -> Dict[str, Any]:
-        """带重试的分页数据拉取"""
+        """
+        带重试的分页数据拉取
+
+        重试策略（与 client.py 同一套口径，避免两层各退各的）：
+
+        · 退避用**指数退避 + 抖动** `min(cap, base * 2**attempt) * (0.5 + random())`
+          （base=1s、cap=60s），不再是原来的线性 `retry_delay * attempt`；
+        · HTTP 429/503 优先读 `Retry-After`（秒数或 HTTP-date），解析失败才回落退避，
+          等待时长一律受 cap 约束（不无限等）；
+        · **业务 4xx 不重试**：源站明确说这条请求不合法，重试只会重复同一个错误，
+          白白拖长一轮同步；
+        · **熔断打开（`CircuitOpenError`）不重试**：直接上抛，让这一轮同步快速失败
+          （调用方照旧落死信 / 写失败统计，数据语义不变）。
+        """
         last_error: Optional[Exception] = None
 
         for attempt in range(1, self.max_retries + 1):
@@ -926,19 +994,56 @@ class SyncPipeline:
                     page_size=self.page_size,
                     last_sync=last_sync,
                 )
+            except CircuitOpenError:
+                # 熔断：不重试、不等待，直接抛给 _sync_one 的失败收口
+                logger.error(
+                    "第 {} 页拉取被熔断阻断 [{}]（不重试，本轮同步快速失败）",
+                    page, bill_type,
+                )
+                raise
             except Exception as e:
                 last_error = e
+
+                if not _is_retryable(e):
+                    # 业务错误 / 认证错误：重试没有意义，原样抛出
+                    logger.error(
+                        "第 {} 页拉取失败 [{}]（{}，不可重试，直接放弃）: {}",
+                        page, bill_type, _error_kind(e), e,
+                    )
+                    raise
+
                 if attempt < self.max_retries:
-                    wait = self.retry_delay * attempt
+                    wait, wait_source = self._retry_wait(e, attempt)
                     logger.warning(
-                        "第 {} 页拉取失败（第{}次重试，等待{}s）: {}",
-                        page, attempt, wait, e,
+                        "第 {} 页拉取失败 [{}]（{}，第{}次重试，按{}等待{:.1f}s）: {}",
+                        page, bill_type, _error_kind(e), attempt, wait_source, wait, e,
                     )
                     await asyncio.sleep(wait)
 
         raise RuntimeError(
             f"第 {page} 页拉取失败，已重试 {self.max_retries} 次: {last_error}"
         ) from last_error
+
+    def _retry_wait(self, exc: BaseException, attempt: int) -> Tuple[float, str]:
+        """
+        计算本次重试前的等待时间。
+
+        429/503 且带 `Retry-After` ⇒ 用它（并裁到 cap）；否则指数退避
+        `min(cap, base * 2**(attempt-1)) * (0.5 + random())`。
+
+        参数口径：
+          · base 固定 `BACKOFF_BASE_SECONDS`（1s）—— 与 client 层同一个公式；
+          · `retry_delay`（默认 2.0s）只用来**抬高 cap 下限**：显式把它配大的调用方
+            仍然能等到那么久（兼容旧的人工调慢用法），但不会偏心到只影响指数基数，
+            否则同一套公式在两层之间又变成了两套参数。
+        """
+        base, cap_default, backoff_delay, wait_from_response = _retry_helpers()
+        cap = max(cap_default, float(self.retry_delay or 0.0))
+        response = getattr(exc, "response", None)
+        wait, source = wait_from_response(response, max(0, attempt - 1), cap=cap)
+        if source != "Retry-After":
+            wait = backoff_delay(max(0, attempt - 1), base=base, cap=cap)
+        return wait, source
 
     def _log_summary(
         self,
