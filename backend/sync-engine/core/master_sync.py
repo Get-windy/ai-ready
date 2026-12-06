@@ -2492,13 +2492,11 @@ async def run_master_sync(client, db_dsn: str, tenant_id: int,
                 logger.warning("资料同步 {} 失败: {}", kind, str(e).splitlines()[0][:150])
             _history_finish(cur, conn, log_id, results[kind])
     finally:
-        # 只有商品**真的同步过**才做图片本地化：
-        #   · 增量的整档调用会把 goods 记为「跳过：最近已同步」—— 此时不该再下载图片；
-        #   · 否则 2000+ 张外链图会把整个同步作业阻塞几十分钟，单据同步一条都开不了头
-        #     （2026-12-06 实报「点了立即同步，好久 1 条都没成功」）。
-        # 而且放到后台跑，绝不再占用同步主链路。
-        goods_msg = str(results.get("goods") or "")
-        if goods_msg and not goods_msg.startswith(("跳过", "失败")) and ctx:
+        # 图片本地化**不依赖本次 goods 是否真的重拉**：库里有外链图就该补
+        # （上次可能没跑完）。它已是后台任务，不会阻塞单据同步 ——
+        # 2026-12-06 的故障正是它被误当成同步主链路、顺序下载 2000+ 张图。
+        # 后台任务会先数待处理数，为 0 直接返回。
+        if ctx:
             _schedule_image_localization(tenant_id, ctx)
         cur.close()
         conn.close()
@@ -2507,19 +2505,32 @@ async def run_master_sync(client, db_dsn: str, tenant_id: int,
 
 # 后台图片本地化任务的强引用（asyncio 只保留弱引用，不持有会被 GC 掉）
 _bg_image_tasks: set = set()
+# 同一租户同时只跑一个后台本地化任务：定时同步每 30 分钟触发一次，
+# 而 2000+ 张图可能要跑更久，不能叠加出多个下载器抢同一批图。
+_bg_image_tenants: set = set()
 
 
 def _schedule_image_localization(tenant_id: int, history_ctx: Dict[str, Any]) -> None:
     """把商品图片本地化丢到后台，不阻塞基础资料/单据同步。"""
+    if tenant_id in _bg_image_tenants:
+        logger.info("商品图片本地化仍在后台执行，本次不重复启动（tenant={}）", tenant_id)
+        return
+    _bg_image_tenants.add(tenant_id)
     try:
         # create_task 会复制当前 contextvars，所以后台行仍能挂到同一个 job_id 上
         task = asyncio.create_task(
             _localize_master_images_bg(tenant_id, dict(history_ctx)))
     except RuntimeError:
         logger.warning("无事件循环，商品图片本地化本次跳过")
+        _bg_image_tenants.discard(tenant_id)
         return
     _bg_image_tasks.add(task)
-    task.add_done_callback(_bg_image_tasks.discard)
+
+    def _cleanup(_t) -> None:
+        _bg_image_tasks.discard(task)
+        _bg_image_tenants.discard(tenant_id)
+
+    task.add_done_callback(_cleanup)
 
 
 async def _localize_master_images_bg(tenant_id: int,
