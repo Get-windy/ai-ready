@@ -869,10 +869,21 @@ class AiReadyTargetAdapter(TargetAdapter):
                             if isinstance(d.get(f), (int, float)):
                                 d[f] = -d[f]
 
+                # 数据表映射是**增量覆盖**，不是整份替换：
+                # 先跑代码里的完整默认映射，再用 DB 映射覆盖同名目标列。
+                # 否则只补几条 DB 映射就会把默认映射里的其它字段整段丢掉。
+                default_mapped = map_ql361_to_ai_ready(bill_type, source_record)
                 if db_map and db_map.get("header"):
-                    mapped = map_with_db_rules(source_record, db_map["header"], main_table)
+                    db_mapped = map_with_db_rules(source_record, db_map["header"], main_table)
+                    mapped = {
+                        "table": main_table,
+                        "data": {
+                            **(default_mapped or {}).get("data", {}),
+                            **db_mapped.get("data", {}),
+                        },
+                    }
                 else:
-                    mapped = map_ql361_to_ai_ready(bill_type, source_record)
+                    mapped = default_mapped
                 if not mapped:
                     continue
 
@@ -1513,11 +1524,11 @@ class AiReadyTargetAdapter(TargetAdapter):
 
         default_create_by = await _resolve_default_create_by(session, tenant_id)
         for idx, raw in enumerate(detail_rows, start=1):
-            # 明细同样**以表里的映射为准**（回退代码默认）
+            # 明细同样：代码默认映射打底，DB 映射按目标列覆盖。
+            # 这样把个别列从 HEADER 迁到 DETAIL 时，不会丢掉默认映射里的其它明细字段。
+            data = map_detail_row(bill_type, raw)
             if db_detail_rules:
-                data = map_with_db_rules(raw, db_detail_rules, detail_table)["data"]
-            else:
-                data = map_detail_row(bill_type, raw)
+                data.update(map_with_db_rules(raw, db_detail_rules, detail_table)["data"])
 
             # 多单位：把「单据选择单位」的数量/单位/单价落到主字段（基础单位进 small_*）
             data = normalize_document_unit(raw, data, detail_table, detail_cols)
