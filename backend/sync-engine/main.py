@@ -32,6 +32,11 @@ from config import settings
 from core.pipeline import SyncPipeline
 from logger import setup_logger
 
+# 调度器全局锁的 key（见 core/distributed_lock.py）。
+# 多副本部署时**只有一个副本**能持有它：只有持有者注册 cron / 死信重投 / 对账等定时作业，
+# 其余副本只提供 HTTP API。不这么做的话，N 个副本各跑一份 cron ⇒ 同一配置被重复同步 N 次。
+SCHEDULER_LOCK_KEY = "sync:scheduler"
+
 
 async def run_once_legacy(
     bill_types: Optional[List[str]],
@@ -121,11 +126,28 @@ async def run_multi_tenant(mode: str) -> None:
 
 
 async def run_daemon() -> None:
-    """守护进程模式：按调度计划自动同步所有租户"""
+    """守护进程模式：按调度计划自动同步所有租户
+
+    **多副本语义**（见 core/distributed_lock.py）：
+
+        · HTTP API **每个副本都起**（后端负载均衡打到哪个副本都能受理请求）；
+        · 调度器（cron / 死信重投 / 对账等定时作业）**只由一个副本起** ——
+          启动前先抢 PostgreSQL advisory lock `sync:scheduler`，
+          抢到的副本才 `scheduler.start()`；抢不到的副本只提供 API。
+          否则 N 个副本各跑一份 cron，同一配置被重复同步 N 次。
+
+    ⚠️ 已知限制（本次不做）：
+        · 跨副本的 pause / cancel 不共享 —— 暂停/停止只作用在**本副本**正在跑的作业上；
+        · 调度权不迁移：持有调度锁的副本退出后，其余副本**不会**自动接管，
+          要等到该副本重启（重新抢锁）或人工重启另一个副本。
+    """
     from scheduler import SyncScheduler
 
     scheduler = SyncScheduler()
     stop_event = asyncio.Event()
+
+    # 调度器全局锁（整个进程生命周期持有；PG 会话断开 = 自动释放）
+    sched_lock = None
 
     def _handle_stop() -> None:
         logger.info("收到停止信号，正在关闭...")
@@ -257,21 +279,45 @@ async def run_daemon() -> None:
     autostop_task = asyncio.create_task(idle_autostop())
 
     try:
+        # ── 抢调度器全局锁（多副本：只有一个副本能拿到）──
+        #
+        # 必须在 `scheduler.start()` **之前**抢：先注册 cron 再判定就晚了（作业已经在跑）。
+        # 抢锁走 asyncio.to_thread（psycopg2 是阻塞的，不能在事件循环里 connect）。
+        # 抢到后这条**专用连接**整个进程生命周期保持打开 —— 会话级锁，连接断 = 锁释放，
+        # 进程被 kill 时 PG 自动回收，不留僵尸锁。
+        from core.distributed_lock import acquire_async, release_async
+
+        sched_lock = await acquire_async(SCHEDULER_LOCK_KEY)
+        is_scheduler_owner = sched_lock is not None
+
         # 先把上一轮进程遗留的「进行中」日志标成失败 —— 否则同步历史会一直显示"执行中"，
         # 用户既看不出那次同步其实早就断了，也看不出它究竟跑了多久
         # （2026-10-15：一次同步在 905 上转了 20 小时，历史上一直挂着"执行中"）。
-        try:
-            from adapters.targets.ai_ready import AiReadyTargetAdapter
-            _target = AiReadyTargetAdapter(db_url=settings.db_url)
-            n = await _target.mark_interrupted_running_logs(datetime.now())
-            if n:
-                logger.warning("清理遗留的『执行中』同步日志：{} 条已标记为「中断」", n)
-            await _target.close()
-        except Exception as e:                            # noqa: BLE001
-            logger.warning("清理遗留同步日志失败（不阻断引擎启动）: {}", e)
+        #
+        # ⚠️ 多副本注意：这条 UPDATE 按 `start_time < 本进程启动时刻` 收口，**不区分副本**。
+        #    若另一个副本此刻正在同步（它的行 start_time 早于本进程启动），会被本副本标成
+        #    失败。所以只让**持调度锁的副本**做清理；其余副本只记日志不写库。
+        if is_scheduler_owner:
+            try:
+                from adapters.targets.ai_ready import AiReadyTargetAdapter
+                _target = AiReadyTargetAdapter(db_url=settings.db_url)
+                n = await _target.mark_interrupted_running_logs(datetime.now())
+                if n:
+                    logger.warning("清理遗留的『执行中』同步日志：{} 条已标记为「中断」", n)
+                await _target.close()
+            except Exception as e:                        # noqa: BLE001
+                logger.warning("清理遗留同步日志失败（不阻断引擎启动）: {}", e)
+        else:
+            logger.debug("本副本不持有调度器锁，跳过遗留『执行中』日志清理（由调度副本负责）")
 
-        scheduler.start()
-        logger.info("同步引擎已启动（守护进程模式）")
+        if is_scheduler_owner:
+            scheduler.start()
+            logger.info("同步引擎已启动（守护进程模式，本副本持有调度器锁）")
+        else:
+            # 只提供 API：不注册 cron、不跑死信重投/对账等定时作业。
+            # 注意 `_registered` 会保持为空 ⇒ idle_autostop 的「有定时作业就不能停」那道闸
+            # 对非调度副本不起作用（它本来就是按需副本，空闲退出是对的）。
+            logger.warning("另一个副本持有调度器锁，本副本只提供 API，不注册 cron")
 
         if os.name == "nt":
             try:
@@ -284,6 +330,13 @@ async def run_daemon() -> None:
     finally:
         api_task.cancel()
         scheduler.stop()
+        # 释放调度器锁（先关连接 = PG 也会自动释放；显式释放便于日志确认）
+        if sched_lock is not None:
+            try:
+                await release_async(sched_lock)
+                logger.info("已释放调度器锁 {}", SCHEDULER_LOCK_KEY)
+            except Exception as e:                        # noqa: BLE001
+                logger.warning("释放调度器锁失败（进程退出后 PG 会自动回收）: {}", e)
         from core.db import close_engine
         await close_engine()
         logger.info("同步引擎已关闭")

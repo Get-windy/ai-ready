@@ -36,6 +36,56 @@ _SYNC_LOCK = asyncio.Lock()
 # 递归标记：`sync_config` 持锁后会调用 `sync_master`，不能让它再抢一次锁。
 _IN_SYNC: contextvars.ContextVar[bool] = contextvars.ContextVar("_IN_SYNC", default=False)
 
+# 前面那些锁都是**进程内**的（asyncio.Lock），多副本部署时互不相识。所以拿到进程内锁之后，
+# 还要再抢一把 **PostgreSQL advisory lock**（config 级，key = `sync:config:<id>`），
+# 让同一配置在所有副本上只跑一份（见 core/distributed_lock.py）。抢不到就**直接返回
+# "另一副本正在同步该配置"**，不排队、不标失败 —— 排队可能一等几小时。
+#
+# ⚠️ 本次只解决"重复同步"：跨副本的 pause / cancel 仍然不共享（core/pause.py 是纯内存的）。
+
+
+async def _acquire_config_lock(config_id: int):
+    """
+    抢 config 级跨副本锁。
+
+    Returns:
+        (kind, handle)：
+          · ("acquired", AdvisoryLock) —— 抢到了，**必须在 finally 里** `_release_config_lock`
+          · ("busy", None)             —— 另一副本持有该配置，本次不执行
+          · ("degraded", None)         —— 锁服务异常/不可用，退回进程内锁语义（照常执行）
+    """
+    from core.distributed_lock import acquire_async, config_lock_key
+
+    key = config_lock_key(config_id)
+    try:
+        lock = await acquire_async(key)
+    except Exception as e:                      # noqa: BLE001
+        # 锁服务本身出问题（缺 psycopg2、驱动异常…）不该把同步全停：退化成单副本语义。
+        logger.warning("跨副本锁不可用（{}），配置 {} 退回进程内锁语义: {}",
+                       key, config_id, str(e)[:200])
+        return "degraded", None
+
+    if lock is None:
+        # 既可能是「另一副本持有」，也可能是「连不上库」（AdvisoryLock.acquire 已打 warning）。
+        # 两种都按"本次不执行"处理 —— 进程内锁已经拿到，说明本副本没有并发在跑；
+        # 此时连库都连不上，同步本来也跑不成（取配置、写库都要库）。
+        return "busy", None
+
+    return "acquired", lock
+
+
+async def _release_config_lock(lock) -> None:
+    """释放 config 级跨副本锁（异常只记 warning，绝不影响同步结果）"""
+    if lock is None:
+        return
+    from core.distributed_lock import release_async
+
+    try:
+        await release_async(lock)
+    except Exception as e:                      # noqa: BLE001
+        logger.warning("释放跨副本配置锁失败（进程退出/会话断开时 PG 会自动回收）: {}",
+                       str(e)[:200])
+
 
 async def _acquire_sync_lock() -> bool:
     """**非阻塞**地拿全局同步锁（同步作业可能跑几小时，绝不排队等）。"""
@@ -195,89 +245,124 @@ class TenantSyncOrchestrator:
             }
 
         async with lock:
-            # ── ⓪ 暂停闸门（按**本条配置**判定，见 core/pause.py）──
-            #
-            # 页边界那次检查在 pipeline 里；这里堵的是"暂停期间又点了一次同步"：
-            # 不拦的话会重新拉第一批、把断点（pages_fetched）往回写，用户看到的是
-            # "明明暂停了还在跑"。被暂停时直接返回、不建 job、不碰台账 ——
-            # 断点留在上一次那条 paused 的 sync_history 上，点「继续」后照常续传。
-            #
-            # ⚠️ 多副本之间的 DB 抢占、跨副本的暂停生效、是否排队等锁，
-            #    都是**后续**的并发调度改造；这里只是进程内、按配置的闸门。
-            from core.pause import pause_reason
-
-            reason = pause_reason(config_id)
-            if reason is not None:
-                logger.warning(
-                    "配置 {} 处于暂停状态（{}），本次同步不执行（断点保留，点「继续」后照常续传）",
-                    config_id, reason,
-                )
+            # ── ⓪ 跨副本锁（config 级）──
+            # 进程内锁只挡住"同一进程里的并发"；另一副本（另一个 pod / 重启时的新旧进程）
+            # 完全不认识它。这里再抢一把 PG advisory lock，让**同一配置**在所有副本上
+            # 同一时刻只跑一份。抢不到就立刻返回（不排队、不标失败）。
+            # 锁连接在整个同步期间保持打开（会话级锁：连接断 = 锁释放），结束时 finally 释放。
+            lock_kind, dlock = await _acquire_config_lock(config_id)
+            if lock_kind == "busy":
+                logger.info("配置 {} 正被另一副本同步，本副本不重复执行", config_id)
                 return {
                     "configId": config_id,
                     "tenantId": config.get("tenant_id"),
                     "success": False,
-                    "paused": True,
-                    "message": "该同步已暂停：请先点「继续」再同步（已完成页的断点已保留）",
+                    "busy": True,
+                    "message": "另一副本正在同步该配置，请稍后再试",
                     "results": {},
                 }
-
-            logger.info(
-                "触发同步: configId={}, tenantId={}, source={}, type={}, trigger={}",
-                config_id, config["tenant_id"], config["source_type"], sync_type, trigger_type,
-            )
-            # ── ① 先跑**基础资料**（只在整批同步时）──
-            #
-            # 用户口径（2026-10-15）：「一定要先同步基础数据，再同步，这样业务数据才有落点！」
-            #
-            # 为什么必须排在最前：业务单据的 `customer_id` / `product_id` / `supplier_id` /
-            # `warehouse_id` / `salesman_id` / `handler_id` 全部指向**资料表**。资料不在库里时，
-            # `resolve_record_fks` 只能把它们解析成 0 —— 页面表现为"客户、商品是空的"，
-            # 而且**不报错**（清库前实测：库里只有 1981 条商品、1595 条往来单位，
-            # 业务单据却写了 5 万多行，外键大面积为 0）。
-            #
-            # 只在 **bill_types 为空**（整批同步）时跑：用户点某一条的「重跑」时，
-            # 不该顺带把几万条资料再拉一遍。
-            master_result: Optional[Dict[str, Any]] = None
-            if bill_types is None:
-                try:
-                    # **增量**跑基础资料：刚同步成功过的资料项直接跳过。
-                    # 用户口径（2026-10-18）：重复点「立即同步」不该把整档资料再拉一遍
-                    # （商品/客户/供应商几万条，纯属冗余）。首次同步没有台账 ⇒ 仍会全跑；
-                    # 单项刷新走 /api/sync/master 的显式 kinds（不受 TTL 限制）。
-                    # schedule_images=False：图片本地化要等**单据同步结束后**再跑，
-                    # 否则和单据写入并发更新 erp_product 会互相死锁（2026-12-06 实测：
-                    # 本地化事务被 deadlock 打成 aborted，几百张图与部分明细一起失败）。
-                    master_result = await self.sync_master(config_id, trigger_type=trigger_type,
-                                                           incremental=True,
-                                                           schedule_images=False)
-                    logger.info("基础资料先行同步完成: {}", master_result.get("results"))
-                except Exception as e:      # noqa: BLE001
-                    # 资料失败**不阻断**单据同步：能落的先落，资料下次再补。
-                    # 但要在返回值里留痕，绝不静默吞掉。
-                    logger.error("基础资料同步失败（不阻断后续单据同步）: {}", e)
-                    master_result = {"success": False, "message": str(e), "results": {}}
-
-            # ── ② 再跑业务单据 ──
-            results = await self._sync_tenant(config, incremental=(sync_type != "full"),
-                                              trigger_type=trigger_type,
-                                              bill_types=bill_types,
-                                              force=force)
-
-            # 单据同步结束后再在后台补商品图片：此时没有并发写 erp_product 的事务，
-            # 不会死锁；台账仍是 `master:image`，进度照常可见。
             try:
-                from core.master_sync import _schedule_image_localization
+                return await self._sync_config_locked(
+                    config=config, config_id=config_id, sync_type=sync_type,
+                    trigger_type=trigger_type, bill_types=bill_types, force=force,
+                )
+            finally:
+                await _release_config_lock(dlock)
 
-                _schedule_image_localization(int(config["tenant_id"]), {
-                    "tenant_id": int(config["tenant_id"]),
-                    "config_id": config_id,
-                    "config_name": config.get("display_name") or config.get("source_type"),
-                    "source_type": config.get("source_type"),
-                    "trigger_type": trigger_type,
-                    "sync_type": sync_type,
-                })
-            except Exception as e:                      # noqa: BLE001
-                logger.warning("启动商品图片本地化失败（不影响同步）: {}", str(e)[:160])
+    async def _sync_config_locked(
+        self,
+        *,
+        config: dict,
+        config_id: int,
+        sync_type: str,
+        trigger_type: str,
+        bill_types: Optional[List[str]],
+        force: bool,
+    ) -> Dict[str, Any]:
+        """`sync_config` 的实体（已持进程内锁 + 跨副本锁）"""
+        # ── ① 暂停闸门（按**本条配置**判定，见 core/pause.py）──
+        #
+        # 页边界那次检查在 pipeline 里；这里堵的是"暂停期间又点了一次同步"：
+        # 不拦的话会重新拉第一批、把断点（pages_fetched）往回写，用户看到的是
+        # "明明暂停了还在跑"。被暂停时直接返回、不建 job、不碰台账 ——
+        # 断点留在上一次那条 paused 的 sync_history 上，点「继续」后照常续传。
+        #
+        # ⚠️ 暂停状态**仍是进程内的**（core/pause.py 纯内存）：本次只解决"重复同步"，
+        #    跨副本的暂停/取消不在范围内 —— 在 A 副本点暂停，不会让 B 副本停下来。
+        from core.pause import pause_reason
+
+        reason = pause_reason(config_id)
+        if reason is not None:
+            logger.warning(
+                "配置 {} 处于暂停状态（{}），本次同步不执行（断点保留，点「继续」后照常续传）",
+                config_id, reason,
+            )
+            return {
+                "configId": config_id,
+                "tenantId": config.get("tenant_id"),
+                "success": False,
+                "paused": True,
+                "message": "该同步已暂停：请先点「继续」再同步（已完成页的断点已保留）",
+                "results": {},
+            }
+
+        logger.info(
+            "触发同步: configId={}, tenantId={}, source={}, type={}, trigger={}",
+            config_id, config["tenant_id"], config["source_type"], sync_type, trigger_type,
+        )
+        # ── ② 先跑**基础资料**（只在整批同步时）──
+        #
+        # 用户口径（2026-10-15）：「一定要先同步基础数据，再同步，这样业务数据才有落点！」
+        #
+        # 为什么必须排在最前：业务单据的 `customer_id` / `product_id` / `supplier_id` /
+        # `warehouse_id` / `salesman_id` / `handler_id` 全部指向**资料表**。资料不在库里时，
+        # `resolve_record_fks` 只能把它们解析成 0 —— 页面表现为"客户、商品是空的"，
+        # 而且**不报错**（清库前实测：库里只有 1981 条商品、1595 条往来单位，
+        # 业务单据却写了 5 万多行，外键大面积为 0）。
+        #
+        # 只在 **bill_types 为空**（整批同步）时跑：用户点某一条的「重跑」时，
+        # 不该顺带把几万条资料再拉一遍。
+        master_result: Optional[Dict[str, Any]] = None
+        if bill_types is None:
+            try:
+                # **增量**跑基础资料：刚同步成功过的资料项直接跳过。
+                # 用户口径（2026-10-18）：重复点「立即同步」不该把整档资料再拉一遍
+                # （商品/客户/供应商几万条，纯属冗余）。首次同步没有台账 ⇒ 仍会全跑；
+                # 单项刷新走 /api/sync/master 的显式 kinds（不受 TTL 限制）。
+                # schedule_images=False：图片本地化要等**单据同步结束后**再跑，
+                # 否则和单据写入并发更新 erp_product 会互相死锁（2026-12-06 实测：
+                # 本地化事务被 deadlock 打成 aborted，几百张图与部分明细一起失败）。
+                master_result = await self.sync_master(config_id, trigger_type=trigger_type,
+                                                       incremental=True,
+                                                       schedule_images=False)
+                logger.info("基础资料先行同步完成: {}", master_result.get("results"))
+            except Exception as e:      # noqa: BLE001
+                # 资料失败**不阻断**单据同步：能落的先落，资料下次再补。
+                # 但要在返回值里留痕，绝不静默吞掉。
+                logger.error("基础资料同步失败（不阻断后续单据同步）: {}", e)
+                master_result = {"success": False, "message": str(e), "results": {}}
+
+        # ── ③ 再跑业务单据 ──
+        results = await self._sync_tenant(config, incremental=(sync_type != "full"),
+                                          trigger_type=trigger_type,
+                                          bill_types=bill_types,
+                                          force=force)
+
+        # 单据同步结束后再在后台补商品图片：此时没有并发写 erp_product 的事务，
+        # 不会死锁；台账仍是 `master:image`，进度照常可见。
+        try:
+            from core.master_sync import _schedule_image_localization
+
+            _schedule_image_localization(int(config["tenant_id"]), {
+                "tenant_id": int(config["tenant_id"]),
+                "config_id": config_id,
+                "config_name": config.get("display_name") or config.get("source_type"),
+                "source_type": config.get("source_type"),
+                "trigger_type": trigger_type,
+                "sync_type": sync_type,
+            })
+        except Exception as e:                      # noqa: BLE001
+            logger.warning("启动商品图片本地化失败（不影响同步）: {}", str(e)[:160])
         return {
             "configId": config_id,
             "tenantId": config["tenant_id"],
@@ -334,6 +419,34 @@ class TenantSyncOrchestrator:
                 _IN_SYNC.reset(token)
                 _SYNC_LOCK.release()
 
+        # ⚠️ 进程内锁之上**不再**抢 config 级跨副本锁（`sync:config:<id>`）：
+        #    · 本方法由 `sync_config` 在**同一任务**里调用（`_IN_SYNC` 已置位），那边
+        #      已经持着该配置的跨副本锁；advisory lock 是**按会话**计的，同一连接重复抢
+        #      同一 key 也会返回 true 并叠加计数，却让"谁该释放"变得含糊 —— 只在一处持有；
+        #    · 另外 `sync_config` 在跑业务单据前会主动忽略本方法的 busy 返回（资料失败
+        #      不阻断单据同步），这里返回"另一副本在同步"反而会被误当成资料失败。
+        #    直接调用本方法（API `/api/sync/master`）的路径由进程内 `_SYNC_LOCK` 兜底。
+        lock = _config_locks.setdefault(config_id, asyncio.Lock())
+        if lock.locked():
+            return {"configId": config_id, "success": False,
+                    "message": "该配置的同步正在进行中，请稍后再试", "results": {}}
+
+        async with lock:
+            return await self._sync_master_locked(
+                config_id=config_id, kinds=kinds, trigger_type=trigger_type,
+                incremental=incremental, schedule_images=schedule_images,
+            )
+
+    async def _sync_master_locked(
+        self,
+        *,
+        config_id: int,
+        kinds: Optional[List[str]],
+        trigger_type: str,
+        incremental: bool,
+        schedule_images: bool,
+    ) -> Dict[str, Any]:
+        """`sync_master` 的实体（已持进程内锁）"""
         config = await get_config_by_id(config_id)
         if config is None:
             return {"configId": config_id, "success": False, "message": "同步配置不存在", "results": {}}
