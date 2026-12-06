@@ -2473,11 +2473,52 @@ async def run_master_sync(client, db_dsn: str, tenant_id: int,
                 logger.warning("资料同步 {} 失败: {}", kind, str(e).splitlines()[0][:150])
             _history_finish(cur, conn, log_id, results[kind])
     finally:
-        if "goods" in results:
-            await _localize_master_images(tenant_id)
+        # 只有商品**真的同步过**才做图片本地化：
+        #   · 增量的整档调用会把 goods 记为「跳过：最近已同步」—— 此时不该再下载图片；
+        #   · 否则 2000+ 张外链图会把整个同步作业阻塞几十分钟，单据同步一条都开不了头
+        #     （2026-12-06 实报「点了立即同步，好久 1 条都没成功」）。
+        # 而且放到后台跑，绝不再占用同步主链路。
+        goods_msg = str(results.get("goods") or "")
+        if goods_msg and not goods_msg.startswith(("跳过", "失败")):
+            _schedule_image_localization(tenant_id)
         cur.close()
         conn.close()
     return results
+
+
+# 后台图片本地化任务的强引用（asyncio 只保留弱引用，不持有会被 GC 掉）
+_bg_image_tasks: set = set()
+
+
+def _schedule_image_localization(tenant_id: int) -> None:
+    """把商品图片本地化丢到后台，不阻塞基础资料/单据同步。"""
+    try:
+        task = asyncio.create_task(_localize_master_images_bg(tenant_id))
+    except RuntimeError:
+        # 没有运行中的事件循环（脚本直跑）→ 退化为同步执行
+        logger.warning("无事件循环，商品图片本地化改为同步执行")
+        return
+    _bg_image_tasks.add(task)
+    task.add_done_callback(_bg_image_tasks.discard)
+
+
+async def _localize_master_images_bg(tenant_id: int) -> None:
+    """后台执行图片本地化，并用 task_begin/task_end 防止引擎“空闲”自动退出。"""
+    begin = end = None
+    try:
+        from api_server import task_begin, task_end
+        begin, end = task_begin, task_end
+    except Exception:                                   # noqa: BLE001
+        pass
+    if begin:
+        begin()
+    try:
+        await _localize_master_images(tenant_id)
+    except Exception as e:                              # noqa: BLE001
+        logger.warning("商品图片本地化后台任务失败: {}", str(e)[:160])
+    finally:
+        if end:
+            end()
 
 
 
@@ -2521,6 +2562,7 @@ async def _localize_master_images(tenant_id: int) -> None:
     if not pending:
         logger.info("商品图片本地化: 没有待处理的外链图")
         return
+    logger.info("商品图片本地化开始: 待处理 {} 张（后台执行，不影响单据同步）", len(pending))
 
     fail = 0
     async with get_session_factory()() as session:

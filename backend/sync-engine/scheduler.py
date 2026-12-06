@@ -107,17 +107,19 @@ class SyncScheduler:
             max_instances=1,
             misfire_grace_time=300,
         )
-        asyncio.create_task(self._reap_stale_runs())
+        # 启动时**强制收口**：新进程里不可能还有上一个进程的内存作业，
+        # 所有 running/queued 都是孤儿行（否则会一直显示“正在同步”并挡住下一次触发）。
+        asyncio.create_task(self._reap_stale_runs(force_all=True))
         logger.info("已注册运行看门狗：启动时 + 每 10 分钟一次")
 
         # 首次加载 + 周期刷新
         self._refresh_task = asyncio.create_task(self._refresh_loop())
 
-    async def _reap_stale_runs(self) -> None:
+    async def _reap_stale_runs(self, force_all: bool = False) -> None:
         """收口无活动的 running 运行/步骤（不阻断调度）。"""
         try:
             from core.run_reaper import reap_stale_runs
-            await reap_stale_runs()
+            await reap_stale_runs(force_all=force_all)
         except Exception as e:                       # noqa: BLE001
             logger.warning("运行看门狗执行失败: {}", str(e)[:160])
 
