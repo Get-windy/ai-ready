@@ -85,9 +85,11 @@ IMAGE_TAG=$VERSION docker compose up -d --no-build $DEPS_FLAG ${SERVICES[*]}
 # 一个还没监听 5655 的容器，窗口期依旧是 502。
 if [[ " ${SERVICES[*]} " == *" backend "* ]]; then
   echo "==> 等待 backend 健康后再重启 frontend"
-  for i in $(seq 1 60); do
-    st=$(docker inspect -f '{{.State.Health.Status}}' '$PREFIX-backend' 2>/dev/null || echo missing)
-    [ "$st" = "healthy" ] && break
+  # ⚠️ heredoc 未加引号：$i/$st/$(...) 必须转义，否则会在**本地**展开
+  #（本地 set -u 会直接报 st: unbound variable，远端一行都执行不到）。
+  for i in \$(seq 1 60); do
+    st=\$(docker inspect -f '{{.State.Health.Status}}' '$PREFIX-backend' 2>/dev/null || echo missing)
+    [ "\$st" = "healthy" ] && break
     sleep 3
   done
   docker restart '$PREFIX-frontend' >/dev/null 2>&1 || true
