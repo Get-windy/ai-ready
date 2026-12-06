@@ -1,6 +1,6 @@
 {
   "name": "pda-warehouse",
-  "version": "0.6.13",
+  "version": "0.6.14",
   "description": "仓库拣配端(PDA) - 仓库作业应用",
   "type": "module",
   "scripts": {

@@ -2112,6 +2112,47 @@ async def _sync_product_unit(client, cur, conn, tenant_id: int) -> str:
     return (f"productunit erp_product_unit     源 {len(rows)} 行（商品×单位）→ 写入 {ok} / 跳过 {skip}")
 
 
+# 价格类型 → 商品档案里的基准价列（与 _PRICE_SLOT_TYPES 同一套口径）。
+# 1=零售价(retailprice)、2=批发价(presaleprice)、其余 8 个自定义等级对应 presaleprice1~8。
+_PRICE_BASE_COL = {
+    1: "retailprice", 2: "presaleprice",
+    6: "presaleprice1", 7: "presaleprice2", 5: "presaleprice3", 9: "presaleprice4",
+    10: "presaleprice5", 11: "presaleprice6", 12: "presaleprice7", 8: "presaleprice8",
+}
+
+
+def _resolve_rule_price(x: Dict[str, Any]) -> float:
+    """
+    把「基准价类型 + 运算符 + 数值」解析成最终价。
+
+    源行例：`pricetype=5`（餐饮店）、`defaultprice="餐饮店-2"`、`opby=2`，
+    商品档案 `presaleprice3=65` ⇒ 最终价 63。
+    解析失败时退回该等级基准价，保证目标表 `price`（NOT NULL）有值。
+    """
+    try:
+        ptype = int(x.get("pricetype") or 0)
+    except (TypeError, ValueError):
+        ptype = 0
+    base = _to_float(x.get(_PRICE_BASE_COL.get(ptype, "")))
+    if base is None:
+        base = _to_float(x.get("presaleprice")) or 0.0
+
+    text = str(x.get("defaultprice") or "").strip()
+    m = re.match(r"^.*?([+\-*/])\s*(\d+(?:\.\d+)?)$", text)
+    if not m:
+        return base
+    op, val = m.group(1), float(m.group(2))
+    if op == "+":
+        return base + val
+    if op == "-":
+        return base - val
+    if op == "*":
+        return base * val
+    if op == "/":
+        return base / val if val else base
+    return base
+
+
 async def _sync_price_rule(client, cur, conn, tenant_id: int) -> str:
     """
     **两块例外覆盖价** → `erp_customer_product_price`（客户指定价）/ `erp_customer_grade_price`（级别指定价）。
@@ -2134,7 +2175,7 @@ async def _sync_price_rule(client, cur, conn, tenant_id: int) -> str:
     gmap = {r[0]: r[1] for r in cur.fetchall()}
 
     out = []
-    total_src = total_ok = total_skip = 0
+    total_src = total_ok = total_skip = total_fail = 0
     for type_, table in (("1", "erp_customer_grade_price"), ("2", "erp_customer_product_price")):
         cp = {"type": type_, "dfullname": "", "gfullname": "", "brandname": "",
               "dfullname1": "", "showline": True}
@@ -2152,7 +2193,7 @@ async def _sync_price_rule(client, cur, conn, tenant_id: int) -> str:
         cols = _coltypes(cur, table)
         if not cols:
             continue
-        ok = skip = 0
+        ok = skip = fail = 0
         for x in rows:
             gcode = str(x.get("gcode") or "").strip()
             dcode = str(x.get("dcode") or "").strip()
@@ -2174,8 +2215,18 @@ async def _sync_price_rule(client, cur, conn, tenant_id: int) -> str:
             }
             if type_ == "2":
                 data["customer_id"] = cid
+                # 目标表还是 NOT NULL：partner_id / price_type / price
+                # （2026-12-06 实报：38 条客户指定价全部因 partner_id 为空写入失败）
+                if "partner_id" in cols:
+                    data["partner_id"] = cid
+                if "price_type" in cols:
+                    data["price_type"] = str(x.get("pricetype") or "")
+                if "price" in cols:
+                    data["price"] = _resolve_rule_price(x)
             else:
                 data["grade_name"] = str(x.get("dfullname") or "")
+                if "calc_value" in cols:
+                    data["calc_value"] = _to_float(x.get("opby")) or 0.0
             data = {k: v for k, v in data.items() if k in cols and v is not None}
             try:
                 if type_ == "2":
@@ -2200,17 +2251,19 @@ async def _sync_price_rule(client, cur, conn, tenant_id: int) -> str:
                 ok += 1
             except Exception as e:                   # noqa: BLE001
                 conn.rollback()
+                fail += 1
                 logger.warning("指定价写入失败 [{}]: {}", gcode[:14], str(e).splitlines()[0][:90])
         conn.commit()
         total_src += len(rows)
         total_ok += ok
         total_skip += skip
+        total_fail += fail
         label = "级别指定价" if type_ == "1" else "客户指定价"
-        out.append(f"{label} 源 {len(rows)} → 写入 {ok} / 跳过 {skip}")
+        out.append(f"{label} 源 {len(rows)} → 写入 {ok} / 跳过 {skip} / 失败 {fail}")
     # 台账只解析第一个「源 N / 写入 N」：这里必须给**合计**，
     # 否则 type=1 为 0 时整行会显示成「共 0 条」，把 type=2 的结果也吃掉。
     return (f"pricerule 指定价（级别+客户） 源 {total_src} → 写入 {total_ok} "
-            f"/ 跳过 {total_skip}；" + "；".join(out))
+            f"/ 跳过 {total_skip} / 失败 {total_fail}；" + "；".join(out))
 
 
 async def _sync_accounting_period(client, cur, conn, tenant_id: int) -> str:
