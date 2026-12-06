@@ -46,6 +46,16 @@ _NEGATIVE_AMOUNT_BILL_TYPES = {"804", "806"}
 # 常量：本模块只做入站同步
 DIRECTION_INBOUND = "inbound"
 
+# 已做过「源端字段漂移巡检」的单据类型（进程级，见 import_to_business_tables 里的调用点）。
+#
+# 为什么需要：pipeline 是**按页**调用 import_to_business_tables 的，一类单据几百页，
+# 每页都扫一遍源字段集合等于白烧几百次目录查询；而同一类单据的字段集合是稳定的，
+# 首屏（第一批记录、尚未进入映射）就能看全。
+# 为什么出问题也不影响同步：巡检本身吞掉所有异常；这里只决定"要不要再扫一次"——
+# 进集合之后不再扫，也不会有任何数据被跳过（漏检只是少一条告警，不是少一条数据）。
+# 周期同步长期运行时该集合不会无限增长（受 sync_data_source.bill_types 的取值域约束）。
+_SCHEMA_DRIFT_DONE: set = set()
+
 
 class AiReadyTargetAdapter(TargetAdapter):
     """
@@ -712,6 +722,33 @@ class AiReadyTargetAdapter(TargetAdapter):
 
         if not groups:
             return 0, 0, []
+
+        # ── 源端字段漂移巡检（**每类单据只扫一次**）──
+        # 放在这里的原因：本函数是「源记录 → 业务表映射」的唯一入口，且是第一页的
+        # 第一批记录刚拿到、**尚未进入映射**的位置 —— 源端如果新增了字段，此刻
+        # 它一定还在 `record` 里（映射之后就被裁掉了）。
+        # 为什么用标记位而不是每次调用都扫：pipeline 是**按页**调用本函数的
+        # （见 core/pipeline.py 的 while has_more 循环），4 万条出库单有几百页，
+        # 每页都扫一遍等于白烧几百次目录查询；而同一类单据的字段集合是稳定的，
+        # 首屏就能看全。标记位在「本批没有可用字段集合」时也会置上 —— 这类情况
+        # （首条记录异常/无头行）再扫也是空，不必每页重试。
+        # 失败绝不影响同步：record_source_fields 自身吞掉全部异常并返回 0，
+        # 这里再加一层 try 只为防「导入这个模块本身出错」（老镜像/裁剪包里没有它）。
+        drift_tenant = tenant_id
+        if drift_tenant and bill_type not in _SCHEMA_DRIFT_DONE:
+            _SCHEMA_DRIFT_DONE.add(bill_type)
+            try:
+                from core.schema_drift import record_source_fields
+                added = await record_source_fields(
+                    drift_tenant, source_name, bill_type, records, scope="HEADER",
+                )
+                if added:
+                    logger.warning(
+                        "单据 {} 源端字段漂移 {} 个：已写入 sync_schema_drift 并补进字段目录，"
+                        "请到「外链同步 → 字段映射」确认是否需要补映射", bill_type, added,
+                    )
+            except Exception as e:  # noqa: BLE001 - 巡检绝不能挡住同步
+                logger.debug("源端字段漂移巡检跳过（不影响同步）: {}", e)
 
         # 本批开始前先拍一张快照：结束时只报**本批**新丢的列（见 _filter_by_columns）
         dropped_before = dict(_DROPPED_COLUMNS)
