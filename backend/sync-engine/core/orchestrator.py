@@ -195,6 +195,32 @@ class TenantSyncOrchestrator:
             }
 
         async with lock:
+            # ── ⓪ 暂停闸门（按**本条配置**判定，见 core/pause.py）──
+            #
+            # 页边界那次检查在 pipeline 里；这里堵的是"暂停期间又点了一次同步"：
+            # 不拦的话会重新拉第一批、把断点（pages_fetched）往回写，用户看到的是
+            # "明明暂停了还在跑"。被暂停时直接返回、不建 job、不碰台账 ——
+            # 断点留在上一次那条 paused 的 sync_history 上，点「继续」后照常续传。
+            #
+            # ⚠️ 多副本之间的 DB 抢占、跨副本的暂停生效、是否排队等锁，
+            #    都是**后续**的并发调度改造；这里只是进程内、按配置的闸门。
+            from core.pause import pause_reason
+
+            reason = pause_reason(config_id)
+            if reason is not None:
+                logger.warning(
+                    "配置 {} 处于暂停状态（{}），本次同步不执行（断点保留，点「继续」后照常续传）",
+                    config_id, reason,
+                )
+                return {
+                    "configId": config_id,
+                    "tenantId": config.get("tenant_id"),
+                    "success": False,
+                    "paused": True,
+                    "message": "该同步已暂停：请先点「继续」再同步（已完成页的断点已保留）",
+                    "results": {},
+                }
+
             logger.info(
                 "触发同步: configId={}, tenantId={}, source={}, type={}, trigger={}",
                 config_id, config["tenant_id"], config["source_type"], sync_type, trigger_type,
@@ -319,6 +345,14 @@ class TenantSyncOrchestrator:
             return {"configId": config_id, "success": False,
                     "message": "当前处于「只用本系统」阶段，同步已停止", "results": {}}
 
+        # 资料同步同样尊重**按配置**的暂停（手动点「同步资料」时不再硬闯暂停）。
+        from core.pause import pause_reason
+
+        _reason = pause_reason(config_id)
+        if _reason is not None:
+            return {"configId": config_id, "success": False, "paused": True,
+                    "message": "该同步已暂停：请先点「继续」再同步资料", "results": {}}
+
         from adapters.sources import create_source
         from config import settings
         from core.master_sync import MASTER_SYNC_TABLES, run_master_sync
@@ -414,6 +448,22 @@ class TenantSyncOrchestrator:
         for config in configs:
             tenant_id = config["tenant_id"]
             source_type = config["source_type"]
+
+            # 定时轮次也要尊重**按配置**的暂停（见 core/pause.py）：
+            # 被暂停的配置整轮跳过，只跳过它自己 —— 其余配置照常。断点不动。
+            from core.pause import pause_reason
+
+            _reason = pause_reason(int(config["id"]))
+            if _reason is not None:
+                logger.info(
+                    "配置 {} 已暂停（{}），本轮定时同步跳过（其余配置不受影响）",
+                    config["id"], _reason,
+                )
+                all_results[f"tenant_{tenant_id}_{source_type}"] = {
+                    "paused": True, "message": "该配置已暂停，本轮跳过",
+                }
+                continue
+
             logger.info(
                 "开始同步 租户={}, 来源={}, 账号={}",
                 tenant_id, source_type, config["source_username"],

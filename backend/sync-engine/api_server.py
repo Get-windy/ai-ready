@@ -65,6 +65,34 @@ def _purgeable_tables(bill_types: list, scope: str = "biz") -> list:
 # 最近任务的内存登记表（进程内，重启即清空；持久记录请查 sync_history 表）
 _JOBS: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
 
+# job_id → asyncio.Task（**任务取消**用，`POST /api/sync/cancel`）。
+#
+# 为什么要这张表：job 元数据只说明"有这么一个作业"，真正能把它停下来的只有那个
+# asyncio.Task。没有引用就取消不了 —— 用户点了「停止」，后台还在跑，页面上会变成
+# "已取消但数据还在涨"，比不提供这个按钮更糟。
+#
+# 生命周期（与 _JOBS 同步维护，不留悬垂引用）：
+#   ① 创建：`asyncio.create_task(...)` 之后立刻 `_TASKS[job_id] = task`；
+#   ② 移除：任务收尾时（`_run_job` / 更新 / 资料 的 finally 末尾）`_TASKS.pop(job_id)`；
+#   ③ 兜底：`task.add_done_callback` 里再 pop 一次 —— 任务被取消/异常退出时
+#      不一定走得到 finally（进程退出、事件循环关闭），回调保证表不会越攒越大。
+# ⚠️ 只在**进程内**有效：多副本时别的副本上的 task 取消不了，跨副本取消要靠
+#    DB 里的状态标记（本次不做，见报告「后续」）。
+_TASKS: Dict[str, "asyncio.Task[Any]"] = {}
+
+
+def _register_task(job_id: str, task: "asyncio.Task[Any]") -> None:
+    """登记后台任务（见 `_TASKS` 的生命周期说明）"""
+    _TASKS[job_id] = task
+
+    def _on_done(t: "asyncio.Task[Any]") -> None:
+        # 只清理"还指着它自己"的那条：同名 job 理论上不会复用，但这样写能
+        # 避免将来的 id 复用把新任务误删。
+        if _TASKS.get(job_id) is t:
+            _TASKS.pop(job_id, None)
+
+    task.add_done_callback(_on_done)
+
 # 本进程内**最后一次作业结束**的时刻（time.monotonic），供空闲自动停机判定；
 # 一次都没跑过时为 None —— 刚被后端拉起来的引擎不能被误停。
 _LAST_JOB_FINISHED_AT: float | None = None
@@ -509,6 +537,8 @@ async def trigger_sync(request: web.Request) -> web.Response:
     _prune_jobs()
 
     task = asyncio.create_task(_run_job(job, sync_type, bill_types, force))
+    # 登记到 _TASKS：`POST /api/sync/cancel` 靠它把这次作业真的停下来（见 _TASKS 说明）
+    _register_task(job_id, task)
     logger.info("HTTP 触发同步: configId={}, type={}, jobId={}", config_id, sync_type, job_id)
 
     if wait:
@@ -596,23 +626,31 @@ async def trigger_master_sync(request: web.Request) -> web.Response:
             except Exception as e:                      # noqa: BLE001
                 logger.warning("登记同步运行失败（不影响同步）: {}", e)
             result: Dict[str, Any] = {}
+            cancelled = False
             try:
                 result = await orchestrator.sync_master(int(config_id), kinds,
                                                         trigger_type="manual",
                                                         incremental=incremental)
                 if not result.get("success"):
                     logger.warning("基础资料同步存在失败项: {}", result.get("failed"))
+            except asyncio.CancelledError:
+                logger.warning("基础资料同步被取消: jobId={}", job_id)
+                cancelled = True
+                raise
             except Exception:                          # noqa: BLE001
                 logger.exception("基础资料同步失败")
             finally:
                 try:
                     failed = result.get("failed")
-                    await finish_job(
+                    # 收口用新任务跑：取消流程里原地 await 会立刻再抛一次 CancelledError
+                    await _await_uncancelled(finish_job(
                         tenant_id=tenant_id, job_id=job_id,
-                        status="success" if result.get("success") else "failed",
+                        status=("cancelled" if cancelled else
+                                "success" if result.get("success") else "failed"),
                         stats=stats_from_master(result),
-                        error=(f"失败项: {failed}" if failed else None),
-                    )
+                        error=("用户取消：本次资料同步已停止" if cancelled else
+                               f"失败项: {failed}" if failed else None),
+                    ))
                 except Exception as e:                  # noqa: BLE001
                     logger.warning("写同步运行汇总失败（不影响同步）: {}", e)
                 task_end()
@@ -620,7 +658,9 @@ async def trigger_master_sync(request: web.Request) -> web.Response:
     # 异步模式（页面用）：基础资料整档要几分钟，不能让 HTTP 一直挂着。
     # 结果看「同步历史」里 `master:<kind>` 那些行。
     if bool(body.get("async")):
-        asyncio.create_task(_run_master_job())
+        _master_task = asyncio.create_task(_run_master_job())
+        # 资料同步也能被 /api/sync/cancel 取消（job_id 形如 master_<config>_<时刻>_<随机>）
+        _register_task(job_id, _master_task)
         return web.json_response({
             "success": True,
             "async": True,
@@ -777,7 +817,9 @@ async def update_bill_type(request: web.Request) -> web.Response:
     }
     _JOBS[job_id] = job
     _prune_jobs()
-    asyncio.create_task(_run_update_job(job, config, int(config_id), str(bill_type)))
+    _server_log_task = asyncio.create_task(
+        _run_update_job(job, config, int(config_id), str(bill_type)))
+    _register_task(job_id, _server_log_task)
 
     return web.json_response({
         "success": True,
@@ -849,7 +891,9 @@ async def update_all_bill_types(request: web.Request) -> web.Response:
     }
     _JOBS[job_id] = job
     _prune_jobs()
-    asyncio.create_task(_run_update_all_job(job, config, int(config_id), bill_types))
+    _job_task = asyncio.create_task(
+        _run_update_all_job(job, config, int(config_id), bill_types))
+    _register_task(job_id, _job_task)
 
     return web.json_response({
         "success": True,
@@ -956,6 +1000,12 @@ async def _run_update_all_job(job: Dict[str, Any], config: Dict[str, Any],
                 for info in job["progress"].values()
             )
             job["status"] = "partial" if has_failure else "success"
+        except asyncio.CancelledError:
+            # 取消：循环里每个 await 都会抛 CancelledError（它不会被 except Exception 吞掉）
+            logger.warning("更新全部被取消: jobId={}", job["jobId"])
+            job["status"] = "cancelled"
+            job["error"] = "用户取消：本次更新已停止"
+            raise
         except Exception as e:                              # noqa: BLE001
             logger.exception("更新全部失败")
             job["status"] = "failed"
@@ -963,14 +1013,17 @@ async def _run_update_all_job(job: Dict[str, Any], config: Dict[str, Any],
         finally:
             job["finishedAt"] = datetime.now().isoformat(timespec="seconds")
             try:
-                await finish_job(
+                # 收口用新任务跑：取消流程里原地 await 会立刻再抛一次 CancelledError
+                await _await_uncancelled(finish_job(
                     tenant_id=tenant_id, job_id=job["jobId"],
-                    status="failed" if job["status"] == "failed" else job["status"],
+                    status=("failed" if job["status"] == "failed"
+                            else "cancelled" if job["status"] == "cancelled"
+                            else job["status"]),
                     stats={"records_total": total_cnt, "records_synced": synced,
                            "records_failed": failed_cnt},
                     error=job.get("error"),
                     finished_steps=finished_steps + 1,
-                )
+                ))
             except Exception as e:                          # noqa: BLE001
                 logger.warning("写同步运行汇总失败（不影响同步）: {}", e)
             task_end()
@@ -1029,7 +1082,21 @@ async def _run_update_job(job: Dict[str, Any], config: Dict[str, Any],
                 bill_types=[bill_type],
             )
             job["result"] = result
-            job["status"] = "success" if result.get("success") else "partial"
+            if result.get("success"):
+                job["status"] = "success"
+            elif result.get("paused"):
+                # 被暂停挡住（orchestrator / sync_master 的暂停闸门）：不执行，不算失败
+                job["status"] = "skipped"
+            elif not result.get("results"):
+                # 压根没跑起来（配置停用/不存在/正被另一轮占用），不是"部分失败"
+                job["status"] = "skipped"
+            else:
+                job["status"] = "partial"
+        except asyncio.CancelledError:
+            logger.warning("同步任务被取消: jobId={}", job["jobId"])
+            job["status"] = "cancelled"
+            job["error"] = "用户取消：本次同步已停止"
+            raise
         except Exception as e:                              # noqa: BLE001
             logger.exception("更新失败: bill_type={}", bill_type)
             job["status"] = "failed"
@@ -1041,12 +1108,23 @@ async def _run_update_job(job: Dict[str, Any], config: Dict[str, Any],
                 summary = summarize_results((job.get("result") or {}).get("results"))
                 stats = {**summary["stats"],
                          **stats_from_master((job.get("result") or {}).get("master"))}
+                status = summary["status"]
                 error_text = job.get("error") or summary["error"]
-                await finish_job(
+                if job["status"] == "cancelled":
+                    status = "cancelled"
+                    error_text = job.get("error") or "用户取消：本次同步已停止"
+                elif job["status"] == "skipped":
+                    status = "cancelled"
+                    error_text = (job.get("result") or {}).get("message") or "本次未执行同步"
+                elif job["status"] == "failed":
+                    status = "failed"
+                    error_text = job.get("error") or error_text
+                # 收口用新任务跑：取消流程里原地 await 会立刻再抛一次 CancelledError
+                await _await_uncancelled(finish_job(
                     tenant_id=tenant_id, job_id=job["jobId"],
-                    status="failed" if job["status"] == "failed" else summary["status"],
+                    status="failed" if job["status"] == "failed" else status,
                     stats=stats, error=error_text,
-                )
+                ))
             except Exception as e:                          # noqa: BLE001
                 logger.warning("写同步运行汇总失败（不影响同步）: {}", e)
             task_end()
@@ -1065,6 +1143,18 @@ async def _run_job(job: Dict[str, Any], sync_type: str,
 
     <p>登记失败一律只记日志：job 元数据是旁路观测，绝不能让它把同步挡住
     （旧库没跑 V11.754 时 job_recorder 会自动降级）。</p>
+
+    <p><b>取消（`POST /api/sync/cancel`）</b>：任务被 `Task.cancel()` 后，
+    `await` 点会抛 `asyncio.CancelledError`（它是 BaseException，**不会**被
+    `except Exception` 吞掉）。这里的处理顺序是刻意的：</p>
+    <ol>
+      <li>先把 job 标成 `cancelled` 并写好原因，再**重新抛出** CancelledError ——
+          不重抛的话 asyncio 会认为任务"正常完成"，而它其实是被取消的；</li>
+      <li>`finally` 里照常收口 `sync_job` / `sync_history`：被取消时那些 running 行
+          必须落到 `cancelled`，否则页面会一直显示"正在同步"（下一次触发还会被挡）；</li>
+      <li>收口用的 DB 调用改成开新任务跑（`_await_uncancelled`）—— 在原任务里直接
+          await 的话，只要取消标志还在，第一个 await 就又抛一次，收口语句根本执行不到。</li>
+    </ol>
     """
     from core.job_recorder import (finish_job, job_context, start_job,
                                   summarize_results)
@@ -1102,11 +1192,20 @@ async def _run_job(job: Dict[str, Any], sync_type: str,
             job["result"] = result
             if result.get("success"):
                 job["status"] = "success"
+            elif result.get("paused"):
+                # 被暂停挡住（orchestrator 的暂停闸门）：不是失败，也不是"部分失败"
+                job["status"] = "skipped"
             elif not result.get("results"):
                 # 压根没跑起来（配置停用/不存在/正被另一轮占用），不是"部分失败"
                 job["status"] = "skipped"
             else:
                 job["status"] = "partial"
+        except asyncio.CancelledError:
+            # 用户点了「停止」：标状态 + 记原因，然后**必须重新抛出**（见 docstring）
+            logger.warning("同步任务被取消: jobId={}（已完成页的断点已落库）", job["jobId"])
+            job["status"] = "cancelled"
+            job["error"] = "用户取消：本次同步已停止（已完成页的断点已保留）"
+            raise
         except Exception as e:
             logger.exception("同步任务失败: jobId={}", job["jobId"])
             job["status"] = "failed"
@@ -1119,24 +1218,56 @@ async def _run_job(job: Dict[str, Any], sync_type: str,
                 summary = summarize_results((job.get("result") or {}).get("results"))
                 status = summary["status"]
                 error_text = summary["error"]
-                if job["status"] == "skipped":
+                if job["status"] == "cancelled":
+                    status = "cancelled"
+                    error_text = job.get("error") or "用户取消：本次同步已停止"
+                elif job["status"] == "skipped":
                     status = "cancelled"
                     error_text = (job.get("result") or {}).get("message") or "本次未执行同步"
                 elif job["status"] == "failed":
                     status = "failed"
                     error_text = job.get("error") or error_text
-                await finish_job(
+                await _await_uncancelled(finish_job(
                     tenant_id=int(job["tenantId"]),
                     job_id=job["jobId"],
                     status=status,
                     stats=summary["stats"],
                     error=error_text,
-                )
+                ))
             except Exception as e:                      # noqa: BLE001
                 logger.warning("写同步运行汇总失败（不影响同步）: {}", e)
             # 清忙标记 + 刷新"最后一次结束时刻"（空闲自动停机据此计时，见 main.idle_autostop）。
             # 用 time.monotonic 而不是 wall clock：系统时间被调整时不该让"空闲多久"算错。
             task_end()
+
+
+async def _await_uncancelled(coro):
+    """
+    在一个**新任务**里 await 协程，并把结果/异常带回来。
+
+    <p>为什么需要它（取消的收口必须跑完）：任务被 `task.cancel()` 之后，
+    当前任务身上带着"待取消"的标记 —— 它在下一个 await 点会**立刻**再抛一次
+    `CancelledError`。所以收口语句（把 `sync_history` / `sync_job` 从 running 改成
+    cancelled）如果在被取消的那个任务里直接 `await`，**根本执行不到**，
+    数据库里就留下永远 running 的行（页面显示"正在同步"，下一次触发还被它挡）。
+
+    <p>新任务不继承取消标记，能正常跑完；取消发生在收口之前时，用 `shield` 保证
+    收口不会被中途打断。</p>
+
+    <p>⚠️ 已经在取消流程里时，`await` 新任务本身也可能再抛一次 CancelledError ——
+    那是正常的（外层本来就要重抛），只是收口语句已经发出去了。</p>
+    """
+    helper = asyncio.ensure_future(coro)
+    try:
+        return await asyncio.shield(helper)
+    except asyncio.CancelledError:
+        # 又被打断：先让收口任务跑完（它最多几毫秒），再把取消继续往上抛
+        if not helper.done():
+            try:
+                await asyncio.wait_for(asyncio.shield(helper), timeout=10)
+            except Exception:                        # noqa: BLE001 - 收口失败不掩盖原始取消
+                pass
+        raise
 
 
 def task_begin() -> None:
@@ -1407,22 +1538,90 @@ async def pause_sync(request: web.Request) -> web.Response:
     </ol>
     <p>合起来：暂停 = **优雅停车 + 记断点**。所以"重启应用加载新代码"是安全的 ——
     不留假的"执行中"，重启后一条「立即同步」就接着来。</p>
-    """
-    from core.pipeline import set_paused
 
-    set_paused(True)
-    logger.warning("收到暂停请求：当前页完整处理完后停下（断点已记，重启后点同步续传）")
-    return web.json_response({"success": True, "paused": True,
-                              "message": "已请求暂停；当前页完整处理完后停下，断点会保留"})
+    <p><b>作用域（本次改造）</b>：body 可选给 {@code {"config_id": N}}。
+    给了 ⇒ <b>只暂停这一条配置</b>；不给 ⇒ 暂停全部（兼容原有的全局语义）。
+    原来"暂停一个租户等于暂停所有租户"的问题由此修掉，见 {@code core/pause.py}。
+    响应字段（{@code success} / {@code paused} / {@code message}）**保持不变**，
+    只按需追加 {@code scope} / {@code configId} 两个说明位 —— Java 侧 {@code setPaused}
+    读的是 {@code success}，新加字段不影响它。</p>
+    """
+    from core import pause as pause_registry
+
+    # body 是可选的：老的调用方（Java SyncEngineLauncher.setPaused）发的是**空体**，
+    # 读 JSON 会抛 ⇒ 一律按"没指定 config_id"处理，退回全局语义。
+    body: Dict[str, Any] = {}
+    try:
+        raw = await request.text()
+        if raw and raw.strip():
+            body = await request.json() or {}
+            if not isinstance(body, dict):
+                body = {}
+    except Exception:                              # noqa: BLE001 - 兼容空体/非 JSON
+        body = {}
+
+    config_id = body.get("config_id") or body.get("configId")
+    result = pause_registry.pause(config_id)
+
+    if result["scope"] == "config":
+        logger.warning(
+            "收到暂停请求（configId={}）：当前页完整处理完后停下（断点已记，重启后点同步续传）",
+            result["config_id"],
+        )
+        message = "已请求暂停该配置；当前页完整处理完后停下，断点会保留"
+    else:
+        logger.warning("收到暂停请求（全部配置）：当前页完整处理完后停下（断点已记，重启后点同步续传）")
+        message = "已请求暂停；当前页完整处理完后停下，断点会保留"
+
+    return web.json_response({
+        "success": True,
+        "paused": True,
+        "message": message,
+        # ── 追加（只增不改）──
+        "scope": result["scope"],
+        "configId": result["config_id"],
+        "pausedConfigs": pause_registry.paused_config_ids(),
+    })
 
 
 async def resume_sync(request: web.Request) -> web.Response:
-    """**继续**（`POST /api/sync/resume`）：清掉暂停标志，后续同步照常进行。"""
-    from core.pipeline import set_paused
+    """
+    **继续**（`POST /api/sync/resume`）：清掉暂停标志，后续同步照常进行。
 
-    set_paused(False)
-    logger.warning("收到继续请求：暂停标志已清除")
-    return web.json_response({"success": True, "paused": False, "message": "已继续"})
+    <p>body 可选 {@code {"config_id": N}}：给了只继续这一条配置；不给 = 全局继续
+    （同时清掉按配置的暂停，符合"全部继续"的按钮语义）。响应结构保持不变。</p>
+    """
+    from core import pause as pause_registry
+
+    body: Dict[str, Any] = {}
+    try:
+        raw = await request.text()
+        if raw and raw.strip():
+            body = await request.json() or {}
+            if not isinstance(body, dict):
+                body = {}
+    except Exception:                              # noqa: BLE001 - 兼容空体/非 JSON
+        body = {}
+
+    config_id = body.get("config_id") or body.get("configId")
+    result = pause_registry.resume(config_id)
+
+    if result["scope"] == "config":
+        logger.warning("收到继续请求（configId={}）：该配置的暂停标志已清除", result["config_id"])
+        message = "该配置已继续"
+    else:
+        logger.warning("收到继续请求：全部暂停标志已清除")
+        message = "已继续"
+
+    return web.json_response({
+        "success": True,
+        "paused": False,
+        "message": message,
+        # ── 追加（只增不改）──
+        "scope": result["scope"],
+        "configId": result["config_id"],
+        "pausedConfigs": pause_registry.paused_config_ids(),
+    })
 
 
 async def verify_counts(request: web.Request) -> web.Response:
@@ -1592,6 +1791,74 @@ async def set_rate(request: web.Request) -> web.Response:
     return web.json_response({"success": True, "rps": rps, "appliedTo": applied})
 
 
+async def cancel_sync(request: web.Request) -> web.Response:
+    """
+    **取消任务**（`POST /api/sync/cancel`，body `{"job_id": "..."}`）。
+
+    <p>与「暂停」的区别要分清：</p>
+    <ul>
+      <li><b>暂停</b>（`/api/sync/pause`）：在**页边界**优雅停车，断点保留，之后点「继续」
+          或再点「立即同步」就接着跑 —— 用于"临时让路"。</li>
+      <li><b>取消</b>（本端点）：直接把这次 `asyncio.Task` 停掉，作业记为 `cancelled`；
+          已完成页的数据与断点仍然在库里（同一套页边界落库逻辑），下次同步照常续传。</li>
+    </ul>
+
+    <p>返回：</p>
+    <ul>
+      <li>200 `{"success": true, "jobId", "status": "cancelled", "message"}` —— 已发出取消；</li>
+      <li>404 —— job 既不在 `_TASKS` 也不在 `_JOBS`（从来没跑过，或引擎重启后清空了内存表）；</li>
+      <li>400 —— 作业已经结束（`success/partial/failed/cancelled/skipped`），没有可取消的任务。</li>
+    </ul>
+
+    <p>⚠️ **只在进程内有效**：多副本部署时，取消请求必须打到**跑着该作业的那个副本**上；
+    跨副本取消需要 DB 状态标记 + 作业端轮询，属于**后续**的并发调度改造（本次不做）。</p>
+    """
+    try:
+        body = await request.json()
+    except Exception:
+        return web.json_response({"success": False, "message": "请求体必须是 JSON"}, status=400)
+
+    job_id = str(body.get("job_id") or body.get("jobId") or "").strip()
+    if not job_id:
+        return web.json_response({"success": False, "message": "缺少 job_id"}, status=400)
+
+    task = _TASKS.get(job_id)
+    job = _JOBS.get(job_id)
+
+    if task is None:
+        # 没有 task 引用：要么作业已结束（job 表里能查到终态），要么这个进程根本不认识它
+        if job is None:
+            return web.json_response(
+                {"success": False, "jobId": job_id,
+                 "message": "任务不存在（可能已结束，或引擎重启后内存任务表已清空）"},
+                status=404)
+        return web.json_response(
+            {"success": False, "jobId": job_id, "status": job.get("status"),
+             "message": "该任务已结束，无需取消"},
+            status=400)
+
+    if task.done():
+        return web.json_response(
+            {"success": False, "jobId": job_id,
+             "status": (job or {}).get("status"),
+             "message": "该任务已结束，无需取消"},
+            status=400)
+
+    # 先标记"取消中"：让调用方立刻从 /api/sync/job/{id} 看到状态变化，
+    # 真正的收口（sync_job / sync_history 落 cancelled）在任务自己的 finally 里做。
+    if job is not None:
+        job["status"] = "cancelling"
+    task.cancel()
+    logger.warning("收到取消请求: jobId={}（任务已收到取消信号）", job_id)
+
+    return web.json_response({
+        "success": True,
+        "jobId": job_id,
+        "status": "cancelling",
+        "message": "取消请求已发出；当前页处理完即停止，已完成页的断点会保留",
+    })
+
+
 async def get_state(request: web.Request) -> web.Response:
     """
     回读引擎的**运行期状态**（`GET /api/sync/state`）：当前速率 + 是否已暂停。
@@ -1609,13 +1876,18 @@ async def get_state(request: web.Request) -> web.Response:
     0 表示速率已存档、下次同步按它走 —— 别把它读成"失败"。</p>
     """
     from adapters.sources.ql361.client import get_global_rate, live_limiter_count
-    from core.pipeline import is_paused
+    from core import pause as pause_registry
 
+    pstate = pause_registry.status()
     return web.json_response({
         "success": True,
         "rps": get_global_rate(),
-        "paused": is_paused(),
+        # `paused` 语义不变：全局暂停 **或** 任一条配置被暂停 ⇒ true（页面据此决定按钮文案）
+        "paused": pstate["paused"],
         "appliedTo": live_limiter_count(),
+        # ── 追加（只增不改）：按配置的暂停明细，见 core/pause.py ──
+        "globalPaused": pstate["globalPaused"],
+        "pausedConfigs": pstate["pausedConfigs"],
     })
 
 
@@ -1664,6 +1936,8 @@ def create_app() -> web.Application:
     app.router.add_post("/api/sync/mapping/reload", reload_mapping_cache)
     app.router.add_post("/api/sync/pause", pause_sync)
     app.router.add_post("/api/sync/resume", resume_sync)
+    # 任务取消（按 job_id 直接停掉 asyncio.Task，见 cancel_sync 的说明）
+    app.router.add_post("/api/sync/cancel", cancel_sync)
     return app
 
 

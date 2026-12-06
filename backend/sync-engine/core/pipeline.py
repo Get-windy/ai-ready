@@ -49,19 +49,42 @@ from .mapper import DataMapper
 #   合起来：暂停 = 优雅停车 + 记断点。重启应用安全（不留假"执行中"），
 #   重启后点「立即同步」自动从暂停点续传。
 #
-#   注：暂停标志是**进程内存**，重启引擎自然清零 —— 所以重启后点同步不会被它挡住。
-# 放在本模块（而不是 api_server）是为了避开循环 import：api_server 要 import 这里。
-_PAUSE_FLAG = False
+#   注：暂停状态是**进程内存**，重启引擎自然清零 —— 所以重启后点同步不会被它挡住。
+#
+# ⚠️ **作用域（本次改造）**：暂停不再是「一个进程级布尔」—— 那等于暂停一个租户就把
+#    所有租户一起停了。现在统一走 `core/pause.py` 的暂停注册表：
+#      · 带 `config_id` ⇒ 只停这一条配置；
+#      · 不带 `config_id` ⇒ 停全部（兼容原有的全局语义）。
+#    本模块保留 `is_paused(config_id=...)` / `set_paused()` 这两个入口，是为了不惊扰
+#    既有调用方（它们的行为语义不变），内部实现全部委托给注册表。
+#
+# ⚠️ **不在本次范围**：多副本之间的 DB 抢占、暂停是否跨副本生效、作业排队与公平调度，
+#    都是**后续**的并发调度改造；此处只是进程内的按配置暂停。
+from . import pause as pause_registry
 
 
-def set_paused(paused: bool) -> None:
-    """暂停/继续对外同步（见 api_server 的 pause / resume 端点）"""
-    global _PAUSE_FLAG
-    _PAUSE_FLAG = bool(paused)
+def set_paused(paused: bool, config_id: Optional[int] = None) -> None:
+    """
+    暂停/继续对外同步（见 api_server 的 pause / resume 端点）。
+
+    Args:
+        paused: True=暂停，False=继续
+        config_id: 只作用于这一条配置；None ⇒ 全局（兼容旧行为）
+    """
+    if paused:
+        pause_registry.pause(config_id)
+    else:
+        pause_registry.resume(config_id)
 
 
-def is_paused() -> bool:
-    return _PAUSE_FLAG
+def is_paused(config_id: Optional[int] = None) -> bool:
+    """
+    当前是否应该停下（pipeline 只在**页边界**调用）。
+
+    - 传 `config_id`：全局暂停 **或** 该配置被单独暂停 ⇒ True；
+    - 不传：只看全局暂停（旧调用方的口径）。
+    """
+    return pause_registry.is_paused(config_id)
 
 
 @dataclass
@@ -227,9 +250,13 @@ class SyncPipeline:
                 logger.debug("更新运行进度失败（不影响同步）: {}", e)
 
             # 暂停了就**不再往下一个单据类型走**：本次到此为止，
-            # 下次同步会从各自类型的断点（pages_fetched）接着跑
-            if is_paused():
-                logger.warning("已暂停，其余单据类型本次不再同步（断点已记录，下次续传）")
+            # 下次同步会从各自类型的断点（pages_fetched）接着跑。
+            # ⚠️ 按**本条配置**判定：别的租户/配置被暂停不该把我这条也停了。
+            if is_paused(self.config_id):
+                logger.warning(
+                    "配置 {} 已暂停（{}），其余单据类型本次不再同步（断点已记录，下次续传）",
+                    self.config_id, pause_registry.pause_reason(self.config_id),
+                )
                 break
 
             await asyncio.sleep(self.page_delay)
@@ -501,12 +528,17 @@ class SyncPipeline:
             while has_more:
                 # 暂停检查（**页边界**）：收到暂停就先收尾这一批，而不是被硬中断 ——
                 # 页内断会留下对不上的进度，而 `pages_fetched` 正是续传要用的断点。
-                if is_paused():
+                # 判定按**本条配置**（全局暂停 或 本配置被单独暂停 都算停），
+                # 所以"暂停租户 A"不再连带停掉租户 B。
+                if is_paused(self.config_id):
                     # 走到这里说明**整页已处理完**（列表落库 + 明细 + 图片 + 业务表都做完了），
                     # 停在页边界 = 满足"当前单据完整走完所有流程"。
+                    # 已完成页的进度（pages_fetched / records_synced）在上一次循环里已经
+                    # `touch_sync_activity` 落库，所以这里只管把这条 history 收口为 paused。
                     logger.warning(
-                        "收到暂停请求：[{}] 第 {} 页已完整处理，就此停下"
+                        "收到暂停请求（{}）：[{}] 第 {} 页已完整处理，就此停下"
                         "（本次成功 {} 条；已记录断点，重启后点「立即同步」从这里续传）",
+                        pause_registry.pause_reason(self.config_id),
                         bill_type, result.page_count, result.success_count,
                     )
                     result.status = "paused"
