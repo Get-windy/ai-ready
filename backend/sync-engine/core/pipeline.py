@@ -491,6 +491,13 @@ class SyncPipeline:
             has_more = True
             total_reported: Optional[int] = None
 
+            # ── 增量水位采样（本批记录里源端更新时间的最大值）──
+            # 为什么用「源端更新时间」而不是「同步开始时间」：用开始时间当水位，
+            # 同步过程中源端新增/修改的单据（其更新时间晚于开始时间、但本次没拉到）
+            # 会被永久划到下次增量窗口之外 —— 这就是"漏数据"。
+            # 只有本批**零失败**（status=success）才会拿它推进水位（见下方调用点）。
+            batch_watermark: Optional[datetime] = None
+
             while has_more:
                 # 暂停检查（**页边界**）：收到暂停就先收尾这一批，而不是被硬中断 ——
                 # 页内断会留下对不上的进度，而 `pages_fetched` 正是续传要用的断点。
@@ -562,6 +569,14 @@ class SyncPipeline:
                 result.success_count += success
                 result.failed_count += failed
                 result.page_count += 1
+
+                # 采样本页记录的源端更新时间，取整批最大值（见上方 batch_watermark 说明）。
+                # 只采样**从源侧拿到的原始行**，不做任何推断；字段缺失/解析失败时就跳过该行。
+                page_watermark = self._max_source_modified_at(records)
+                if page_watermark is not None and (
+                    batch_watermark is None or page_watermark > batch_watermark
+                ):
+                    batch_watermark = page_watermark
 
                 # 盖"还有数据在动"的时间戳 + 写进度（每页一次）。
                 # 时间戳用于区分"还在同步"与"卡住了"（判据是有没有活动，不是跑了多久）；
@@ -636,6 +651,45 @@ class SyncPipeline:
                 error_detail="\n".join(detail_lines),
             )
 
+            # ── 增量水位推进（只在本类**整批零失败**时做）──
+            #
+            # 为什么必须「status == 'success' 且失败数为 0」才推进：
+            #   水位是一个**承诺**——"watermark_at 之前的数据都已完整搬过来了"。
+            #   · partial（有 records_failed / biz_failed）：说明有一部分行没落库，
+            #     它们的时间戳可能正好是水位候选值。此时推进水位，下次增量就从水位之后拉，
+            #     那批失败的行被永久划到窗口之外 ⇒ 静默丢数据，而且再也没有机会补。
+            #   · failed（异常中断）：同上，且更严重（可能整页都没落）。
+            #   · skipped（本次没跑）／paused（跑到一半停下）：本批数据并不完整，
+            #     更不能拿它当"已确认"的水位。
+            #   ⇒ 宁可这次不推进、下次多拉一段（重复拉是幂等 UPSERT，代价只是慢一点），
+            #     也绝不提前推进（漏数据是不可逆的）。源侧还有 15 分钟回看重叠兜底。
+            #
+            # watermark_at 取值优先级：
+            #   ① 本批记录里源端更新时间（modifytime/lastmodifytime/updatetime）的最大值
+            #      —— 这是"数据真实变化到什么时刻"的客观依据；
+            #   ② 取不到（源侧没给这些字段/格式不认识/本批一条都没拉到）时退回 utcnow()：
+            #      此时本批要么已确认无新数据，要么无法判断，用当前时刻做保守水位，
+            #      再叠加源侧 15 分钟回看重叠，边界上的数据不会漏。
+            #
+            # 验证模式（verify_limit > 0）**不推进水位**：它只拉第一页 N 条样本，
+            # 拿样本当"已同步到此刻"会让正式增量把中间的数据静默跳过。
+            if result.status == "success" and self.verify_limit <= 0:
+                watermark_at = batch_watermark or datetime.utcnow()
+                try:
+                    await self.target.record_watermark(
+                        tenant_id=self.tenant_id,
+                        config_id=self.config_id,
+                        bill_type=bill_type,
+                        source_name=self.source.name,
+                        watermark_at=watermark_at,
+                    )
+                except Exception as e:  # noqa: BLE001 - 水位记账失败绝不影响同步结果
+                    # 适配器内部已兜过一层异常；这里再兜一次，防止别的实现（或属性缺失）
+                    # 把一次成功的同步拖成失败。
+                    logger.warning("增量水位推进失败（不影响同步，下次会多拉一段）: {}", e)
+            elif result.status == "success":
+                logger.info("验证模式 [{}] 不推进增量水位（只拉了样本）", bill_type)
+
         except Exception as e:
             logger.error("同步 [{}] 失败: {}", bill_type, e)
             result.status = "failed"
@@ -672,6 +726,60 @@ class SyncPipeline:
             result.duration_seconds = time.monotonic() - start_time
 
         return result
+
+    @staticmethod
+    def _parse_source_time(value: Any) -> Optional[datetime]:
+        """
+        解析源端时间字段。
+
+        源系统（ql361）给的是 `'2026-12-05 10:31:07'` 这种文本，也可能是 datetime / 毫秒时间戳。
+        解析不出来就返回 None —— **绝不猜**：猜错的时间会让水位跳错位置，比不推进更糟。
+        """
+        if value is None or isinstance(value, bool):
+            return None
+        if isinstance(value, datetime):
+            return value
+        if isinstance(value, (int, float)):
+            # 13 位毫秒 / 10 位秒都见过，按量级判断；明显不是时间戳的直接放弃
+            ts = float(value)
+            if ts > 1e11:
+                ts /= 1000.0
+            try:
+                return datetime.utcfromtimestamp(ts)
+            except (OverflowError, OSError, ValueError):
+                return None
+        s = str(value).strip()
+        if not s:
+            return None
+        for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M:%S.%f", "%Y-%m-%dT%H:%M:%S"):
+            try:
+                return datetime.strptime(s[:26] if "%f" in fmt else s[:19], fmt)
+            except ValueError:
+                continue
+        return None
+
+    @classmethod
+    def _max_source_modified_at(cls, records: List[Dict[str, Any]]) -> Optional[datetime]:
+        """
+        取一批记录里**源端更新时间**的最大值（增量水位候选值）。
+
+        字段优先级 `modifytime` → `lastmodifytime` → `updatetime`：
+        同一行里按顺序取**第一个能解析出时间**的（不同单据类型的字段名不一致，
+        ql361 列表接口给的是 `modifytime`，明细/部分接口是 `lastmodifytime` / `updatetime`）。
+        整批都没有任何可用时间 ⇒ 返回 None，由调用方退回 `datetime.utcnow()`。
+        """
+        best: Optional[datetime] = None
+        for record in records or ():
+            if not isinstance(record, dict):
+                continue
+            ts: Optional[datetime] = None
+            for key in ("modifytime", "lastmodifytime", "updatetime"):
+                ts = cls._parse_source_time(record.get(key))
+                if ts is not None:
+                    break
+            if ts is not None and (best is None or ts > best):
+                best = ts
+        return best
 
     async def _count_source_bills(self, bill_type: str) -> Optional[int]:
         """

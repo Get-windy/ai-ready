@@ -182,12 +182,75 @@ class AiReadyTargetAdapter(TargetAdapter):
         bill_type: str,
     ) -> Optional[str]:
         """
-        查询「本租户 + 本配置 + 本单据类型」最后成功同步的开始时间。
+        查询「本租户 + 本配置 + 本单据类型」的增量水位（ISO 时间字符串，无则 None）。
+
+        取数顺序（**新表优先，旧逻辑兜底**）：
+        1. `sync_watermark.watermark_at`（V11.755.0 建表，见 record_watermark）——
+           它是「已确认零失败同步过的数据里源端更新时间的最大值」，
+           重跑某一类也会推进它，因此比 sync_history 的 start_time 更贴近真实进度；
+           还能避免用「开始时间」当水位而漏掉同步过程中新增的数据。
+           先按 tenant+config+bill_type+source_name 精确匹配；同一配置下换过源名时，
+           退回只按 tenant+config+bill_type 匹配（水位按单据类型记账，不按源名拆行）。
+        2. 老逻辑：`sync_history` 里该类型最近一行的 start_time（status in success/partial）。
+           保留它有两个用处：老库没跑新迁移、或该类还没写过水位（首次/刚上线）时仍能增量。
 
         ⚠️ 必须带 tenant_id + config_id：
         - 漏 tenant_id → 拿到别的租户的进度（本租户增量同步跳数据）
         - 漏 config_id → 同一租户换了外部账号后沿用旧进度
+
+        ⚠️ 查水位表**失败不抛**（表不存在/权限问题时只记 debug），直接退回 sync_history：
+        取水位的唯一职责是「别漏数据」，不能因为新表不可用就把增量同步整条挡住。
         """
+        watermark_at: Optional[datetime] = None
+        try:
+            async with self._get_session() as session:
+                row = (await session.execute(
+                    text("""
+                        SELECT watermark_at FROM sync_watermark
+                        WHERE tenant_id = :tenant_id
+                          AND config_id = :config_id
+                          AND bill_type = :bill_type
+                          AND source_name = :source_name
+                        LIMIT 1
+                    """),
+                    {
+                        "tenant_id": tenant_id, "config_id": config_id,
+                        "bill_type": bill_type, "source_name": source_name,
+                    },
+                )).scalar_one_or_none()
+                if row is None:
+                    # 源名不匹配（换过账号/源实现）时兜底：水位按单据类型记账，
+                    # 唯一键里没有 source_name，这里也不该因为源名不同就丢掉水位。
+                    row = (await session.execute(
+                        text("""
+                            SELECT watermark_at FROM sync_watermark
+                            WHERE tenant_id = :tenant_id
+                              AND config_id = :config_id
+                              AND bill_type = :bill_type
+                            ORDER BY watermark_at DESC
+                            LIMIT 1
+                        """),
+                        {
+                            "tenant_id": tenant_id, "config_id": config_id,
+                            "bill_type": bill_type,
+                        },
+                    )).scalar_one_or_none()
+            if isinstance(row, datetime):
+                watermark_at = row
+            elif row is not None:
+                watermark_at = _parse_timestamp(row)
+        except Exception as e:  # noqa: BLE001 - 新表不可用就退回旧逻辑，绝不挡住同步
+            watermark_at = None
+            logger.debug("读取增量水位表失败（退回 sync_history 判定）: {}", e)
+
+        if watermark_at is not None:
+            logger.debug(
+                "增量水位 [tenant={} config={} type={}]: {}（sync_watermark）",
+                tenant_id, config_id, bill_type, watermark_at,
+            )
+            return watermark_at.isoformat()
+
+        legacy_row: Optional[datetime] = None
         async with self._get_session() as session:
             result = await session.execute(
                 text("""
@@ -208,9 +271,84 @@ class AiReadyTargetAdapter(TargetAdapter):
             row = result.scalar_one_or_none()
             if row is None:
                 return None
-            if isinstance(row, datetime):
-                return row.isoformat()
-            return str(row)
+            legacy_row = row if isinstance(row, datetime) else None
+            return legacy_row.isoformat() if legacy_row is not None else str(row)
+
+    # ==================== 增量水位（sync_watermark） ====================
+
+    async def record_watermark(
+        self,
+        *,
+        tenant_id: int,
+        config_id: int,
+        bill_type: str,
+        source_name: str,
+        watermark_at: datetime,
+    ) -> None:
+        """
+        推进「本租户 + 本配置 + 本单据类型」的增量水位（`sync_watermark`，V11.755.0）。
+
+        只有管道在「**整类零失败**（status=success）」时才会调到这里：
+        partial / skipped / failed 一律不推进 —— 水位只对已被完整搬过来的数据负责，
+        提前推进等于把没搬成功的行永久划到增量窗口之外（静默丢数据）。
+
+        Args:
+            watermark_at: 本批记录里**源端更新时间**（modifytime/lastmodifytime/updatetime）
+                          的最大值；取不到时由调用方传 `datetime.utcnow()`。
+
+        写入语义：
+        * `ON CONFLICT (tenant_id, config_id, bill_type)` —— 与迁移建的唯一索引对齐，
+          一行一个水位，重跑覆盖同一行而不是追加；
+        * `watermark_at = GREATEST(已有, 本次)` —— 水位**只前进不后退**：
+          重跑老数据、并发两批同时收尾、时钟抖动都不会让水位倒退（倒退 = 下次重复拉一大段）；
+        * `last_success_at` / `update_time` 一律刷新为 `now()`（表示「这个水位刚被确认」），
+          即使 watermark_at 没变也刷新，便于判断水位是否还在被推进。
+
+        ⚠️ **任何异常只记 warning，绝不向上抛**：水位记账是优化项，写不进去最多下次多拉一段
+        （源侧还有 15 分钟回看重叠兜底），不能因为它让一次成功的同步被标成失败。
+        """
+        if not isinstance(watermark_at, datetime):
+            logger.warning(
+                "水位记录被跳过 [tenant={} config={} type={}]: watermark_at 类型非法（{}）",
+                tenant_id, config_id, bill_type, type(watermark_at).__name__,
+            )
+            return
+        try:
+            async with self._get_session() as session:
+                await session.execute(
+                    text("""
+                        INSERT INTO sync_watermark
+                            (tenant_id, config_id, bill_type, source_name,
+                             watermark_at, last_success_at, create_time, update_time)
+                        VALUES
+                            (:tenant_id, :config_id, :bill_type, :source_name,
+                             :watermark_at, NOW(), NOW(), NOW())
+                        ON CONFLICT (tenant_id, config_id, bill_type)
+                        DO UPDATE SET
+                            source_name = EXCLUDED.source_name,
+                            watermark_at = GREATEST(sync_watermark.watermark_at,
+                                                    EXCLUDED.watermark_at),
+                            last_success_at = NOW(),
+                            update_time = NOW()
+                    """),
+                    {
+                        "tenant_id": tenant_id,
+                        "config_id": config_id,
+                        "bill_type": bill_type,
+                        "source_name": source_name,
+                        "watermark_at": watermark_at,
+                    },
+                )
+                await session.commit()
+            logger.info(
+                "增量水位推进 [tenant={} config={} type={}]: {}（源={}）",
+                tenant_id, config_id, bill_type, watermark_at, source_name,
+            )
+        except Exception as e:  # noqa: BLE001 - 水位记账失败绝不影响同步结果
+            logger.warning(
+                "增量水位写入失败（不影响同步，下次会多拉一段）[tenant={} config={} type={}]: {}",
+                tenant_id, config_id, bill_type, e,
+            )
 
     async def mark_interrupted_running_logs(self, engine_started_at: datetime) -> int:
         """
