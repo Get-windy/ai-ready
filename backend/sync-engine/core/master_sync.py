@@ -2686,11 +2686,16 @@ async def _localize_master_images(
         )
         try:
             done = 0
+            # ⚠️ 必须传一个集合：`_localize_image_columns` 只有拿到它才会把
+            # 本地地址**回写 erp_product.image_url**。传 None 时它只下载/复用，
+            # 统计里算“成功”，但商品行还是外链 —— 2026-12-06 实测 1278 条“成功”
+            # 却只有几十行真正落库，就是这里传了 None。
+            synced_product_images: set = set()
             for product_id, url in pending:
                 try:
                     await _localize_image_columns(
                         session, {"image_url": url, "product_id": product_id},
-                        localizer, tenant_id, None)
+                        localizer, tenant_id, synced_product_images)
                 except Exception as e:                   # noqa: BLE001
                     fail += 1
                     if fail <= 3:
