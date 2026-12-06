@@ -2492,12 +2492,8 @@ async def run_master_sync(client, db_dsn: str, tenant_id: int,
                 logger.warning("资料同步 {} 失败: {}", kind, str(e).splitlines()[0][:150])
             _history_finish(cur, conn, log_id, results[kind])
     finally:
-        # 图片本地化**不依赖本次 goods 是否真的重拉**：库里有外链图就该补
-        # （上次可能没跑完）。它已是后台任务，不会阻塞单据同步 ——
-        # 2026-12-06 的故障正是它被误当成同步主链路、顺序下载 2000+ 张图。
-        # 后台任务会先数待处理数，为 0 直接返回。
-        if ctx:
-            _schedule_image_localization(tenant_id, ctx)
+        # 图片本地化由 orchestrator 在**单据同步结束后**调度（见 sync_config），
+        # 这里不再启动：与单据并发写 erp_product 会死锁。
         cur.close()
         conn.close()
     return results
@@ -2704,6 +2700,19 @@ async def _localize_master_images(
                 # 每 5 张刷一次台账：2021 张图也能看到"已本地化 X / 共 N"
                 if on_progress and (done % 5 == 0 or done == len(pending)):
                     on_progress(done)
+                # 每 50 张落一次盘：任务中断也不会把已处理的图全部回滚
+                if done % 50 == 0:
+                    await session.commit()
+                    # 若期间又有同步任务开始，先让路，剩下的下次再补，避免写冲突
+                    try:
+                        from core.orchestrator import sync_busy
+                        if sync_busy():
+                            logger.info(
+                                "检测到新的同步任务，图片本地化暂停于 {}/{}（下次继续）",
+                                done, len(pending))
+                            break
+                    except Exception:                   # noqa: BLE001
+                        pass
             await session.commit()
             st = dict(localizer.stats or {})
             st.update({"total": len(pending), "errors": fail})

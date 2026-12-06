@@ -218,8 +218,12 @@ class TenantSyncOrchestrator:
                     # 用户口径（2026-10-18）：重复点「立即同步」不该把整档资料再拉一遍
                     # （商品/客户/供应商几万条，纯属冗余）。首次同步没有台账 ⇒ 仍会全跑；
                     # 单项刷新走 /api/sync/master 的显式 kinds（不受 TTL 限制）。
+                    # schedule_images=False：图片本地化要等**单据同步结束后**再跑，
+                    # 否则和单据写入并发更新 erp_product 会互相死锁（2026-12-06 实测：
+                    # 本地化事务被 deadlock 打成 aborted，几百张图与部分明细一起失败）。
                     master_result = await self.sync_master(config_id, trigger_type=trigger_type,
-                                                           incremental=True)
+                                                           incremental=True,
+                                                           schedule_images=False)
                     logger.info("基础资料先行同步完成: {}", master_result.get("results"))
                 except Exception as e:      # noqa: BLE001
                     # 资料失败**不阻断**单据同步：能落的先落，资料下次再补。
@@ -232,6 +236,22 @@ class TenantSyncOrchestrator:
                                               trigger_type=trigger_type,
                                               bill_types=bill_types,
                                               force=force)
+
+            # 单据同步结束后再在后台补商品图片：此时没有并发写 erp_product 的事务，
+            # 不会死锁；台账仍是 `master:image`，进度照常可见。
+            try:
+                from core.master_sync import _schedule_image_localization
+
+                _schedule_image_localization(int(config["tenant_id"]), {
+                    "tenant_id": int(config["tenant_id"]),
+                    "config_id": config_id,
+                    "config_name": config.get("display_name") or config.get("source_type"),
+                    "source_type": config.get("source_type"),
+                    "trigger_type": trigger_type,
+                    "sync_type": sync_type,
+                })
+            except Exception as e:                      # noqa: BLE001
+                logger.warning("启动商品图片本地化失败（不影响同步）: {}", str(e)[:160])
         return {
             "configId": config_id,
             "tenantId": config["tenant_id"],
@@ -251,6 +271,7 @@ class TenantSyncOrchestrator:
         kinds: Optional[List[str]] = None,
         trigger_type: str = "manual",
         incremental: bool = False,
+        schedule_images: bool = True,
     ) -> Dict[str, Any]:
         """
         执行**基础资料**同步（商品/客户/供应商/仓库/银行账户/分类/标签/等级/价格关联）
@@ -343,6 +364,14 @@ class TenantSyncOrchestrator:
             await analyze_tables(master_tables)
             failed = [k for k, v in results.items() if str(v).startswith("失败")]
             logger.info("基础资料同步完成: {} 项，失败 {}", len(results), len(failed))
+            # 独立触发的基础资料同步（/api/sync/master）结束时也补图片；
+            # 显式点名 image 时已经同步跑过，不再重复调度。
+            if schedule_images and (not kinds or "image" not in kinds):
+                try:
+                    from core.master_sync import _schedule_image_localization
+                    _schedule_image_localization(tenant_id, master_history_ctx)
+                except Exception as e:                  # noqa: BLE001
+                    logger.warning("启动商品图片本地化失败（不影响同步）: {}", str(e)[:160])
             return {
                 "configId": config_id, "tenantId": tenant_id,
                 "success": not failed, "results": results,
