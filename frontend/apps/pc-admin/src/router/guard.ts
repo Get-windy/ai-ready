@@ -109,11 +109,19 @@ export function setupRouterGuard(router: Router, options?: RouterGuardOptions) {
           if (userStore.userInfo?.passwordExpired) {
             message.warning('您的密码已过期，请及时修改密码', 5)
           }
-        } catch (err) {
-          console.warn('[路由守卫] getUserInfo() 失败:', err)
-          resetDynamicRoutesLoaded()
-          userStore.logout()
-          return { path: '/login', replace: true }
+        } catch (err: any) {
+          const status = err?.response?.status ?? err?.status
+          // 只有明确的 401/403 才代表“登录失效”；5xx / 网络错误是服务暂不可用，
+          // 此时清登录态会把用户踢回登录页并误报“登录已过期”（2026-12-06 实报）。
+          if (status === 401 || status === 403) {
+            console.warn('[路由守卫] getUserInfo() 被拒绝(status=' + status + ')，跳转登录页')
+            resetDynamicRoutesLoaded()
+            userStore.logout()
+            return { path: '/login', replace: true }
+          }
+          console.warn('[路由守卫] 用户信息加载失败（服务暂不可用），保留登录态:', status, err)
+          message.warning('同步服务暂时不可用，请稍后刷新页面')
+          // 放行当前导航：页面内的接口会自行重试；不要再打断用户会话
         }
       }
 

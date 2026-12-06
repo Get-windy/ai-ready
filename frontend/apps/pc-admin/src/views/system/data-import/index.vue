@@ -37,11 +37,16 @@
               停止只停"服务"，**同步配置与同步历史全部保留** —— 下次启动接着用。
             -->
             <a-divider type="vertical" />
+            <!-- 服务在线 ≠ 有任务在跑：两个状态必须分开显示，
+                 否则用户会以为“运行中”就是正在搬数据（2026-12-06 实报）。 -->
             <a-tag :color="syncServiceRunning ? 'green' : 'default'">
-              {{ syncServiceRunning ? '外链同步：运行中' : '外链同步：已停止' }}
+              {{ syncServiceRunning ? '同步服务：在线' : '同步服务：已停止' }}
+            </a-tag>
+            <a-tag v-if="engineHasActiveJob" color="processing">
+              正在同步（{{ engineActiveConfigs.length }} 个平台）
             </a-tag>
             <!-- 正在跑的异步任务：一轮是否结束以引擎 job.status 为准（见 watchSyncJob） -->
-            <a-tag v-if="syncJobText" color="processing" style="margin-left: 8px">
+            <a-tag v-if="syncJobText" color="processing">
               {{ syncJobText }}
             </a-tag>
             <a-button

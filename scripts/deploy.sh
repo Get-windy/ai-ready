@@ -61,6 +61,12 @@ for s in "${SERVICES[@]}"; do
   docker push "$dst"
 done
 
+# 只部署单个服务时**不要动它的依赖**：compose 原本会因 IMAGE_TAG 变化
+# 把 backend 一起重建（frontend depends_on backend），后端重启 90 秒期间
+# nginx 全部 /api 返回 502（2026-12-06 实报：前端发版把后端带重启了）。
+DEPS_FLAG=""
+[ -n "$ONLY_SVC" ] && DEPS_FLAG="--no-deps"
+
 echo "==> [3/3] 服务器拉取并重启"
 ssh -p "$SSH_PORT" -i "$SSH_KEY" "$SERVER" "bash -s" <<REMOTE
 set -e
@@ -69,7 +75,7 @@ for s in ${SERVICES[*]}; do
   docker pull '$REG_VPC/$PREFIX-'\$s':$VERSION'
   docker tag  '$REG_VPC/$PREFIX-'\$s':$VERSION' '$PREFIX-'\$s':$VERSION'
 done
-IMAGE_TAG=$VERSION docker compose up -d --no-build ${SERVICES[*]}
+IMAGE_TAG=$VERSION docker compose up -d --no-build $DEPS_FLAG ${SERVICES[*]}
 docker compose ps
 REMOTE
 

@@ -233,6 +233,12 @@ export async function verifyToken(): Promise<boolean> {
     }
 
     if (!response.ok) {
+      // 5xx / 429 = 服务暂不可用（重启、过载），**不能判定 token 失效**。
+      // 否则后端重启的几十秒里，每个导航都会把用户踢回登录页并弹“登录已过期”。
+      if (response.status >= 500 || response.status === 429) {
+        console.warn(`${T} verifyToken: 服务暂不可用(${response.status})，保留登录态`)
+        return true
+      }
       console.warn(`${T} verifyToken: 后端拒绝, status=${response.status}`)
       lastVerifiedToken = null
       lastVerifiedTime = 0
@@ -252,10 +258,9 @@ export async function verifyToken(): Promise<boolean> {
     }
     return valid
   } catch (err) {
-    console.warn(`${T} verifyToken: 请求失败`, err)
-    lastVerifiedToken = null
-    lastVerifiedTime = 0
-    return false
+    // 网络层失败同样不等于 token 失效：保留登录态，交给后续真实请求的 401 判定
+    console.warn(`${T} verifyToken: 请求失败（按服务不可用处理，保留登录态）`, err)
+    return true
   }
 }
 

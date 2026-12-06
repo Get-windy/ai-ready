@@ -227,6 +227,9 @@ export const useUserStore = defineStore('user', {
     async logout() {
       try {
         await userApi.logout()
+      } catch {
+        // 后端不可用（重启中 502）时登出接口必然失败：本地状态仍要清干净，
+        // 更不能把异常抛回路由守卫造成 Unhandled Promise。
       } finally {
         this.token = ''
         this.userId = 0

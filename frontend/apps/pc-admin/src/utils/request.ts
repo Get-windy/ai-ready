@@ -10,6 +10,21 @@ import 'nprogress/nprogress.css'
 
 NProgress.configure({ showSpinner: false, minimum: 0.1 })
 
+/**
+ * 5xx 全局提示节流。
+ *
+ * 后端重启的几十秒里，页面上每个轮询接口都会失败并各自重试 2 次 ——
+ * 若逐次弹错，会瞬间刷出几十条 toast（2026-12-06 实报「错误提示泄露到页面上」）。
+ * 5 秒内只提示一次“服务暂时不可用”，细节留在控制台。
+ */
+let lastServerErrorToastAt = 0
+function showServerUnavailableOnce() {
+  const now = Date.now()
+  if (now - lastServerErrorToastAt < 5000) return
+  lastServerErrorToastAt = now
+  message.error('服务暂时不可用，请稍后重试')
+}
+
 // ── 类型定义 ────────────────────────────────────────────
 
 /** 统一响应结构（支持透传后端返回的额外字段如 records/total 等） */
@@ -296,15 +311,20 @@ service.interceptors.response.use(
     const url = `${config?.baseURL || ''}${config?.url || ''}`
     console.warn(`[API] ${config?.method?.toUpperCase() || '?'} ${url} → ${error.response?.status || '网络错误'}`, error.message)
 
-    // 通过错误上报系统记录
-    reportError({
-      type: 'ajax',
-      error: error.message || 'API请求失败',
-      timestamp: new Date().toISOString(),
-      url,
-      stack: error.stack,
-      extra: { status: error.response?.status, method: config?.method }
-    })
+    // 通过错误上报系统记录。
+    // 5xx / 网络失败（后端重启、断网）不上报 —— 否则一次重启会灌满 Sentry，
+    // 且上报请求本身也打向同一下线的后端。
+    const httpStatus = error.response?.status
+    if (httpStatus && httpStatus < 500) {
+      reportError({
+        type: 'ajax',
+        error: error.message || 'API请求失败',
+        timestamp: new Date().toISOString(),
+        url,
+        stack: error.stack,
+        extra: { status: httpStatus, method: config?.method }
+      })
+    }
 
     // 请求失败：结束进度条
     NProgress.done()
@@ -345,44 +365,46 @@ service.interceptors.response.use(
     // 处理 HTTP 错误
     if (error.response) {
       const { status } = error.response
-      // 后端业务拒绝（BusinessException）会按错误码映射成 HTTP 4xx/5xx，此时**响应体里带着可读原因**
+      // 后端业务拒绝（BusinessException）会按错误码映射成 HTTP 4xx，此时**响应体里带着可读原因**
       // （例如「该往来单位已被业务单据引用，不能删除；请改用「停用」」）。
-      // 原先这里只按状态码弹通用文案，把业务原因整段丢掉了 —— 用户只看到"请求错误 (400)"。
       // 口径：**服务端有 message 就用它**，没有才回落到通用文案。
       const serverMsg = extractServerMessage(error.response.data)
-      switch (status) {
-        case 401:
-          if (!config?._skipAuthRefresh) {
-            try {
-              return await refreshTokenAndRetry((newToken) => {
-                config.headers.Authorization = `Bearer ${newToken}`
-                config._skipAuthRefresh = true
-                return service(config)
-              })
-            } catch {
-              // refreshTokenAndRetry 内部已处理跳转，此处作为安全保障
-              handleUnauthorized()
-              return Promise.reject(error)
+      if (status >= 500) {
+        // 网关/后端不可用：只提示一次，不把 "请求错误 (502)" 这种原始文案铺到页面
+        console.error('[API] 服务端错误', status, url, serverMsg)
+        showServerUnavailableOnce()
+      } else {
+        switch (status) {
+          case 401:
+            if (!config?._skipAuthRefresh) {
+              try {
+                return await refreshTokenAndRetry((newToken) => {
+                  config.headers.Authorization = `Bearer ${newToken}`
+                  config._skipAuthRefresh = true
+                  return service(config)
+                })
+              } catch {
+                // refreshTokenAndRetry 内部已处理跳转，此处作为安全保障
+                handleUnauthorized()
+                return Promise.reject(error)
+              }
             }
-          }
-          handleUnauthorized()
-          break
-        case 403:
-          message.error(serverMsg || '拒绝访问')
-          break
-        case 404:
-          message.error(serverMsg || '请求资源不存在')
-          break
-        case 500:
-          message.error(serverMsg || '服务器内部错误')
-          break
-        default:
-          message.error(serverMsg || `请求错误 (${status})`)
+            handleUnauthorized()
+            break
+          case 403:
+            message.error(serverMsg || '拒绝访问')
+            break
+          case 404:
+            message.error(serverMsg || '请求资源不存在')
+            break
+          default:
+            message.error(serverMsg || `请求错误 (${status})`)
+        }
       }
     } else if (error.code === 'ECONNABORTED') {
-      message.error('请求超时，请稍后重试')
+      showServerUnavailableOnce()
     } else {
-      message.error('网络连接异常，请检查网络')
+      showServerUnavailableOnce()
     }
 
     return Promise.reject(error)
