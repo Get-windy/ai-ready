@@ -1473,9 +1473,20 @@ async function loadConfigs() {
     configs.value = Array.isArray(res) ? res : []
     // 顺带刷一下服务状态：页面加载与点「刷新」都走这里，省一个单独的 onMounted
     loadEngineStatus()
-    if (configs.value.length > 0 && !selectedConfig.value) {
-      selectedConfigKeys.value = [configs.value[0].id]
-      selectedConfig.value = configs.value[0]
+    // ⚠️ 必须把当前选中的详情对象也换成**新列表里的同一行**。
+    // 只更新 configs 而不更新 selectedConfig 时，清除凭据/保存配置后详情仍展示旧对象
+    // （2026-12-06 实报：清除账号密码后重新点编辑，仍看到旧账号和“已配置”）。
+    if (configs.value.length > 0) {
+      const currentId = selectedConfig.value?.id
+      const fresh = currentId == null
+        ? null
+        : configs.value.find((c: any) => String(c.id) === String(currentId))
+      const picked = fresh || configs.value[0]
+      selectedConfig.value = picked
+      selectedConfigKeys.value = [picked.id]
+    } else {
+      selectedConfig.value = null
+      selectedConfigKeys.value = []
     }
   } catch (e: any) {
     message.error('加载配置失败')
