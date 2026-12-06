@@ -496,6 +496,8 @@ async def detect_removed_and_type_changed(
     bill_type: str,
     catalog: Dict[str, str],
     union: Dict[str, str],
+    detail_union: Optional[Dict[str, str]] = None,
+    detail_union_available: bool = False,
 ) -> Dict[str, List[str]]:
     """
     用「目录」与「本批字段并集」对比，检出 removed 与 type_changed 并留痕。
@@ -525,10 +527,20 @@ async def detect_removed_and_type_changed(
         session, tenant_id=tenant_id, source_type=source_type,
         bill_type=bill_type, change_type="type_changed")
 
+    detail_union = detail_union or {}
+
     for name, old_type in catalog.items():
         new_hint = union.get(name)
         if new_hint is None:
             # ── removed ──
+            # 目录历史上混入过「明细字段」（V11.753.0 从映射反推目录时没区分 scope），
+            # 而本巡检只拿列表头行。字段在详情 body 里仍然存在 ⇒ 它不是"表头字段消失"。
+            if name in detail_union:
+                continue
+            # 拿不到详情时无法区分「表头字段真没了」和「它只是明细字段」，
+            # 保守跳过 removed，宁可漏报也不制造一批假漂移。
+            if not detail_union_available:
+                continue
             if name in recent_removed:
                 continue
             try:
@@ -572,6 +584,9 @@ async def record_source_fields(
     bill_type: str,
     records: Optional[List[Dict[str, Any]]],
     scope: str = "HEADER",
+    *,
+    extra_header_records: Optional[Iterable[Dict[str, Any]]] = None,
+    detail_records: Optional[Iterable[Dict[str, Any]]] = None,
 ) -> int:
     """
     对比源端字段集合与目录表，把**新增字段**留痕到 `sync_schema_drift`。
@@ -608,10 +623,25 @@ async def record_source_fields(
         if not current:
             return 0
 
-        # 并集只算一次：added 用「首条记录」（保持原语义），removed/type_changed 用并集。
+        # 并集只算一次：added 用「首条列表记录」（保持原语义），
+        # removed/type_changed 用「列表头 + 详情 header」的并集 ——
+        # 详情 header 比列表多 300+ 个真实表头字段，不并进来会被误判成 removed。
+        header_union = field_union(records)
+        if extra_header_records:
+            merged_header = dict(header_union)
+            for name, hint in field_union(extra_header_records).items():
+                prev = merged_header.get(name)
+                if prev is None or (prev == "null" and hint != "null"):
+                    merged_header[name] = hint
+            header_union = merged_header
+
+        # 明细 body 的字段集合：用于区分「表头字段消失」与「目录里混入的明细字段」。
+        detail_union = field_union(detail_records) if detail_records else {}
+        detail_union_available = bool(detail_union)
+
         # 并集为空说明这批记录结构异常（全不是 dict），此时**不做 removed 判定** ——
         # 拿空并集去比，会把目录里每个字段都判成"源端删了"。
-        union = field_union(records)
+        union = header_union
 
         factory = get_session_factory()
         async with factory() as session:
@@ -657,6 +687,8 @@ async def record_source_fields(
                         session,
                         tenant_id=tenant_id, source_type=source_type,
                         bill_type=bill_type, catalog=catalog, union=union,
+                        detail_union=detail_union,
+                        detail_union_available=detail_union_available,
                     )
                     removed = detected["removed"]
                     type_changed = detected["type_changed"]

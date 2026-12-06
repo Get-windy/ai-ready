@@ -746,8 +746,25 @@ class AiReadyTargetAdapter(TargetAdapter):
             _SCHEMA_DRIFT_DONE.add(bill_type)
             try:
                 from core.schema_drift import record_source_fields
+                # 详情 header 也是表头字段（比列表多 300+），明细 body 是商品行字段。
+                # 两者分开传：header 并入表头并集，body 用来避免把明细字段误判成“表头字段消失”。
+                extra_header_records: List[Dict[str, Any]] = []
+                detail_records: List[Dict[str, Any]] = []
+                for detail in (details or {}).values():
+                    if not isinstance(detail, dict):
+                        continue
+                    head = detail.get("header")
+                    if isinstance(head, dict) and head:
+                        extra_header_records.append(head)
+                    body = detail.get("body") or []
+                    detail_records.extend(r for r in body if isinstance(r, dict))
+                # 只有“本批每一单都拿到了详情”才允许做 removed 判定：
+                # 详情缺失时 detail body 不完整，会把明细字段误判成表头字段消失。
+                detail_complete = bool(details) and len(details) >= len(records)
                 added = await record_source_fields(
                     drift_tenant, source_name, bill_type, records, scope="HEADER",
+                    extra_header_records=extra_header_records,
+                    detail_records=detail_records if detail_complete else [],
                 )
                 if added:
                     logger.warning(
