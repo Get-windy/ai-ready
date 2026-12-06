@@ -812,7 +812,8 @@ function driftTime(row: SchemaDriftItem, which: 'first' | 'last'): any {
 }
 
 function isResolved(row: SchemaDriftItem): boolean {
-  const v = row.resolved
+  // 后端可能是 boolean / 0/1 / "0"/"1" / "true"，统一按 unknown 比较
+  const v: unknown = row.resolved
   return v === true || v === 1 || v === '1' || v === 'true'
 }
 
