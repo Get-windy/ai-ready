@@ -116,6 +116,24 @@ class SyncScheduler:
         # 但报错指向账号密码，极难定位。启动时先把不可解的口令列出来。
         asyncio.create_task(self._check_credentials())
 
+        # 同步异常自检：引擎已有死信 webhook 和 /metrics，但**没有东西在评估这些信号**。
+        # 这里每 N 分钟跑一轮 4 类只读检查（零记录 / 水位停滞 / 凭据失效 / DLQ 增长），
+        # 命中即推 webhook（进程内按事件+对象去重，见 core/alerts.py）。
+        # 启动后**先跑一次** —— 容器刚重启正是最需要知道「现在是不是本来就坏了」的时刻。
+        alert_interval = max(1, int(settings.SYNC_ALERT_CHECK_INTERVAL_MINUTES))
+        self._scheduler.add_job(
+            self._scan_sync_alerts,
+            "interval",
+            minutes=alert_interval,
+            id="sync_alert_scan",
+            name="同步异常自检",
+            replace_existing=True,
+            max_instances=1,
+            misfire_grace_time=300,
+        )
+        asyncio.create_task(self._scan_sync_alerts())
+        logger.info("已注册同步异常自检任务：每 {} 分钟一次（启动时先跑一次）", alert_interval)
+
         # 台账保留清理：每日一次，删掉超过保留期的 sync_history / sync_records。
         # 放在凌晨 4:10（本地业务时区）—— 与租户 cron 的整点/半点错开，
         # 避免和同步写入抢锁；分批删除，见 core/retention.py。
@@ -386,6 +404,28 @@ class SyncScheduler:
             await check_and_alert_dangling_source_refs()
         except Exception as e:
             logger.error("单据来源引用巡检失败: {}", e)
+
+    async def _scan_sync_alerts(self) -> None:
+        """
+        周期自检同步异常（零记录 / 水位停滞 / 凭据失效 / DLQ 增长）并推 webhook。
+
+        <p>**只读**：具体检查与去重都在 `core/alerts.py`（见 `check_anomalies`）。</p>
+
+        <p>这里**只 warning**：告警自检属于观测能力，任何异常（库暂时连不上、
+        `sync_watermark` 未建表…）都不该让调度器报错刷屏或影响同步作业 ——
+        因为「看门狗自己出错」而干扰业务同步，是本末倒置。</p>
+        """
+        try:
+            from core.alerts import check_anomalies
+
+            result = await check_anomalies()
+            if result.get("alerts"):
+                logger.warning(
+                    "同步异常自检发出 {} 条告警（{}）",
+                    result["alerts"], result.get("findings"),
+                )
+        except Exception as e:                       # noqa: BLE001
+            logger.warning("同步异常自检执行失败（不影响调度）: {}", str(e)[:200])
 
     async def _alert_new_dead(self) -> None:
         """把「上一轮之后新转入 dead」的记录发一次告警（同一条不重复通知）。"""

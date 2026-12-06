@@ -96,6 +96,32 @@ class Settings(BaseSettings):
     # 死信告警 webhook（企业微信/钉钉机器人地址）；留空则只写 ERROR 日志
     DEAD_LETTER_ALERT_WEBHOOK: str = ""
 
+    # ── 同步异常扫描（零记录 / 水位停滞 / 凭据失效 / DLQ 增长）──
+    #
+    # 背景：引擎已有死信 webhook 与 `/metrics`，但**没有任何东西去看这些信号** ——
+    #   指标没人评估就只是好看的曲线，要人主动盯着才有用。本组配置驱动
+    #   `core/alerts.py` 的周期自检（见 scheduler 的 `sync_alert_scan`）：
+    #   ① 某 (config_id, bill_type) 连续 N 轮 success 却 records_synced=0（映射错了/源端空了）；
+    #   ② sync_watermark.last_success_at 超过 SLA（增量水位不动 = 增量同步空转）；
+    #   ③ 近 30 分钟出现「口令解密失败 / 登录失败 / 认证失败」的 failed 行（凭据问题）；
+    #   ④ sync_dead_letter 里 status='dead' 的数量 >0 或比上次检查增长（重投已放弃）。
+    #
+    # 告警通道：优先 SYNC_ALERT_WEBHOOK，留空时**回退** DEAD_LETTER_ALERT_WEBHOOK
+    # （两者都是同步引擎的运维告警，没必要配两套机器人）；都为空时只写 WARNING 日志。
+    SYNC_ALERT_WEBHOOK: str = ""
+    # 连续多少轮 success 且 records_synced=0 才认定「零记录异常」。
+    # 不取 1：源端某类单据当天确实可能一单都没有（增量拉空是正常的），
+    # 但**连续 N 轮**都空，就基本是映射/权限/过滤条件出了问题。
+    SYNC_ALERT_ZERO_RUNS: int = 3
+    # 水位停滞 SLA（分钟）：`sync_watermark.last_success_at` 超过它就告警。
+    # 默认 180 分钟 —— 比默认 cron（30 分钟一轮）宽 6 倍，偶发的源端故障不会误报。
+    SYNC_ALERT_STALL_MINUTES: int = 180
+    # 自检扫描间隔（分钟）
+    SYNC_ALERT_CHECK_INTERVAL_MINUTES: int = 15
+    # 同一 (事件, 标识) 的告警去重窗口（分钟）：进程内有效，
+    # 避免「同一个配置连续 4 轮都是零记录」每 15 分钟刷一条机器人消息。
+    SYNC_ALERT_DEDUP_MINUTES: int = 60
+
     # ── 单据来源引用巡检（悬空来源单号）──
     # 周期检查「source_order 有值却解析不到源单」的行：这是「导入顺序错」唯一可观测的量。
     # 间隔单位分钟；告警 webhook 留空时复用 DEAD_LETTER_ALERT_WEBHOOK。

@@ -1,0 +1,114 @@
+# 外链同步（sync-engine）告警规则
+#
+# 与 alert-rules.yml 的关系：那个文件盯的是 Java 后端（可用性/5xx/连接池/JVM）；
+# 本文件盯的是**同步引擎**，指标全部来自 sync-engine 的 `/metrics`
+# （见 backend/sync-engine/api_server.py 的 `metrics` 端点）。
+#
+# 为什么单独一个文件、而不是塞进 alert-rules.yml：
+#   · 抓取目标不同（sync-engine:9800 的 /metrics，不是 backend 的 /actuator/prometheus）；
+#   · 启用方式不同（本组规则要求 prometheus.yml 里配了 sync-engine 的抓取项，
+#     没配时这些 expr 会全部"无数据"，与后端告警混在一起会污染告警面板）。
+#   接入方法见本目录 prometheus.yml 末尾的注释示例（取消注释即可生效）。
+#
+# 引擎自查（`core/alerts.py` 的 4 类检查，每 15 分钟一轮，推 webhook）与本文件**互补**：
+#   · 引擎自查：能拿到单据类型、错误样例等明细，但依赖引擎进程活着、且只覆盖
+#     "连续 N 轮零记录 / 水位 SLA / 凭据失败 / dead 增长" 这四种业务性异常；
+#   · Prometheus：不依赖引擎内部逻辑，进程挂了也能报（`up==0`），并且有跨时间的
+#     rate()/changes() 能力，能看到"正在恶化"的趋势。
+#   两者都报同一次故障是刻意的（告警冗余），不要为了去重关掉其中一边。
+
+groups:
+  - name: sync-alerts
+    rules:
+      # ── 1. 死信积压 ──────────────────────────────────────────────
+      # sync_dead_letters{status="dead"} > 0：累计重投次数已达上限、
+      # 引擎**不再自动重试**，必须人工修数据或改映射后重跑。
+      # 取 max() 而不是直接比较：该指标按 status 打标签，series 可能有多条；
+      # 用 max by (job) 聚合成一条，避免每个 status 各报一次。
+      - alert: SyncDeadLetterBacklog
+        expr: max by (job) (sync_dead_letters{status="dead"}) > 0
+        for: 10m
+        labels:
+          severity: critical
+          component: sync-engine
+        annotations:
+          summary: "同步死信积压（status=dead）"
+          description: >-
+            当前有 {{ $value }} 条死信已放弃自动重投。请查询
+            `SELECT * FROM sync_dead_letter WHERE status='dead' ORDER BY last_attempt_at DESC;`
+            定位失败原因（多为字段映射错位或源端数据异常），修好后把 status 改回 pending 重投。
+
+      # ── 2. 最老的 running 作业卡死 ───────────────────────────────
+      # sync_oldest_running_minutes：引擎当前最老的 running 作业已跑了多少分钟。
+      # 超过 60 分钟基本可以认定卡住：正常同步因"慢节奏"确实可能跑很久，
+      # 但 60 分钟不动已经远超单批处理时间，且此时租户的 cron 会被
+      # "同配置正在执行" 挡住，等于该类同步事实上停摆。
+      # ⚠️ 该指标无 running 时为 -1，比较时用 > 60 不会被误判。
+      - alert: SyncJobStuck
+        expr: max by (job) (sync_oldest_running_minutes) > 60
+        for: 15m
+        labels:
+          severity: critical
+          component: sync-engine
+        annotations:
+          summary: "同步作业疑似卡死"
+          description: >-
+            最老的运行中作业已持续 {{ $value }} 分钟。检查 sync_job / sync_history 中
+            status='running' 的行：若 last_activity_at 长时间不更新，说明卡在某个请求上
+            （源端无响应或令牌桶限流），run_reaper 会在无活动超时后自动收口；
+            若持续不收敛，请重启 sync-engine。
+
+      # ── 3. 某类单据长时间没有成功 ────────────────────────────────
+      # sync_last_success_age_seconds{config_id,bill_type}：每类单据最后一次
+      # 同步成功距今的秒数。> 2h（7200s）即告警。
+      # 为什么按 config_id+bill_type 分组：同一配置的不同单据类型失败原因完全不同
+      # （604 销售订单 vs 601 收款单），笼统报一条"同步很久没成功"没法定位。
+      - alert: SyncBillTypeStale
+        expr: max by (job, config_id, bill_type) (sync_last_success_age_seconds) > 7200
+        for: 10m
+        labels:
+          severity: warning
+          component: sync-engine
+        annotations:
+          summary: "单据类型超过 2 小时未同步成功（配置 {{ $labels.config_id }} / 类型 {{ $labels.bill_type }}）"
+          description: >-
+            距今 {{ $value | humanizeDuration }} 没有成功记录。可能原因：
+            该类同步持续失败（看 sync_history 的 error_message）、
+            或源端该单据一直返回空、或该配置被停用。
+            先用 `SELECT status, error_message, start_time FROM sync_history
+            WHERE config_id={{ $labels.config_id }} AND bill_type='{{ $labels.bill_type }}'
+            ORDER BY start_time DESC LIMIT 10;` 确认。
+
+      # ── 4. 引擎自身不可达 ────────────────────────────────────────
+      # up==0 表示 Prometheus 抓不到 sync-engine 的 /metrics：
+      # 进程退出、容器重启、或 /metrics 超时。此时上面三条指标全部停更 ——
+      # 所以必须有一条独立的"看门狗"告警，否则引擎挂了看起来是一片安静。
+      # 注意：job 名要与 prometheus.yml 里抓取 sync-engine 的 job_name 一致。
+      - alert: SyncEngineDown
+        expr: up{job="sync-engine"} == 0
+        for: 3m
+        labels:
+          severity: critical
+          component: sync-engine
+        annotations:
+          summary: "同步引擎不可达"
+          description: >-
+            {{ $labels.instance }} 连续 3 分钟抓取失败。检查容器状态
+            （`docker compose ps sync-engine`）与日志；该进程同时承担定时同步，
+            它挂了意味着所有租户的自动同步停摆。
+
+      # ── 5. 引擎活着但采集不到数据（库不可用）─────────────────────
+      # /metrics 自己吐的 `sync_observability_db_up`：0 表示引擎进程正常，
+      # 但查不到数据库（连接串错、DB 挂了、迁移未执行）。
+      # 这时前三条指标会是"空/0"，看起来像"一切正常"，必须单独报。
+      - alert: SyncObservabilityDbDown
+        expr: max by (job) (sync_observability_db_up) == 0
+        for: 5m
+        labels:
+          severity: critical
+          component: sync-engine
+        annotations:
+          summary: "同步引擎无法采集数据库指标"
+          description: >-
+            /metrics 的 sync_observability_db_up=0，说明引擎连不上目标库或查询失败，
+            上面的死信/运行中/新鲜度指标均不可信。检查引擎容器的 DB_* 环境变量与 postgres 状态。
