@@ -95,8 +95,31 @@ class SyncScheduler:
         )
         logger.info("已注册来源引用巡检任务：每 {} 分钟一次", ref_interval)
 
+        # 运行看门狗：收口「引擎重启/进程卡死/长时间无活动」留下的 running 台账。
+        # 启动时先跑一次，清掉上一个进程的孤儿行；之后每 10 分钟扫描一次。
+        self._scheduler.add_job(
+            self._reap_stale_runs,
+            "interval",
+            minutes=10,
+            id="run_reaper",
+            name="同步运行看门狗",
+            replace_existing=True,
+            max_instances=1,
+            misfire_grace_time=300,
+        )
+        asyncio.create_task(self._reap_stale_runs())
+        logger.info("已注册运行看门狗：启动时 + 每 10 分钟一次")
+
         # 首次加载 + 周期刷新
         self._refresh_task = asyncio.create_task(self._refresh_loop())
+
+    async def _reap_stale_runs(self) -> None:
+        """收口无活动的 running 运行/步骤（不阻断调度）。"""
+        try:
+            from core.run_reaper import reap_stale_runs
+            await reap_stale_runs()
+        except Exception as e:                       # noqa: BLE001
+            logger.warning("运行看门狗执行失败: {}", str(e)[:160])
 
     async def _refresh_loop(self) -> None:
         """周期性把 DB 里的配置同步到调度器"""

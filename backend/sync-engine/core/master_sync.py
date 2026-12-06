@@ -1533,14 +1533,20 @@ async def _sync_product_price(client, cur, conn, tenant_id: int) -> str:
     if not cols:
         return "productprice 目标表不存在，跳过"
 
-    # grade_code → grade_name（来自已有的价格等级表）
+    # grade_code → (grade_id, grade_name)（来自已有的价格等级表）
     grade_name: Dict[str, str] = {}
-    if "grade_name" in cols or True:
-        cur.execute("SELECT grade_code, grade_name FROM erp_product_grade WHERE tenant_id = %s",
-                    (tenant_id,))
-        grade_name = {str(r[0]): r[1] for r in cur.fetchall()}
+    grade_ids: Dict[str, int] = {}
+    cur.execute("SELECT id, grade_code, grade_name FROM erp_product_grade WHERE tenant_id = %s",
+                (tenant_id,))
+    for gid, gcode, gname in cur.fetchall():
+        grade_name[str(gcode)] = gname
+        grade_ids[str(gcode)] = int(gid)
+    if not grade_ids:
+        # 价格等级还没同步时，硬写只会每行都撞 product_grade_id 非空约束，
+        # 既慢又刷屏。依赖顺序是 pricegrade → goods → productprice，直接跳过等待下次。
+        return "productprice 跳过：价格等级表为空（需先同步 pricegrade）"
 
-    ok = skip = 0
+    ok = skip = failed = 0
     for row in rows:
         pcode = str(row.get("code") or "").strip()
         if not pcode:
@@ -1558,12 +1564,20 @@ async def _sync_product_price(client, cur, conn, tenant_id: int) -> str:
             if price is None:
                 continue
             gcode = str(n)
+            gid = grade_ids.get(gcode)
+            if "product_grade_id" in cols and gid is None:
+                # 源商品有 presalepriceN，但本租户没有对应的价格等级 N：
+                # 跳过而不是写一条 product_grade_id 为空的行（该列 NOT NULL）。
+                skip += 1
+                continue
             data: Dict[str, Any] = {
                 "product_id": p[0], "grade_code": gcode,
                 "grade_name": grade_name.get(gcode, f"价格等级{gcode}"),
                 "grade_price": price, "base_price": base,
                 "is_active": 1, "deleted": 0, "tenant_id": tenant_id,
             }
+            if gid is not None and "product_grade_id" in cols:
+                data["product_grade_id"] = gid
             if base:
                 data["discount_rate"] = round(price / base * 100, 4)
             data = {k: v for k, v in data.items() if k in cols}
@@ -1585,11 +1599,17 @@ async def _sync_product_price(client, cur, conn, tenant_id: int) -> str:
                 ok += 1
             except Exception as e:                   # noqa: BLE001
                 conn.rollback()
-                logger.warning("商品价格写入失败 [{} g{}]: {}", pcode[:16], n,
-                               str(e).splitlines()[0][:100])
+                failed += 1
+                # 单条失败不阻断整批，但不要把 2.6 万行都刷成 WARNING；
+                # 只留前 3 条样本，最后给汇总。
+                if failed <= 3:
+                    logger.warning("商品价格写入失败 [{} g{}]: {}", pcode[:16], n,
+                                   str(e).splitlines()[0][:100])
     conn.commit()
+    if failed > 3:
+        logger.warning("商品价格写入失败共 {} 条（仅展示前 3 条样本）", failed)
     return (f"productprice erp_product_grade_price 源 {len(rows)} 商品 → 写入 {ok} 条等级价 "
-            f"/ 跳过 {skip}")
+            f"/ 跳过 {skip} / 失败 {failed}")
 
 
 def _to_float(v: Any) -> Optional[float]:
