@@ -43,7 +43,7 @@
       :loading="loading"
       size="small"
       row-key="configId"
-      :scroll="{ x: 1080 }"
+      :scroll="{ x: 1080, y: 480 }"
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'configName'">
@@ -76,7 +76,12 @@
           {{ formatTime(record.lastRunAt) }}
         </template>
         <template v-else-if="column.key === 'nextRunAt'">
-          <span v-if="!isAutoOn(record)">-</span>
+          <!-- 配置停用时调度器根本不会注册作业，此时显示“下次运行”是误导 -->
+          <span
+            v-if="!isConfigEnabled(record)"
+            class="text-muted"
+          >配置已停用，不会触发</span>
+          <span v-else-if="!isAutoOn(record)">-</span>
           <span v-else-if="!record.nextRunAt">待调度</span>
           <span v-else>{{ formatTime(record.nextRunAt) }}</span>
         </template>
@@ -117,6 +122,10 @@ const columns = [
   { title: '上次运行', key: 'lastRunAt', width: 180 },
   { title: '下次运行', key: 'nextRunAt', width: 180 },
 ]
+
+function isConfigEnabled(record: IpaasSchedule): boolean {
+  return record?.status === 1 || record?.status === '1'
+}
 
 /** autoSyncEnabled 后端可能是 1/0，也可能是 true/false 或 '1'/'true' */
 function isAutoOn(record: IpaasSchedule): boolean {

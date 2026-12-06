@@ -179,7 +179,6 @@
             <a-badge
               v-if="deadLetterUnresolvedCount > 0"
               :count="deadLetterUnresolvedCount"
-              :number-style="{ backgroundColor: '#d93a3f' }"
               class="dead-letter-tab-badge"
             />
           </template>
@@ -504,7 +503,7 @@
                   <a-button
                     size="small"
                     :loading="historyLoading"
-                    @click="loadSyncHistory"
+                    @click="loadSyncHistory()"
                   >
                     <template #icon>
                       <ReloadOutlined />
@@ -516,11 +515,11 @@
                 <ArVxeTable
                   :columns="historyColumns"
                   :data-source="historyRows"
-                  :pagination="historyPagination"
+                  :pagination="false"
                   size="small"
                   row-key="id"
                   :loading="historyLoading"
-                 :scroll="{ x: 'max-content' }">
+                  :scroll="{ x: 'max-content', y: 480 }">
                   <template #bodyCell="{ column, record }">
                     <template v-if="column.key === 'status'">
                       <a-tag :color="historyStatusColor(record.status, record)">
@@ -557,8 +556,11 @@
                         否则下面那行"共 N 条，成功 N"会让人以为这次又跑了一遍。
                       -->
                       <span v-else-if="record.status === 'skipped'">
+                        <!-- 有 errorMessage = 源端没有这个维度/前置未满足，本就不该写；
+                             没有 = 核对过总数、本次未重复拉。两者文案不能混。 -->
                         <a-tag color="default">
-                          本次未拉取 —— 核对通过（源报告 {{ record.sourceTotal || '?' }} 条、已落库 {{ record.recordsSynced || 0 }} 条）
+                          <template v-if="record.errorMessage">本次未拉取 —— 见「错误信息」列的原因</template>
+                          <template v-else>本次未拉取 —— 核对通过（源报告 {{ record.sourceTotal || '?' }} 条、已落库 {{ record.recordsSynced || 0 }} 条）</template>
                         </a-tag>
                       </span>
                       <span v-else>
@@ -708,7 +710,7 @@
               <ArVxeTable
                 :columns="deadLetterColumns"
                 :data-source="filteredDeadLetterRows"
-                :pagination="deadLetterPagination"
+                :pagination="false"
                 :scroll="{ x: 1320 }"
                 size="small"
                 row-key="id"
@@ -1190,7 +1192,7 @@
 <script setup lang="ts">
 import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import { ref, reactive, onMounted, onUnmounted, computed, h, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import PageTabs from '@/components/PageTabs/PageTabs.vue'
 import SyncMappingPanel from './components/SyncMappingPanel.vue'
@@ -1235,11 +1237,23 @@ const MAIN_TAB_KEYS = [
   'ipaas-overview', 'ipaas-connectors', 'ipaas-jobs', 'ipaas-errors', 'ipaas-schedules',
 ]
 const route = useRoute()
+const router = useRouter()
 const mainTab = ref(
   typeof route.query.tab === 'string' && MAIN_TAB_KEYS.includes(route.query.tab)
     ? route.query.tab
     : 'config',
 )
+
+// Tab 与 URL 双向同步：深链进入后切 tab、F5、浏览器前进/后退都能保持位置
+watch(mainTab, (tab) => {
+  if (route.query.tab === tab) return
+  void router.replace({ query: { ...route.query, tab } })
+})
+watch(() => route.query.tab, (tab) => {
+  if (typeof tab === 'string' && MAIN_TAB_KEYS.includes(tab) && tab !== mainTab.value) {
+    mainTab.value = tab
+  }
+})
 
 // ── iPaaS 控制台接入 ──
 
@@ -1474,8 +1488,6 @@ async function loadConfigs() {
   try {
     const res = await request.get('/v1/sync-config')
     configs.value = Array.isArray(res) ? res : []
-    // 顺带刷一下服务状态：页面加载与点「刷新」都走这里，省一个单独的 onMounted
-    loadEngineStatus()
     // ⚠️ 必须把当前选中的详情对象也换成**新列表里的同一行**。
     // 只更新 configs 而不更新 selectedConfig 时，清除凭据/保存配置后详情仍展示旧对象
     // （2026-12-06 实报：清除账号密码后重新点编辑，仍看到旧账号和“已配置”）。
@@ -1491,8 +1503,19 @@ async function loadConfigs() {
       selectedConfig.value = null
       selectedConfigKeys.value = []
     }
+    // 「同步历史」选中的平台同样要跟随新列表。配置被删/改后若继续持有旧对象，
+    // 右侧详情会显示已删除的配置，loadSyncHistory 还拿旧 id 请求、静默得到空列表。
+    const historyId = selectedHistoryConfig.value?.id
+    if (historyId != null) {
+      const freshHistory = configs.value.find((c: any) => String(c.id) === String(historyId))
+      selectedHistoryConfig.value = freshHistory || null
+      if (!freshHistory) historyRows.value = []
+    }
   } catch (e: any) {
     message.error('加载配置失败')
+  } finally {
+    // 放在 finally：配置接口失败时也要读服务状态，否则页面一直显示「已停止」
+    void loadEngineStatus()
   }
 }
 
@@ -2439,14 +2462,6 @@ const selectedHistoryConfig = ref<any>(null)
 const historyRows = ref<any[]>([])
 const historyLoading = ref(false)
 
-/** 同步历史同样分页：一次全量会写 30+ 条记录，分页让表格轻快些 */
-const historyPagination = {
-  pageSize: 50,
-  showSizeChanger: true,
-  pageSizeOptions: ['20', '50', '100'],
-  showTotal: (total: number) => `共 ${total} 条`,
-}
-
 const historyColumns = [
   { title: '同步时间', dataIndex: 'startTime', key: 'startTime', width: 160 },
   { title: '同步类型', key: 'syncType', width: 80, align: 'center' as const },
@@ -2465,17 +2480,42 @@ function onHistoryConfigMenuClick({ key }: any) {
   loadSyncHistory()
 }
 
-async function loadSyncHistory() {
+/**
+ * 拉取同步历史。
+ *
+ * `silent=true` 用于**轮询刷新**：不切换 loading（否则表格每 5 秒闪一次
+ * 加载态），也不清空已有行（请求失败时保留上一次结果，避免进度条瞬间归零）。
+ */
+async function loadSyncHistory(silent = false) {
   if (!selectedHistoryConfig.value) return
-  historyLoading.value = true
+  if (!silent) historyLoading.value = true
   try {
     const res = await request.get(`/v1/sync-history/config/${selectedHistoryConfig.value.id}`)
     historyRows.value = Array.isArray(res) ? res : []
   } catch (e) {
-    historyRows.value = []
+    if (!silent) historyRows.value = []
   } finally {
-    historyLoading.value = false
+    if (!silent) historyLoading.value = false
   }
+}
+
+/**
+ * 同步历史**自动刷新**：只要停在「同步历史」tab，就每 5 秒静默重取一次。
+ *
+ * <p>报障背景（2026-12-06）：「同步历史好像不刷新同步进度」。原先历史只在
+ * 手动点「刷新」或 `watchSyncJob` 结束时更新 —— 用户从别处进来、或定时任务
+ * 正在跑时，表格里的「已同步 X / 共 Y」与状态就一直停在进入页面那一刻。</p>
+ */
+let historyRefreshTimer: ReturnType<typeof setInterval> | null = null
+
+function startHistoryAutoRefresh() {
+  if (historyRefreshTimer !== null) return
+  historyRefreshTimer = setInterval(() => {
+    if (mainTab.value !== 'history') return
+    if (!selectedHistoryConfig.value) return
+    if (historyLoading.value) return
+    void loadSyncHistory(true)
+  }, 5000)
 }
 
 // ── 同步历史的**行级操作**（用户口径 2026-10-15：「表格里面应该有重启当条同步和
@@ -2498,8 +2538,13 @@ const updateBusyId = ref<any>(null)
  *       ⇒ 点「重跑」**带 force=true**，这一类从头重新拉一遍。</li>
  * </ul>
  */
+function shouldForce(record: any): boolean {
+  // failed / paused 有断点，续传即可；其余状态从头上路，必须 force 才会真重拉
+  return !(record?.status === 'failed' || record?.status === 'paused')
+}
+
 function retryRowLabel(record: any): string {
-  return record?.status === 'failed' || record?.status === 'paused' ? '续传' : '重跑'
+  return shouldForce(record) ? '重跑' : '续传'
 }
 
 /**
@@ -2512,7 +2557,21 @@ async function retryHistoryRow(record: any) {
   const cfg = selectedHistoryConfig.value
   if (!cfg) return
   const label = retryRowLabel(record)
-  const force = label === '重跑'
+  const force = shouldForce(record)
+  // 重跑 = 整类全量重拉，可能是几小时的长任务；先让用户确认，避免误点
+  if (force) {
+    const ok = await new Promise<boolean>((resolve) => {
+      Modal.confirm({
+        title: `确认重跑「${getBillTypeLabel(record.billType)}」？`,
+        content: '将从头重新拉取这一类单据的全量数据，耗时可能较长。只想补新数据请改用「更新」。',
+        okText: '重跑',
+        cancelText: '取消',
+        onOk: () => resolve(true),
+        onCancel: () => resolve(false),
+      })
+    })
+    if (!ok) return
+  }
   historyBusyId.value = record.id
   try {
     const res = await request.post(
@@ -2673,10 +2732,19 @@ function historyStatusLabel(status: string, record?: any): string {
   if (status === 'success') return '成功'
   if (status === 'failed') return '失败'
   if (status === 'partial') return '部分成功'
-  // **已跳过** = 这一类上次已完整同步过，本次全量不再重复拉（引擎 side 的口径：
-  // 「前面批次同步过的不能再重复同步」）。不留这条痕的话，界面看起来就像该类型没跑。
-  // 要重新拉一遍，点该行的「重跑」。
-  if (status === 'skipped') return '已跳过（上次已同步）'
+  // paused = 用户主动暂停，有断点可续传；queued = 已入队未开始。两者都不是失败。
+  if (status === 'paused') return '已暂停'
+  if (status === 'queued') return '排队中'
+  // **已跳过**有两种：①上次已完整同步，本次不重复拉；②该资料项在源端没有维度
+  // （如 ql361 的级别指定价），本就不该写。带 errorMessage 的是后者，
+  // 原因会在「错误信息」列里说明，这里不再硬套「上次已同步」。
+  if (status === 'skipped') {
+    return record?.errorMessage ? '已跳过' : '已跳过（上次已同步）'
+  }
+  if (status === 'cancelled') return '已取消'
+  if (status === 'timeout') return '已超时'
+  // 未识别状态原样显示（灰色），绝不能兜底成「同步中」—— 否则早已结束的任务会一直转圈
+  if (status && status !== 'running') return status
   const idle = idleMinutes(record)
   if (idle >= SYNC_STALL_MINUTES) return `疑似卡住（已 ${idle} 分钟无数据活动）`
   return idle > 0 ? `同步中（${idle} 分钟前还有数据）` : '同步中'
@@ -2718,6 +2786,9 @@ function historyStatusColor(status: string, record?: any): string {
   if (status === 'failed') return 'red'
   if (status === 'partial') return 'orange'
   if (status === 'skipped') return 'default'
+  if (status === 'paused' || status === 'queued' || status === 'cancelled') return 'default'
+  if (status === 'timeout') return 'red'
+  if (status && status !== 'running') return 'default'
   return idleMinutes(record) >= SYNC_STALL_MINUTES ? 'red' : 'blue'
 }
 
@@ -2765,13 +2836,6 @@ const deadLetterColumns = [
   { title: '操作', key: 'action', width: 130, align: 'center' as const, fixed: 'right' as const },
 ]
 
-const deadLetterPagination = {
-  pageSize: 20,
-  showSizeChanger: true,
-  pageSizeOptions: ['20', '50', '100'],
-  showTotal: (total: number) => `共 ${total} 条`,
-}
-
 const filteredDeadLetterRows = computed(() => {
   if (!deadLetterStatusFilter.value) return deadLetterRows.value
   return deadLetterRows.value.filter(r => r.status === deadLetterStatusFilter.value)
@@ -2818,8 +2882,8 @@ function configDisplayName(configId?: number | null): string {
 }
 
 function fmtDeadLetterTime(v?: string | null): string {
-  if (!v) return '-'
-  return String(v).replace('T', ' ').slice(0, 19)
+  // 与同步历史用同一套 UTC 解析，避免同一页面上两处时间差 8 小时
+  return formatServerTime(v)
 }
 
 function showDeadLetterDetail(record: any) {
@@ -2857,6 +2921,7 @@ onMounted(async () => {
   // 引擎全局单飞：轮询 active 列表，有作业在跑时禁用重复触发按钮。
   await loadEngineActive()
   engineActiveTimer = setInterval(loadEngineActive, 5000)
+  startHistoryAutoRefresh()
 })
 
 onUnmounted(() => {
@@ -2864,13 +2929,27 @@ onUnmounted(() => {
     clearInterval(engineActiveTimer)
     engineActiveTimer = null
   }
+  if (historyRefreshTimer !== null) {
+    clearInterval(historyRefreshTimer)
+    historyRefreshTimer = null
+  }
   stopSyncJobWatch()
 })
 </script>
 
 <style scoped>
-.page-header { display: flex; justify-content: space-between; align-items: flex-start; }
-.page-header-left { flex: 1; }
+.page-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.page-header-left { flex: 1; min-width: 0; }
+/* 右侧工具条控件多，窗口窄时必须换行，否则会压掉左侧标题或溢出容器 */
+.page-header-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.page-header-right :deep(.ant-divider-vertical) { margin: 0 2px; }
 .page-title { margin: 8px 0 4px; font-size: 20px; font-weight: 600; }
 .page-desc { margin: 0; color: var(--text-3); font-size: 13px; }
 .form-tip { margin-left: 8px; color: var(--text-3); font-size: 12px; }

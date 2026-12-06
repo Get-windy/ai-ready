@@ -14,10 +14,10 @@
           {{ healthText }}
         </a-tag>
         <a-tag
-          v-if="health && health.rps"
+          v-if="health?.running && health.rps"
           color="blue"
         >
-          {{ health.rps }} 请求/秒
+          当前速率 {{ health.rps }} 请求/秒
         </a-tag>
         <a-button
           size="small"
@@ -32,8 +32,28 @@
       </a-space>
     </div>
 
+    <!-- 总览接口失败时整块降级：不能渲染一排 0 让人误以为“今天什么都没跑” -->
+    <a-alert
+      v-if="dashFailed && !loading"
+      type="error"
+      show-icon
+      message="同步总览加载失败，指标与趋势暂不可用"
+    >
+      <template #action>
+        <a-button
+          size="small"
+          @click="reload"
+        >
+          重试
+        </a-button>
+      </template>
+    </a-alert>
+
     <!-- 指标卡 -->
-    <a-spin :spinning="loading">
+    <a-spin
+      v-else
+      :spinning="loading"
+    >
       <a-row
         :gutter="[12, 12]"
         class="metric-row"
@@ -44,7 +64,7 @@
           :xs="24"
           :sm="12"
           :md="8"
-          :xl="4"
+          :xl="8"
         >
           <div
             class="metric-card"
@@ -95,7 +115,7 @@
                     :percent="trendPercent(record.jobs)"
                     :show-info="false"
                     size="small"
-                    stroke-color="#1677ff"
+                    stroke-color="var(--brand-500)"
                   />
                 </a-tooltip>
                 <a-tooltip :title="`失败 ${record.failed ?? 0}`">
@@ -103,7 +123,7 @@
                     :percent="trendPercent(record.failed)"
                     :show-info="false"
                     size="small"
-                    :stroke-color="(record.failed || 0) > 0 ? '#d93a3f' : '#d9d9d9'"
+                    :stroke-color="(record.failed || 0) > 0 ? 'var(--danger-500)' : 'var(--border-strong)'"
                   />
                 </a-tooltip>
                 <a-tooltip :title="`错误 ${record.errors ?? 0}`">
@@ -111,7 +131,7 @@
                     :percent="trendPercent(record.errors)"
                     :show-info="false"
                     size="small"
-                    :stroke-color="(record.errors || 0) > 0 ? '#fa8c16' : '#d9d9d9'"
+                    :stroke-color="(record.errors || 0) > 0 ? 'var(--warning-500)' : 'var(--border-strong)'"
                   />
                 </a-tooltip>
               </div>
@@ -258,7 +278,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { Empty, message } from 'ant-design-vue'
+import { Empty } from 'ant-design-vue'
 import { ReloadOutlined } from '@ant-design/icons-vue'
 import {
   syncIpaasApi,
@@ -413,6 +433,8 @@ function triggerLabel(value?: string): string {
  * 三个接口互不依赖，用 allSettled 并发 —— 任意一个失败都不该让整页空白：
  * metrics / health 是辅助信息，失败时静默降级；dashboard 失败要明确提示（它是主体数据）。
  */
+const dashFailed = ref(false)
+
 async function loadAll() {
   loading.value = true
   const [dashRes, metricRes, healthRes] = await Promise.allSettled([
@@ -423,9 +445,11 @@ async function loadAll() {
 
   if (dashRes.status === 'fulfilled') {
     dashboard.value = dashRes.value || null
+    dashFailed.value = false
   } else {
     dashboard.value = null
-    message.error('加载同步总览失败，请稍后重试')
+    dashFailed.value = true
+    // request 层已经弹过一次错误，这里不再重复 message.error
   }
 
   metrics.value = metricRes.status === 'fulfilled' && Array.isArray(metricRes.value)
@@ -469,9 +493,9 @@ defineExpose({ reload })
   border-radius: var(--radius-sm);
   border-left: 3px solid var(--border-strong, var(--border-subtle));
 }
-.metric-card--running { border-left-color: #1677ff; }
+.metric-card--running { border-left-color: var(--brand-500); }
 .metric-card--ok { border-left-color: var(--success-600, #52c41a); }
-.metric-card--warn { border-left-color: #fa8c16; }
+.metric-card--warn { border-left-color: var(--warning-500); }
 .metric-card--danger { border-left-color: var(--danger-500, #d93a3f); }
 
 .metric-label { font-size: 12px; color: var(--text-3); }

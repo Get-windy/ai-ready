@@ -388,6 +388,11 @@ interface ConfigOption {
   id: number | string
   label: string
   sourceType?: string
+  /** 配置启用状态（1=启用）；用于触发前拦截停用配置 */
+  status?: number | string
+  /** 凭据是否可用；false 时后端已带 credentialError 说明 */
+  credentialValid?: boolean
+  credentialError?: string
   /** 该配置可同步的单据类型（用于触发抽屉的单据类型多选） */
   billTypes?: Array<{ code: string; name?: string }>
 }
@@ -547,6 +552,9 @@ async function loadJobs() {
   } finally {
     loading.value = false
   }
+  // 每次加载后都对一次轮询状态：刷新/翻页拿到新的 running 任务时，
+  // 不能等用户再点一次刷新才动起来。
+  ensurePoll()
 }
 
 function onFilterChange() {
@@ -625,7 +633,12 @@ function openTrigger() {
     emit('navigate', 'config')
     return
   }
-  triggerForm.configId = props.configs[0]?.id
+  // 默认选一条**可用**的配置（已启用且有可用凭据）；没有就退回第一条，
+  // 由 submitTrigger 再拦一道 —— 不能让用户点了确认才发现配置是停用的。
+  const usable = props.configs.find(
+    c => (c.status === 1 || c.status === '1') && c.credentialValid !== false,
+  )
+  triggerForm.configId = (usable || props.configs[0])?.id
   triggerForm.syncType = 'incremental'
   triggerForm.billTypes = []
   triggerForm.force = false
@@ -636,6 +649,19 @@ async function submitTrigger() {
   if (!triggerForm.configId) {
     message.warning('请选择同步配置')
     return
+  }
+  // 与「同步配置」页的「立即同步」同一口径：停用的配置、凭据不可用的配置
+  // 都不该在这里被触发 —— 否则用户会以为“这里能跑说明配置没问题”。
+  const cfg = props.configs.find(c => String(c.id) === String(triggerForm.configId))
+  if (cfg) {
+    if (cfg.status !== 1 && cfg.status !== '1') {
+      message.warning('该同步配置已停用，请先在「同步配置」中启用')
+      return
+    }
+    if (cfg.credentialValid === false) {
+      message.error(cfg.credentialError || '该配置的同步账号/口令不可用，请先重新填写')
+      return
+    }
   }
   triggerBusy.value = true
   try {

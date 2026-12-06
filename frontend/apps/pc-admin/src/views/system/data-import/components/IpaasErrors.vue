@@ -261,7 +261,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { ReloadOutlined } from '@ant-design/icons-vue'
 import ArVxeTable from '@/components/ArVxeTable/index.vue'
@@ -352,7 +352,8 @@ function canRetry(record: IpaasErrorItem): boolean {
 
 function canIgnore(record: IpaasErrorItem): boolean {
   const status = String(record?.status || '')
-  return status !== 'resolved' && status !== 'ignored'
+  // 重试进行中不允许忽略：否则前后端状态会打架
+  return status !== 'resolved' && status !== 'ignored' && status !== 'retrying'
 }
 
 async function loadErrors() {
@@ -389,6 +390,17 @@ function resetFilters() {
   filters.billType = ''
   onFilterChange()
 }
+
+// 同步配置被删除后，旧的 configId 会让列表恒为空且下拉里找不到它。
+// 配置清单变化时校验一次，失效就重置并重载。
+watch(() => props.configs, (list) => {
+  if (filters.configId === undefined || filters.configId === '') return
+  const exists = (list || []).some(c => String(c.id) === String(filters.configId))
+  if (!exists) {
+    filters.configId = undefined
+    onFilterChange()
+  }
+})
 
 function onTableChange(pager: { current?: number; pageSize?: number }) {
   const current = Number(pager?.current) || 1
