@@ -61,6 +61,16 @@
             v-else
             class="text-muted"
           >未设置</span>
+          <!--
+            cronError 非空 = 调度器**根本没注册这个作业**：写错一个字段就永远不跑，
+            而且不会有任何报错冒出来。必须用错误色明说，不能只留一个「未设置」。
+          -->
+          <div
+            v-if="record.cronError"
+            class="cron-error"
+          >
+            cron 非法，不会注册：{{ record.cronError }}
+          </div>
         </template>
         <template v-else-if="column.key === 'autoSyncEnabled'">
           <a-tag :color="isAutoOn(record) ? 'green' : 'default'">
@@ -73,17 +83,32 @@
           </a-tag>
         </template>
         <template v-else-if="column.key === 'lastRunAt'">
-          {{ formatTime(record.lastRunAt) }}
+          {{ formatScheduleTime(record.lastRunAt) }}
         </template>
         <template v-else-if="column.key === 'nextRunAt'">
-          <!-- 配置停用时调度器根本不会注册作业，此时显示“下次运行”是误导 -->
+          <!--
+            下次运行时间的三种「没有」必须分开说，否则会被当成「马上要跑」：
+              · 配置停用 → 调度器压根不注册；
+              · 自动同步关 → 没有任何触发器；
+              · cron 非法 → 注册失败（原因在上面的 Cron 列）。
+          -->
           <span
             v-if="!isConfigEnabled(record)"
             class="text-muted"
           >配置已停用，不会触发</span>
-          <span v-else-if="!isAutoOn(record)">-</span>
-          <span v-else-if="!record.nextRunAt">待调度</span>
-          <span v-else>{{ formatTime(record.nextRunAt) }}</span>
+          <span
+            v-else-if="record.cronError"
+            class="text-muted"
+          >cron 非法，不会注册</span>
+          <span
+            v-else-if="!isAutoOn(record)"
+            class="text-muted"
+          >-</span>
+          <span
+            v-else-if="!record.nextRunAt"
+            class="text-muted"
+          >待调度</span>
+          <span v-else>{{ formatScheduleTime(record.nextRunAt) }}</span>
         </template>
       </template>
     </ArVxeTable>
@@ -101,7 +126,7 @@ import { onMounted, ref } from 'vue'
 import { Empty, message } from 'ant-design-vue'
 import { ReloadOutlined } from '@ant-design/icons-vue'
 import ArVxeTable from '@/components/ArVxeTable/index.vue'
-import { formatTime, syncIpaasApi } from '@/api/syncIpaas'
+import { formatServerTimeLocal, syncIpaasApi } from '@/api/syncIpaas'
 import type { IpaasSchedule } from '@/api/syncIpaas'
 
 const emit = defineEmits<{
@@ -134,6 +159,16 @@ function isAutoOn(record: IpaasSchedule): boolean {
   if (v === undefined || v === null) return false
   const s = String(v).toLowerCase()
   return s === '1' || s === 'true'
+}
+
+/**
+ * 调度时间统一按**本地时区**展示。
+ *
+ * <p>后端 LocalDateTime 不带时区后缀，而调度时间是「几点触发」的语义 ——
+ * 原样打印会让用户按本地时间去等一个差 8 小时的时刻，所以统一按 UTC 解析后转本地。</p>
+ */
+function formatScheduleTime(value?: string | number | null): string {
+  return formatServerTimeLocal(value)
 }
 
 async function loadSchedules() {
@@ -175,4 +210,15 @@ defineExpose({ reload })
 
 .mono { font-family: Consolas, Menlo, monospace; font-size: 12px; }
 .text-muted { color: var(--text-3); }
+
+/*
+  cron 非法的提示：这是一个「看起来正常、实际永远不跑」的静默故障，
+  必须用错误色区分于普通弱化文案，否则会被当成备注忽略。
+*/
+.cron-error {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--danger-500);
+}
 </style>

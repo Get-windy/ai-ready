@@ -138,7 +138,18 @@ export interface IpaasSchedule {
   autoSyncEnabled?: number | boolean | string
   status?: number | string
   lastRunAt?: string
+  /**
+   * 下次触发时间。后端可能给 ISO 串或 `yyyy-MM-dd HH:mm:ss`（无时区后缀 = UTC）。
+   * 有值才显示；引擎没注册作业时通常为空。
+   */
   nextRunAt?: string
+  /**
+   * Cron 非法时的原因。
+   *
+   * <p>⚠️ 非空表示**这条配置不会被调度器注册**（写错一个字段就永远不跑），
+   * 界面上必须用错误色明确提示，而不是静默忽略。</p>
+   */
+  cronError?: string
 }
 
 /** 按天指标 */
@@ -337,6 +348,32 @@ function formatDate(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
     + ` ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+}
+
+/**
+ * 后端 LocalDateTime 的**本地时区**展示。
+ *
+ * <p>与 {@link formatTime} 的区别：后者对 `yyyy-MM-dd HH:mm:ss` 原样返回（业务台账用，避免二次换算），
+ * 但调度时间（`nextRunAt` / `lastRunAt`）是「几点几分触发」的语义，服务器按 UTC 存、JSON 又不带
+ * 时区后缀 —— 原样显示会让用户按本地时间去等一个早/晚 8 小时的时刻。这里对无 Z/偏移的串**按 UTC 解析**，
+ * 再渲染成本地时间。</p>
+ */
+export function formatServerTimeLocal(value?: string | number | null): string {
+  if (value === undefined || value === null || value === '') return '-'
+  if (typeof value === 'number') {
+    const d = new Date(value)
+    return Number.isNaN(d.getTime()) ? '-' : formatDate(d)
+  }
+  let text = String(value).trim()
+  if (!text) return '-'
+  if (!/^\d+$/.test(text)) {
+    text = text.replace(' ', 'T')
+    if (!/[zZ]|[+-]\d{2}:?\d{2}$/.test(text)) text += 'Z'
+    const t = Date.parse(text)
+    if (!Number.isNaN(t)) return formatDate(new Date(t))
+    return String(value)
+  }
+  return String(value)
 }
 
 /** 耗时格式化：毫秒 → `1.2s` / `3m12s` / `-` */

@@ -72,6 +72,9 @@ export interface EngineReadiness {
 
 // ────────────────────────── Schema 漂移 ──────────────────────────
 
+/** 漂移种类（后端 {@code change_type} 的三取值） */
+export type SchemaDriftChangeType = 'added' | 'removed' | 'type_changed'
+
 /** 一条 Schema 漂移记录（源端字段与本地登记的字段/类型不一致） */
 export interface SchemaDriftItem {
   id?: number | string
@@ -81,8 +84,18 @@ export interface SchemaDriftItem {
   field?: string
   fieldName?: string
   sourceField?: string
-  /** 本地已登记的类型 */
+  /**
+   * 漂移种类：added / removed / type_changed。
+   * 后端 {@code SyncSchemaDrift#changeType} 就是这三个值；老数据/v1 里可能叫 driftType。
+   */
+  changeType?: string
+  /** 漂移种类（兼容字段，同 {@link changeType}） */
+  driftType?: string
+  /** 本地已登记的类型（变更前） */
   localType?: string
+  oldType?: string
+  /** 源端当前看到的类型（变更后） */
+  newType?: string
   expectedType?: string
   /** 首次发现时间 */
   firstSeenAt?: string
@@ -90,8 +103,8 @@ export interface SchemaDriftItem {
   /** 最近发现时间 */
   lastSeenAt?: string
   lastSeen?: string
-  /** 漂移种类（新增字段 / 类型变化 / 字段消失…），后端可能只给编码 */
-  driftType?: string
+  /** 脱敏提示（类型名或截断示例），**不是**字段值明文 */
+  sampleValue?: string
   resolved?: boolean | number
   [key: string]: any
 }
@@ -148,6 +161,27 @@ export interface ReconcilePayload {
   configId: number | string
   billType?: string
   maxPages?: number
+  /** 每类最多回多少条缺失单号（引擎默认 50） */
+  sample?: number
+}
+
+/** 引擎对账的**单类**结果（见 sync-engine core/reconcile.py 的 results[]） */
+export interface ReconcileBucket {
+  billType?: string
+  billTypeName?: string
+  sourceCount?: number
+  sourceTotal?: number
+  sourcePages?: number
+  localCount?: number
+  missingCount?: number
+  /** ⚠️ 引擎字段是**单数** missingSample（数组）；samples 是兼容键 */
+  missingSample?: any[]
+  /** 本次窗口是否被截断；true 时 missingCount 不可当删除依据 */
+  truncated?: boolean
+  sourceTruncated?: boolean
+  localTruncated?: boolean
+  error?: string | null
+  [key: string]: any
 }
 
 /**
@@ -155,12 +189,21 @@ export interface ReconcilePayload {
  *
  * ⚠️ 这是**只告警、不删数据**的诊断：源端已经查不到的单据会在这里列出来，
  * 由人判断要不要处理。后端不会因为这份结果删任何行。
+ *
+ * 真实结构（sync-engine）是 `{success, dryRun, totalMissing, results:[每类一项]}`，
+ * 顶层的 sourceCount/localCount/missingCount 是为了兼容早期猜想而保留的兜底。
  */
 export interface ReconcileResult {
   success?: boolean
   message?: string
+  error?: string
+  dryRun?: boolean
   configId?: number | string
   billType?: string
+  /** 所有类加起来缺失多少条（引擎字段 totalMissing） */
+  totalMissing?: number
+  /** 按单据类型分组的结果 */
+  results?: ReconcileBucket[]
   /** 源端条数 */
   sourceCount?: number
   sourceTotal?: number
@@ -174,6 +217,78 @@ export interface ReconcileResult {
   samples?: any[]
   /** 后端可能按单据类型分组返回 */
   details?: Array<Record<string, any>>
+  [key: string]: any
+}
+
+/** 软删除确认词：后端只认这一个大写串才真正执行 */
+export const SOFT_DELETE_CONFIRM_WORD = 'SOFT_DELETE'
+
+/** 软删除请求体（{@code POST /v1/sync-config/deletion/soft-delete}） */
+export interface SoftDeletePayload {
+  configId: number | string
+  billType?: string
+  /** 只处理这些单号；空数组 = 什么都不做（不是「整个类型」） */
+  sourceIds: Array<string | number>
+  /** 谁点的（后端可选记录） */
+  actor?: string
+  /** 默认 true：只统计影响行数，不写库 */
+  dryRun?: boolean
+  /** 真实执行必须等于 SOFT_DELETE */
+  confirm?: string
+}
+
+/**
+ * 软删除结果。
+ *
+ * 后端实现可能在并行进行，字段读取处都做了兜底：影响行数优先 affected，
+ * 其次 updated/deleted/softDeleted；命中明细优先 affectedIds。
+ */
+export interface SoftDeleteResult {
+  success?: boolean
+  message?: string
+  dryRun?: boolean
+  /** 提交的单号数 */
+  requested?: number
+  /** 补全后（含子表 / 关联行）实际影响的本地行数 */
+  affected?: number
+  updated?: number
+  deleted?: number
+  softDeleted?: number
+  matched?: number
+  /** 没在本地找到的单号（拼错 / 已删 / 不属于该类型） */
+  notFound?: Array<string | number>
+  notFoundCount?: number
+  /** 命中的单号明细 */
+  affectedIds?: Array<string | number>
+  ids?: Array<string | number>
+  [key: string]: any
+}
+
+// ────────────────────────── 配置保存前校验 ──────────────────────────
+
+/**
+ * 配置校验结果（{@code POST /v1/sync-config/validate}）。
+ *
+ * 请求体与保存配置**完全一致**（同一套规则），所以校验通过后就不要再被保存接口打回。
+ * `errors[].field` 是**后端 DTO 字段名**（displayName / syncCron / billTypes …），
+ * 组件层按它把错误挂到对应表单项下。
+ */
+export interface ConfigValidateError {
+  field?: string
+  /** 兼容后端可能用 column / property 表达同一含义 */
+  column?: string
+  property?: string
+  message?: string
+  msg?: string
+  [key: string]: any
+}
+
+/** 配置校验结果 */
+export interface ConfigValidateResult {
+  valid?: boolean
+  errors?: ConfigValidateError[]
+  /** 部分实现把校验失败原因放这里 */
+  message?: string
   [key: string]: any
 }
 
@@ -328,6 +443,35 @@ export const syncOpsApi = {
   async schemaDrift(query: SchemaDriftQuery): Promise<SyncPage<SchemaDriftItem>> {
     const res: any = await request.get(`${BASE}/schema-drift`, compact(query))
     return normalizePage<SchemaDriftItem>(res)
+  },
+
+  /**
+   * 把一条漂移标记为「已处理」。
+   *
+   * 只是标记（人已经确认过 / 已经补了映射），**不会**自动改映射，也不会重跑同步。
+   */
+  resolveSchemaDrift(id: number | string): Promise<SyncActionAck> {
+    return request.post(`${BASE}/schema-drift/${id}/resolve`, { resolved: true })
+  },
+
+  /**
+   * **按单号软删本地单据**（{@code POST /deletion/soft-delete}）。
+   *
+   * <p>只按 `sourceIds` 里列出来的单号处理，**不会**因为少填了一个单号就动整个类型；
+   * `dryRun=true`（默认）只返回「补全后影响多少行」，不写库；真实执行必须带
+   * `confirm='SOFT_DELETE'`。</p>
+   */
+  softDelete(payload: SoftDeletePayload): Promise<SoftDeleteResult> {
+    return request.post(`${BASE}/deletion/soft-delete`, payload)
+  },
+
+  /**
+   * **保存前校验配置**（{@code POST /validate}），请求体与保存完全一致。
+   *
+   * 校验只读、无副作用；`valid=false` 时按 `errors[].field` 把错误挂到对应表单项。
+   */
+  validateConfig(payload: Record<string, any>): Promise<ConfigValidateResult> {
+    return request.post(`${BASE}/validate`, payload)
   },
 
   /** 映射方案变更审计（版本 / 动作 / 操作人 / 影响行数） */

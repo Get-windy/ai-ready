@@ -12,7 +12,7 @@
         <a-button
           size="small"
           :loading="readinessLoading"
-          @click="loadReadiness"
+          @click="loadReadiness()"
         >
           <template #icon>
             <ReloadOutlined />
@@ -104,7 +104,7 @@
           <a-button
             size="small"
             :loading="driftLoading"
-            @click="loadDrift"
+            @click="loadDrift()"
           >
             <template #icon>
               <ReloadOutlined />
@@ -140,6 +140,11 @@
           <template v-else-if="column.key === 'field'">
             <span class="mono">{{ driftField(record) }}</span>
           </template>
+          <template v-else-if="column.key === 'changeType'">
+            <a-tag :color="driftChangeColor(record)">
+              {{ driftChangeLabel(record) }}
+            </a-tag>
+          </template>
           <template v-else-if="column.key === 'typeChange'">
             <span class="mono">{{ driftTypeText(record) }}</span>
           </template>
@@ -153,6 +158,23 @@
             <a-tag :color="isResolved(record) ? 'green' : 'orange'">
               {{ isResolved(record) ? '已处理' : '待处理' }}
             </a-tag>
+          </template>
+          <template v-else-if="column.key === 'action'">
+            <!-- 已处理的就地把按钮变成灰字：不给点，也不藏起来（免得以为「这行坏了」） -->
+            <span
+              v-if="isResolved(record)"
+              class="text-muted"
+            >已处理</span>
+            <a-button
+              v-else
+              type="link"
+              size="small"
+              :loading="driftResolvingId === driftRowId(record)"
+              :disabled="!driftRowId(record)"
+              @click="markDriftResolved(record)"
+            >
+              标记已处理
+            </a-button>
           </template>
         </template>
       </ArVxeTable>
@@ -183,7 +205,7 @@
             size="small"
             :loading="mappingAuditLoading"
             :disabled="!auditProfileId"
-            @click="loadMappingAudit"
+            @click="loadMappingAudit()"
           >
             <template #icon>
               <ReloadOutlined />
@@ -289,7 +311,7 @@
           size="small"
           :loading="reconcileLoading"
           :disabled="!reconcileForm.configId"
-          @click="runReconcile"
+          @click="runReconcile()"
         >
           运行对账（dry-run）
         </a-button>
@@ -337,24 +359,77 @@
 
           <div class="result-block">
             <div class="result-title">
-              缺失样例（仅展示前 {{ RECONCILE_SAMPLE_LIMIT }} 条）
+              按单据类型（缺单号 = 源端这一趟没看到，仅供参考，不代表一定被删）
             </div>
             <a-empty
-              v-if="reconcileSamples.length === 0"
+              v-if="reconcileBuckets.length === 0"
               :image="simpleImage"
               description="没有缺失单据"
             />
-            <ul
+            <ArVxeTable
               v-else
-              class="sample-list"
+              :columns="reconcileBucketColumns"
+              :data-source="reconcileBuckets"
+              :pagination="false"
+              size="small"
+              row-key="__rowKey"
+              :scroll="{ x: 820 }"
             >
-              <li
-                v-for="(s, i) in reconcileSamples"
-                :key="i"
-              >
-                {{ sampleText(s) }}
-              </li>
-            </ul>
+              <template #bodyCell="{ column, record }">
+                <template v-if="column.key === 'billType'">
+                  {{ reconcileBillTypeLabel(record) }}
+                </template>
+                <template v-else-if="column.key === 'sourceCount'">
+                  {{ formatNumber(record.sourceCount) }}
+                </template>
+                <template v-else-if="column.key === 'localCount'">
+                  {{ formatNumber(record.localCount) }}
+                </template>
+                <template v-else-if="column.key === 'missingCount'">
+                  <a-tag :color="Number(record.missingCount) > 0 ? 'orange' : 'green'">
+                    {{ formatNumber(record.missingCount) }}
+                  </a-tag>
+                </template>
+                <template v-else-if="column.key === 'truncated'">
+                  <a-tag
+                    v-if="record.truncated"
+                    color="orange"
+                  >
+                    窗口被截断，不可当删除依据
+                  </a-tag>
+                  <span
+                    v-else
+                    class="text-muted"
+                  >-</span>
+                </template>
+                <template v-else-if="column.key === 'action'">
+                  <a-space :size="4">
+                    <a-button
+                      type="link"
+                      size="small"
+                      :disabled="!bucketSourceIds(record).length"
+                      @click="openMissingDrawer(record)"
+                    >
+                      查看缺失单号
+                    </a-button>
+                    <a-button
+                      type="link"
+                      size="small"
+                      :disabled="!bucketSourceIds(record).length"
+                      @click="openSoftDelete(record)"
+                    >
+                      软删除
+                    </a-button>
+                  </a-space>
+                </template>
+              </template>
+            </ArVxeTable>
+          </div>
+          <div
+            v-if="reconcileResult.error"
+            class="result-message result-error"
+          >
+            {{ reconcileResult.error }}
           </div>
           <div
             v-if="reconcileResult.message"
@@ -370,6 +445,211 @@
         />
       </a-spin>
     </section>
+
+    <!-- ══════════════════ ④-1 缺失单号明细（只读） ══════════════════ -->
+    <a-modal
+      v-model:open="missingDrawerOpen"
+      :title="missingDrawerTitle"
+      :footer="null"
+      width="640px"
+    >
+      <a-alert
+        type="info"
+        show-icon
+        class="section-alert"
+        message="这些单号只在源端这一趟没看到"
+        description="源端删单、权限收窄、红冲、报表口径变化，都会让单号「消失」。要清理请用「软删除」并逐个核对，不要凭这份清单判死刑。"
+      />
+      <div class="missing-toolbar">
+        <span class="text-muted">共 {{ missingDrawerIds.length }} 条</span>
+        <a-space :size="8">
+          <a-button
+            size="small"
+            :disabled="missingDrawerIds.length === 0"
+            @click="copyMissingIds()"
+          >
+            复制全部
+          </a-button>
+          <a-button
+            size="small"
+            type="primary"
+            ghost
+            :disabled="missingDrawerIds.length === 0"
+            @click="softDeleteFromMissing()"
+          >
+            用这些单号软删除
+          </a-button>
+        </a-space>
+      </div>
+      <a-textarea
+        :value="missingDrawerIds.join('\n')"
+        :rows="14"
+        readonly
+        class="mono"
+      />
+    </a-modal>
+
+    <!-- ══════════════════ ④-2 按单号软删除 ══════════════════ -->
+    <a-modal
+      v-model:open="softDeleteOpen"
+      title="按单号软删除本地单据"
+      width="680px"
+      :mask-closable="false"
+      :confirm-loading="softDeleteLoading"
+      :ok-text="softDeleteForm.dryRun ? '预演影响范围' : '确认软删除'"
+      :ok-button-props="{ danger: !softDeleteForm.dryRun, disabled: !softDeleteCanSubmit }"
+      cancel-text="取消"
+      @ok="runSoftDelete"
+      @cancel="softDeleteOpen = false"
+    >
+      <a-alert
+        type="warning"
+        show-icon
+        class="section-alert"
+        message="只按你列出的单号软删，不会删除整个类型"
+        description="下面文本里没有的单号一条都不会动；本操作只做软删（标记删除），不做物理删除。"
+      />
+
+      <a-form layout="vertical">
+        <a-row :gutter="12">
+          <a-col :span="12">
+            <a-form-item label="同步配置">
+              <a-input
+                :value="softDeleteForm.configId === undefined ? '-' : configLabel(softDeleteForm.configId)"
+                readonly
+              />
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="单据类型">
+              <a-input
+                :value="softDeleteBillTypeLabel"
+                readonly
+              />
+            </a-form-item>
+          </a-col>
+        </a-row>
+
+        <a-form-item>
+          <template #label>
+            <span>单号（一行一个，只保留数字）</span>
+            <span class="label-extra">已识别 {{ softDeleteIds.length }} 个去重单号</span>
+          </template>
+          <a-textarea
+            v-model:value="softDeleteForm.text"
+            :rows="8"
+            class="mono"
+            placeholder="逐行粘贴单号，例如：&#10;202401010001&#10;202401010002"
+            @paste="onSoftDeletePaste"
+          />
+          <div class="form-tip">
+            空行、重复行、非数字字符会被自动忽略（例如粘贴时带进来的引号、逗号、制表符）。
+            只处理你列出来的这些单号。
+          </div>
+        </a-form-item>
+
+        <a-form-item>
+          <a-checkbox
+            :checked="softDeleteForm.dryRun"
+            @change="onSoftDeleteDryRunChange"
+          >
+            预演（dry-run）：只统计并补全影响行数，不写库
+          </a-checkbox>
+        </a-form-item>
+
+        <a-form-item
+          v-if="softDeleteForm.dryRun"
+          label="影响行数（补全后）"
+        >
+          <a-space :size="8">
+            <a-tag
+              v-if="softDeleteCount !== undefined"
+              color="blue"
+              class="mono"
+            >
+              将影响 {{ formatNumber(softDeleteCount) }} 行
+            </a-tag>
+            <span
+              v-else
+              class="text-muted"
+            >尚未预演：先点「预演影响范围」</span>
+            <a-button
+              v-if="softDeleteCount !== undefined"
+              type="link"
+              size="small"
+              :loading="softDeleteLoading"
+              @click="runSoftDelete()"
+            >
+              重新预演
+            </a-button>
+          </a-space>
+        </a-form-item>
+
+        <a-form-item
+          v-else
+          label="上一次预演的影响行数"
+        >
+          <a-tag
+            v-if="softDeleteCount !== undefined"
+            color="orange"
+            class="mono"
+          >
+            即将影响 {{ formatNumber(softDeleteCount) }} 行
+          </a-tag>
+          <span
+            v-else
+            class="text-muted"
+          >没有预演记录，建议先关闭本勾选做一次 dry-run</span>
+        </a-form-item>
+
+        <a-form-item>
+          <template #label>
+            <span>确认词（真实执行必填）</span>
+          </template>
+          <a-input
+            v-model:value="softDeleteForm.confirm"
+            class="mono"
+            :placeholder="softDeleteForm.dryRun ? 'dry-run 不需要填写' : `输入 ${SOFT_DELETE_WORD} 才能执行`"
+            :disabled="softDeleteForm.dryRun"
+            autocomplete="off"
+            @keyup.enter="softDeleteForm.dryRun || runSoftDelete()"
+          />
+          <div class="form-tip">
+            真实执行时回车 / 点「确认软删除」还会再弹一次二次确认。
+          </div>
+        </a-form-item>
+
+        <a-alert
+          v-if="softDeleteResult"
+          :type="softDeleteForm.dryRun ? 'info' : 'success'"
+          show-icon
+          :message="softDeleteResultTitle"
+        >
+          <template #description>
+            <div class="soft-delete-summary">
+              <div>
+                提交单号 {{ formatNumber(softDeleteResult.requested ?? softDeleteIds.length) }} 个，
+                补全后影响 {{ formatNumber(softDeleteResultCount) }} 行
+              </div>
+              <div
+                v-if="softDeleteNotFound.length"
+                class="soft-delete-notfound"
+              >
+                未匹配 {{ softDeleteNotFound.length }} 个：
+                <span class="mono">{{ softDeleteNotFound.slice(0, 30).join('、') }}</span>
+                <span v-if="softDeleteNotFound.length > 30">…</span>
+              </div>
+              <div
+                v-if="softDeleteResult.message"
+                class="text-muted"
+              >
+                {{ softDeleteResult.message }}
+              </div>
+            </div>
+          </template>
+        </a-alert>
+      </a-form>
+    </a-modal>
 
     <!-- ══════════════════ ⑤ 本地回填 ══════════════════ -->
     <section class="ops-section">
@@ -425,7 +705,7 @@
           size="small"
           :loading="repairLoading"
           :disabled="!repairForm.configId"
-          @click="runRepair"
+          @click="runRepair()"
         >
           运行回填
         </a-button>
@@ -546,7 +826,7 @@
           <a-button
             size="small"
             :loading="configAuditLoading"
-            @click="loadConfigAudit"
+            @click="loadConfigAudit()"
           >
             <template #icon>
               <ReloadOutlined />
@@ -615,6 +895,7 @@ import { ReloadOutlined } from '@ant-design/icons-vue'
 import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import {
   pickField,
+  SOFT_DELETE_CONFIRM_WORD,
   syncOpsApi,
   type ConfigAuditItem,
   type EngineReadiness,
@@ -622,6 +903,7 @@ import {
   type ReconcileResult,
   type RepairResult,
   type SchemaDriftItem,
+  type SoftDeleteResult,
 } from '@/api/syncOps'
 import { syncMappingProfileApi, type MappingProfile } from '@/api/syncMapping'
 import { formatNumber } from '@/api/syncIpaas'
@@ -652,8 +934,6 @@ const simpleImage = Empty.PRESENTED_IMAGE_SIMPLE
 
 /** 与父页面 SYNC_STALL_MINUTES 对齐：超过这个分钟数就标红（引擎翻页间隔是秒级，10 分钟留足余量） */
 const STALL_MINUTES = 10
-/** 对账缺失样例最多展示这么多条（后端可能给很多，界面上不需要全铺） */
-const RECONCILE_SAMPLE_LIMIT = 20
 
 // ── 通用：时间 / 操作人 / 配置名 ──
 
@@ -777,11 +1057,79 @@ const driftColumns = [
   { title: '来源类型', key: 'sourceType', width: 140 },
   { title: '单据类型', key: 'billType', width: 130 },
   { title: '字段', key: 'field', width: 180, ellipsis: true },
+  { title: '种类', key: 'changeType', width: 100, align: 'center' as const },
   { title: '类型变化', key: 'typeChange', width: 200, ellipsis: true },
   { title: '首次发现', key: 'firstSeen', width: 170 },
   { title: '最近发现', key: 'lastSeen', width: 170 },
   { title: '处理状态', key: 'resolved', width: 110, align: 'center' as const },
+  { title: '操作', key: 'action', width: 110, align: 'center' as const },
 ]
+
+/** 漂移种类的展示口径：后端 change_type 三取值（老数据可能叫 driftType） */
+const DRIFT_CHANGE_LABELS: Record<string, { label: string; color: string }> = {
+  added: { label: '新增字段', color: 'blue' },
+  removed: { label: '字段消失', color: 'red' },
+  type_changed: { label: '类型变化', color: 'orange' },
+}
+
+/** 归一化漂移种类：兼容 added / ADDED / type-changed / typeChanged 等写法 */
+function driftChangeKind(row: SchemaDriftItem): string {
+  const raw = String(pickField(row, ['changeType', 'driftType', 'change', 'type']) ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[-\s]/g, '_')
+  if (!raw) return ''
+  if (raw === 'typechange' || raw === 'typechanged' || raw === 'typechanged_') return 'type_changed'
+  return raw
+}
+
+function driftChangeLabel(row: SchemaDriftItem): string {
+  const kind = driftChangeKind(row)
+  return DRIFT_CHANGE_LABELS[kind]?.label || (kind ? kind : '-')
+}
+
+function driftChangeColor(row: SchemaDriftItem): string {
+  return DRIFT_CHANGE_LABELS[driftChangeKind(row)]?.color || 'default'
+}
+
+/** 漂移行 id：后端雪花号已按字符串下发；取不到就无法标记 */
+function driftRowId(row: SchemaDriftItem): string | number | undefined {
+  const id = pickField(row, ['id', 'driftId'])
+  return id === undefined ? undefined : (id as string | number)
+}
+
+// ── 标记已处理 ──
+
+const driftResolvingId = ref<string | number | undefined>(undefined)
+
+/**
+ * 把一行漂移标记为已处理。
+ *
+ * 这只是「人已经看过并确认」的记号：不改映射、不重跑同步，所以不弹确认框；
+ * 成功后重拉当前页（保持筛选与页码），让「处理状态」列立刻变成已处理。
+ */
+async function markDriftResolved(row: SchemaDriftItem) {
+  const id = driftRowId(row)
+  if (id === undefined || id === null || id === '') {
+    message.warning('这条漂移没有 id，无法标记（请刷新后再试）')
+    return
+  }
+  driftResolvingId.value = id
+  try {
+    const res = await syncOpsApi.resolveSchemaDrift(id)
+    if (res?.success === false) {
+      message.error(res?.message || '标记失败')
+      return
+    }
+    message.success('已标记为已处理')
+    void loadDrift()
+  } catch {
+    // 5xx 的具体原因由 request 层统一提示；这里只说清楚「哪个动作失败了」
+    message.error('标记已处理失败，请稍后重试')
+  } finally {
+    driftResolvingId.value = undefined
+  }
+}
 
 const driftPagination = computed(() => ({
   current: driftPage.pageNum,
@@ -796,12 +1144,18 @@ function driftField(row: SchemaDriftItem): string {
   return String(pickField(row, ['field', 'fieldName', 'sourceField', 'columnName', 'column']) ?? '-')
 }
 
-/** 类型变化文案：优先用后端给的可读文案，没有才拼「旧 → 新」 */
+/**
+ * 「类型变化」列：removed / type_changed 显示 `oldType → newType`；
+ * 新增字段（added）没有「旧类型」，只显示源端看到的类型。
+ */
 function driftTypeText(row: SchemaDriftItem): string {
-  const direct = pickField(row, ['driftDescription', 'description', 'changeType', 'driftType'])
-  const from = pickField(row, ['localType', 'oldType', 'expectedType', 'localDataType'])
-  const to = pickField(row, ['remoteType', 'newType', 'actualType', 'dataType'])
-  if (from || to) return `${from ?? '?'} → ${to ?? '?'}`
+  const kind = driftChangeKind(row)
+  const from = pickField(row, ['oldType', 'localType', 'expectedType', 'localDataType'])
+  const to = pickField(row, ['newType', 'remoteType', 'actualType', 'dataType'])
+  if (kind === 'added') return to ? String(to) : '-'
+  if (from !== undefined || to !== undefined) return `${from ?? '?'} → ${to ?? '?'}`
+  // 既没有 type 字段也没有 old/new：退回 sampleValue（脱敏提示）或可读描述
+  const direct = pickField(row, ['sampleValue', 'driftDescription', 'description'])
   return direct ? String(direct) : '-'
 }
 
@@ -982,30 +1336,328 @@ const reconcileBillTypeOptions = computed(() =>
 )
 
 const reconcileNumbers = computed(() => {
+  // 引擎的真实结构是「顶层汇总 + results[] 每类一项」；这里先把每类汇总出来，
+  // 顶层没有对应字段时用汇总值兜底（老实现给的顶层数字仍优先，保持兼容）。
   const r = reconcileResult.value || {}
+  const buckets = reconcileBuckets.value
+  const sum = (key: 'sourceCount' | 'localCount' | 'missingCount') =>
+    buckets.reduce((acc, b) => acc + (Number(b[key]) || 0), 0)
   return {
-    source: Number(pickField(r, ['sourceCount', 'sourceTotal', 'sourceRows']) ?? 0) || 0,
-    local: Number(pickField(r, ['localCount', 'localTotal', 'localRows']) ?? 0) || 0,
-    missing: Number(pickField(r, ['missingCount', 'missing', 'deletedCount']) ?? 0) || 0,
+    source: Number(pickField(r, ['sourceCount', 'sourceTotal', 'sourceRows']) ?? sum('sourceCount')) || 0,
+    local: Number(pickField(r, ['localCount', 'localTotal', 'localRows']) ?? sum('localCount')) || 0,
+    missing: Number(pickField(r, ['missingCount', 'totalMissing', 'missing', 'deletedCount']) ?? sum('missingCount')) || 0,
   }
 })
 
-const reconcileSamples = computed<any[]>(() => {
+/** 对账的按类型明细：优先 results[]，其次 details[]，都没有时把顶层当一类 */
+const reconcileBuckets = computed<any[]>(() => {
   const r = reconcileResult.value
-  const raw = pickField(r, ['missingSamples', 'samples', 'missing', 'missingList'])
-  const list = Array.isArray(raw) ? raw : []
-  return list.slice(0, RECONCILE_SAMPLE_LIMIT)
+  if (!r) return []
+  const raw = Array.isArray(r.results) ? r.results : Array.isArray(r.details) ? r.details : []
+  const list = raw.length
+    ? raw
+    : [{
+        billType: r.billType,
+        sourceCount: r.sourceCount,
+        localCount: r.localCount,
+        missingCount: pickField(r, ['missingCount', 'totalMissing']) ?? 0,
+        missingSample: pickField(r, ['missingSamples', 'samples', 'missingSample']),
+        truncated: r.truncated,
+      }]
+  return list.map((b: any, index: number) => ({ ...b, __rowKey: `reconcile-${b?.billType ?? index}` }))
 })
 
-/** 样例可能是单据号字符串，也可能是整条记录（取单号/主键兜底） */
-function sampleText(sample: any): string {
-  if (sample === null || sample === undefined) return '-'
-  if (typeof sample !== 'object') return String(sample)
-  const id = pickField(sample, ['billId', 'billNo', 'code', 'no', 'id'])
-  const name = pickField(sample, ['billType', 'name', 'title'])
-  if (id && name) return `${name} · ${id}`
-  if (id) return String(id)
-  return JSON.stringify(sample)
+const reconcileBucketColumns = [
+  { title: '单据类型', key: 'billType', width: 200, ellipsis: true },
+  { title: '源端条数', key: 'sourceCount', width: 110, align: 'right' as const },
+  { title: '本地条数', key: 'localCount', width: 110, align: 'right' as const },
+  { title: '缺失', key: 'missingCount', width: 90, align: 'center' as const },
+  { title: '窗口', key: 'truncated', width: 200 },
+  { title: '操作', key: 'action', width: 200, align: 'center' as const },
+]
+
+function reconcileBillTypeLabel(bucket: any): string {
+  const code = bucket?.billType
+  if (!code) return '-'
+  const named = bucket?.billTypeName
+  return named ? `${named}（${code}）` : String(code)
+}
+
+/**
+ * 取这一类的缺失单号（纯数字、去重、保持顺序）。
+ *
+ * 归一化规则与软删除弹窗共用：后端可能给字符串，也可能给整条记录（取单号字段），
+ * 还会带上前端的引号/空格 —— 这里统一滤成「仅数字」再交给后端。
+ */
+function bucketSourceIds(bucket: any): string[] {
+  const raw = pickField(bucket, ['missingSample', 'missingSamples', 'samples', 'missingList', 'ids'])
+  const list = Array.isArray(raw) ? raw : []
+  // 样例可能是字符串，也可能是整条记录（取单号/主键字段）
+  const ids = list.map((s: any) => {
+    if (s === null || s === undefined) return ''
+    if (typeof s === 'object') {
+      const id = pickField(s, ['billId', 'billNo', 'sourceId', 'code', 'no', 'id'])
+      return id === undefined ? '' : String(id)
+    }
+    return String(s)
+  })
+  return normalizeSourceIds(ids)
+}
+
+/** 单号归一：去空行、去重、只保留数字（含掩码/千分位等字符一律剔除后校验） */
+function normalizeSourceIds(input: Array<string | number> | string): string[] {
+  const lines = Array.isArray(input) ? input.map(String) : String(input ?? '').split(/\r?\n/)
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const line of lines) {
+    for (const token of line.split(/[\s,;、，]+/)) {
+      const digits = token.replace(/[^\d]/g, '')
+      // 纯符号 / 空的跳过；去重后保持原始顺序
+      if (!digits || seen.has(digits)) continue
+      seen.add(digits)
+      out.push(digits)
+    }
+  }
+  return out
+}
+
+// ── ④-1 缺失单号明细（只读弹窗） ──
+
+const missingDrawerOpen = ref(false)
+const missingDrawerBucket = ref<any>(null)
+
+const missingDrawerIds = computed<string[]>(() => bucketSourceIds(missingDrawerBucket.value))
+
+const missingDrawerTitle = computed(() => {
+  const label = reconcileBillTypeLabel(missingDrawerBucket.value)
+  return `缺失单号 · ${label}`
+})
+
+function openMissingDrawer(bucket: any) {
+  missingDrawerBucket.value = bucket
+  missingDrawerOpen.value = true
+}
+
+/** 复制按钮：clipboard 不可用（非 https / 旧浏览器）时退回 textarea + execCommand */
+async function copyMissingIds() {
+  const text = missingDrawerIds.value.join('\n')
+  if (!text) return
+  try {
+    if (navigator?.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+    } else {
+      const ta = document.createElement('textarea')
+      ta.value = text
+      ta.style.position = 'fixed'
+      ta.style.opacity = '0'
+      document.body.appendChild(ta)
+      ta.select()
+      document.execCommand('copy')
+      document.body.removeChild(ta)
+    }
+    message.success(`已复制 ${missingDrawerIds.value.length} 个单号`)
+  } catch {
+    message.error('复制失败，请手动选中文本')
+  }
+}
+
+function softDeleteFromMissing() {
+  missingDrawerOpen.value = false
+  openSoftDelete(missingDrawerBucket.value)
+}
+
+// ── ④-2 按单号软删除 ──
+
+/** 确认词：后端只认这个字面量才会真正执行 */
+const SOFT_DELETE_WORD = SOFT_DELETE_CONFIRM_WORD
+
+const softDeleteOpen = ref(false)
+const softDeleteLoading = ref(false)
+/** 上一次预演（dry-run）或真实执行回填的影响行数 */
+const softDeleteCount = ref<number | undefined>(undefined)
+const softDeleteResult = ref<SoftDeleteResult | null>(null)
+
+const softDeleteForm = reactive<{
+  configId?: number | string
+  billType?: string
+  text: string
+  /** 默认 dry-run：打开弹窗永远先看影响范围，不写库 */
+  dryRun: boolean
+  confirm: string
+}>({
+  configId: undefined,
+  billType: undefined,
+  text: '',
+  dryRun: true,
+  confirm: '',
+})
+
+const softDeleteIds = computed<string[]>(() => normalizeSourceIds(softDeleteForm.text))
+
+const softDeleteBillTypeLabel = computed(() => {
+  const code = softDeleteForm.billType
+  if (!code) return '全部（按配置）'
+  const hit = billTypesOf(softDeleteForm.configId).find(b => String(b.code) === String(code))
+  return hit?.name ? `${hit.name}（${code}）` : String(code)
+})
+
+/** 提交门禁：至少要有一个单号；真实执行必须填对确认词 */
+const softDeleteCanSubmit = computed(() => {
+  if (!softDeleteForm.configId) return false
+  if (softDeleteIds.value.length === 0) return false
+  if (!softDeleteForm.dryRun && softDeleteForm.confirm.trim() !== SOFT_DELETE_WORD) return false
+  return true
+})
+
+const softDeleteResultCount = computed(() => {
+  const r = softDeleteResult.value || {}
+  const raw = pickField(r, ['affected', 'affectedRows', 'updated', 'deleted', 'softDeleted', 'matched', 'affectedCount'])
+  const n = Number(raw)
+  return Number.isFinite(n) ? n : (raw === undefined ? 0 : 0)
+})
+
+const softDeleteNotFound = computed<string[]>(() => {
+  const raw = pickField(softDeleteResult.value, ['notFound', 'notFoundIds', 'missingIds', 'unmatched'])
+  return Array.isArray(raw) ? raw.map(String) : []
+})
+
+const softDeleteResultTitle = computed(() => {
+  const dryRun = softDeleteForm.dryRun
+  return dryRun
+    ? `预演完成：补全后影响 ${formatNumber(softDeleteCount.value ?? 0)} 行（未写库）`
+    : `软删除完成：已处理 ${formatNumber(softDeleteCount.value ?? 0)} 行`
+})
+
+function openSoftDelete(bucket: any) {
+  // 每次打开都重置为 dry-run + 安全默认值：绝不记住上一次「真实执行」的状态
+  softDeleteForm.configId = reconcileForm.configId
+  softDeleteForm.billType = bucket?.billType || reconcileForm.billType || undefined
+  softDeleteForm.text = bucketSourceIds(bucket).join('\n')
+  softDeleteForm.dryRun = true
+  softDeleteForm.confirm = ''
+  softDeleteCount.value = undefined
+  softDeleteResult.value = null
+  softDeleteOpen.value = true
+}
+
+/** 粘贴时把剪贴板内容先归一（Excel 一列粘贴会带制表符/空格） */
+function onSoftDeletePaste(e: ClipboardEvent) {
+  const text = e.clipboardData?.getData('text')
+  if (!text) return
+  e.preventDefault()
+  const ids = normalizeSourceIds(text)
+  softDeleteForm.text = ids.join('\n')
+}
+
+/** 切换 dry-run：从预演切到真实执行时清空确认词，且重置上一次结果 */
+function onSoftDeleteDryRunChange(e: any) {
+  const checked = e?.target?.checked ?? !softDeleteForm.dryRun
+  softDeleteForm.dryRun = checked
+  softDeleteForm.confirm = ''
+  softDeleteResult.value = null
+}
+
+/**
+ * 真实执行前的二次确认。
+ *
+ * 影响行数、单据类型、单号个数都摊在弹框里 —— 用户点的这一刻必须清楚
+ * 「动的是哪一类、多少行」，而不是只看到一个红色按钮。
+ */
+function confirmSoftDelete(): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    Modal.confirm({
+      title: '确认软删除这些单据？',
+      content: `单据类型：${softDeleteBillTypeLabel.value}；单号 ${softDeleteIds.value.length} 个；`
+        + `预计影响 ${formatNumber(softDeleteCount.value ?? 0)} 行。只按列出的单号处理，不影响该类型的其它单据。`,
+      okText: '确认软删除',
+      okType: 'danger',
+      cancelText: '取消',
+      onOk: () => resolve(true),
+      onCancel: () => resolve(false),
+    })
+  })
+}
+
+/**
+ * 执行软删除。
+ *
+ * <p>两段式：默认 dry-run 只取「补全后的影响行数」；关闭 dry-run 后先校验确认词，
+ * 再弹二次确认，才真正把 `confirm=SOFT_DELETE` 发给后端。</p>
+ */
+async function runSoftDelete() {
+  if (!softDeleteForm.configId) {
+    message.warning('请先选择同步配置')
+    return
+  }
+  const ids = softDeleteIds.value
+  if (ids.length === 0) {
+    message.warning('请先粘贴至少一个数字单号')
+    return
+  }
+  if (!softDeleteForm.dryRun) {
+    if (softDeleteForm.confirm.trim() !== SOFT_DELETE_WORD) {
+      message.warning(`请输入确认词 ${SOFT_DELETE_WORD} 后再执行`)
+      return
+    }
+    const ok = await confirmSoftDelete()
+    if (!ok) return
+  }
+
+  const dryRun = softDeleteForm.dryRun
+  softDeleteLoading.value = true
+  try {
+    const res = await syncOpsApi.softDelete({
+      configId: softDeleteForm.configId,
+      billType: softDeleteForm.billType || undefined,
+      sourceIds: ids,
+      dryRun,
+      confirm: dryRun ? undefined : softDeleteForm.confirm.trim(),
+    })
+    if (res?.success === false) {
+      message.error(res?.message || (dryRun ? '预演未完成' : '软删除未完成'))
+      return
+    }
+    softDeleteResult.value = { ...(res || {}), dryRun }
+    const count = Number(pickField(res, ['affected', 'affectedRows', 'updated', 'deleted', 'softDeleted', 'matched', 'affectedCount']))
+    softDeleteCount.value = Number.isFinite(count) ? count : 0
+    const notFound = softDeleteNotFound.value.length
+    if (dryRun) {
+      message.info(`预演完成：补全后影响 ${formatNumber(softDeleteCount.value)} 行（未写库）`)
+    } else {
+      message.success(`软删除完成：已处理 ${formatNumber(softDeleteCount.value)} 行`)
+      // 删完刷新对账结果：缓存里的缺失清单已经过期，留着会误导人再删一次。
+      // 只刷新数据、不弹对账完成提示 —— 那是另一个动作的反馈，混在一起会让人以为对账是刚跑的。
+      void refreshReconcileSilently()
+    }
+    if (notFound) {
+      message.warning(`有 ${notFound} 个单号在本地没有匹配到（可能拼错、已删或不属于该类型）`, 6)
+    }
+  } catch {
+    // 5xx 不暴露堆栈：request 层已统一提示，这里只说明是哪个动作失败
+    message.error(dryRun ? '预演失败，请稍后重试' : '软删除失败，请稍后重试')
+  } finally {
+    softDeleteLoading.value = false
+  }
+}
+
+/**
+ * 静默重跑对账（软删除成功后调用）。
+ *
+ * <p>不切 loading（弹窗还开着）、不弹成功/失败 message，只把结果换掉。
+ * 失败也保持上一次结果不动 —— 软删除已经成功，不能因为对账刷新失败让人以为删除失败。</p>
+ */
+async function refreshReconcileSilently() {
+  if (!reconcileForm.configId) return
+  try {
+    const res = await syncOpsApi.reconcileDeleted({
+      configId: reconcileForm.configId,
+      billType: reconcileForm.billType || undefined,
+      maxPages: reconcileForm.maxPages || undefined,
+    })
+    if (res) reconcileResult.value = res
+  } catch {
+    // 见函数注释：静默失败，保留旧结果
+  }
 }
 
 async function runReconcile() {
@@ -1354,16 +2006,28 @@ defineExpose({
 .result-block { margin-top: 12px; }
 .result-title { margin-bottom: 6px; font-size: 13px; font-weight: 600; color: var(--text-1); }
 .result-message { margin-top: 10px; font-size: 12px; color: var(--text-2); }
+.result-error { color: var(--danger-500); }
 
-.sample-list {
-  margin: 0;
-  padding-left: 18px;
-  max-height: 220px;
-  overflow: auto;
-  font-size: 12px;
-  line-height: 1.8;
-  color: var(--text-2);
+/* 缺失单号弹窗 */
+.missing-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
 }
+
+/* 软删除弹窗 */
+.label-extra {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-3);
+}
+.soft-delete-summary { font-size: 12px; line-height: 1.8; }
+.soft-delete-notfound { color: var(--warning-600, var(--text-2)); word-break: break-all; }
+
+.text-muted { color: var(--text-3); }
 
 .mono { font-family: Consolas, Menlo, monospace; font-size: 12px; }
 </style>

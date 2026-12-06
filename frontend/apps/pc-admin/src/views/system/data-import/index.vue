@@ -562,15 +562,63 @@
                     刷新
                   </a-button>
                 </div>
+                <!--
+                  筛选条：时间范围 / 状态 / 单据类型。
+                  ⚠️ 只有「第一页 + 无任何筛选」时才允许 5 秒静默刷新 —— 否则用户翻到第 3 页、
+                  或按失败状态过滤时表格会被定时刷新拽回第一页/全量，等于打断操作。
+                -->
+                <div class="history-filter-bar">
+                  <a-range-picker
+                    v-model:value="historyFilters.range"
+                    size="small"
+                    value-format="YYYY-MM-DD"
+                    :placeholder="['开始日期', '结束日期']"
+                    style="width: 240px"
+                    @change="onHistoryFilterChange"
+                  />
+                  <a-select
+                    v-model:value="historyFilters.status"
+                    size="small"
+                    style="width: 140px"
+                    :options="HISTORY_STATUS_OPTIONS"
+                    @change="onHistoryFilterChange"
+                  />
+                  <a-select
+                    v-model:value="historyFilters.billType"
+                    size="small"
+                    style="width: 200px"
+                    :options="historyBillTypeOptions"
+                    allow-clear
+                    show-search
+                    option-filter-prop="label"
+                    placeholder="全部单据类型"
+                    @change="onHistoryFilterChange"
+                  />
+                  <a-button
+                    size="small"
+                    :disabled="!hasHistoryFilter"
+                    @click="resetHistoryFilters"
+                  >
+                    重置
+                  </a-button>
+                  <span
+                    v-if="hasHistoryFilter"
+                    class="history-filter-tip"
+                  >
+                    已筛选，自动刷新已暂停
+                  </span>
+                </div>
                 <div class="table-scroll-area">
                 <ArVxeTable
                   :columns="historyColumns"
                   :data-source="historyRows"
-                  :pagination="false"
+                  :pagination="historyPagination"
                   size="small"
                   row-key="id"
                   :loading="historyLoading"
-                  :scroll="{ x: 'max-content', y: 480 }">
+                  :scroll="{ x: 'max-content', y: 480 }"
+                  @change="onHistoryTableChange"
+                >
                   <template #bodyCell="{ column, record }">
                     <template v-if="column.key === 'status'">
                       <a-tag :color="historyStatusColor(record.status, record)">
@@ -908,6 +956,28 @@
         width="600px"
         @close="closeConfigDrawer"
       >
+        <!--
+          后端校验未通过时的顶部汇总：有些错误挂不到具体表单项（字段名对不上 / 跨字段规则），
+          只显示在字段下会漏掉，这里统一兜住。
+        -->
+        <a-alert
+          v-if="configGeneralErrors.length"
+          class="config-validate-alert"
+          type="error"
+          show-icon
+          message="配置校验未通过，未提交保存"
+        >
+          <template #description>
+            <ul class="config-validate-list">
+              <li
+                v-for="(err, i) in configGeneralErrors"
+                :key="i"
+              >
+                {{ err }}
+              </li>
+            </ul>
+          </template>
+        </a-alert>
         <a-form
           ref="configFormRef"
           :model="configForm"
@@ -918,6 +988,7 @@
             label="导入系统"
             name="sourceType"
             required
+            v-bind="configFieldErrorProp('sourceType')"
           >
             <a-select
               v-model:value="configForm.sourceType"
@@ -929,6 +1000,7 @@
           <a-form-item
             label="显示名称"
             name="displayName"
+            v-bind="configFieldErrorProp('displayName')"
           >
             <a-input
               v-model:value="configForm.displayName"
@@ -938,6 +1010,7 @@
           <a-form-item
             label="API 地址"
             name="baseUrl"
+            v-bind="configFieldErrorProp('baseUrl')"
           >
             <a-input
               v-model:value="configForm.baseUrl"
@@ -952,6 +1025,7 @@
             label="登录账号"
             name="sourceUsername"
             required
+            v-bind="configFieldErrorProp('sourceUsername')"
           >
             <!--
               ⚠️ autocomplete/name 是**必须的**：这一块（「账号绑定」分隔线 + 登录账号 + 登录密码）
@@ -969,6 +1043,7 @@
             label="登录密码"
             name="sourcePassword"
             :required="!editingConfigId || !editingHasPassword"
+            v-bind="configFieldErrorProp('sourcePassword')"
           >
             <!--
               autocomplete=new-password 是**必须的**：见上面账号框的说明。
@@ -1134,7 +1209,10 @@
               <b>关闭即「显式停止」</b>，此后不会自行重启，要恢复必须在这里重新打开。
             </span>
           </a-form-item>
-          <a-form-item label="同步频率(Cron)">
+          <a-form-item
+            label="同步频率(Cron)"
+            v-bind="configFieldErrorProp('syncCron')"
+          >
             <a-input
               v-model:value="configForm.syncCron"
               placeholder="0 2 * * *"
@@ -1162,7 +1240,10 @@
             />
             <span class="form-tip">填 &gt;0 时每类单据只同步这么多条（先跑小样看字段/明细对不对，不推进增量进度）；0 = 正常同步</span>
           </a-form-item>
-          <a-form-item label="同步单据类型">
+          <a-form-item
+            label="同步单据类型"
+            v-bind="configFieldErrorProp('billTypes')"
+          >
             <a-checkbox-group v-model:value="selectedBillTypes">
               <a-checkbox
                 v-for="item in billTypeItems"
@@ -1281,7 +1362,7 @@ import {
   SyncOutlined, PlayCircleOutlined, PauseCircleOutlined, StopOutlined,
 } from '@ant-design/icons-vue'
 import request from '@/utils/request'
-import { syncOpsApi } from '@/api/syncOps'
+import { normalizePage, syncOpsApi } from '@/api/syncOps'
 
 // ── 主Tab ──
 /**
@@ -1890,20 +1971,23 @@ function onAutoSyncToggle(checked: boolean) {
 
 async function saveConfig() {
   try { await configFormRef.value.validate() } catch { return }
+  const payload: Record<string, any> = { ...configForm, billTypes: JSON.stringify(selectedBillTypes.value) }
+  // 编辑态只有「人工输入过且非空」才算改密码；其余一律不提交该字段，
+  // 后端 updateConfig 是 `if (sourcePassword != null) 才覆盖`，不提交即沿用原密码。
+  // （passwordTouched 防浏览器 autofill：autofill 不触发 input，不能当成用户改密。）
+  if (editingConfigId.value) {
+    const touched = passwordTouched.value
+    const hasValue = configForm.sourcePassword != null
+      && String(configForm.sourcePassword).trim() !== ''
+    if (!touched || !hasValue) {
+      delete payload.sourcePassword
+    }
+  }
   configSaving.value = true
   try {
-    const payload: Record<string, any> = { ...configForm, billTypes: JSON.stringify(selectedBillTypes.value) }
-    // 编辑态只有「人工输入过且非空」才算改密码；其余一律不提交该字段，
-    // 后端 updateConfig 是 `if (sourcePassword != null) 才覆盖`，不提交即沿用原密码。
-    // （passwordTouched 防浏览器 autofill：autofill 不触发 input，不能当成用户改密。）
-    if (editingConfigId.value) {
-      const touched = passwordTouched.value
-      const hasValue = configForm.sourcePassword != null
-        && String(configForm.sourcePassword).trim() !== ''
-      if (!touched || !hasValue) {
-        delete payload.sourcePassword
-      }
-    }
+    // 保存前先让后端校验（请求体与保存完全一致）：valid=false 时把错误挂到对应表单项，不提交
+    const ok = await validateConfigBeforeSave(payload)
+    if (!ok) return
     if (editingConfigId.value) {
       await request.put(`/v1/sync-config/${editingConfigId.value}`, payload)
       message.success('更新成功')
@@ -2694,6 +2778,68 @@ const selectedHistoryConfigKeys = ref<string[]>([])
 const selectedHistoryConfig = ref<any>(null)
 const historyRows = ref<any[]>([])
 const historyLoading = ref(false)
+/** 分页（后端历史接口新契约：`{records,total,current,size}`） */
+const historyPage = reactive({ pageNum: 1, pageSize: 20, total: 0 })
+
+/**
+ * 历史筛选条件。
+ *
+ * <p>三项都走后端（`from` / `to` / `status` / `billType`），不再前端过滤 —— 历史行数会持续增长，
+ * 只拉最近一页再在内存里筛会把「筛出来是空的」误报成「没有这类记录」。</p>
+ */
+const historyFilters = reactive<{
+  range: [string, string] | null
+  status?: string
+  billType?: string
+}>({
+  range: null,
+  status: undefined,
+  billType: undefined,
+})
+
+/** 状态筛选项：与 historyStatusLabel 的取值域一致（含历史遗留状态，避免筛不到老数据） */
+const HISTORY_STATUS_OPTIONS = [
+  { label: '全部状态', value: '' },
+  { label: '成功', value: 'success' },
+  { label: '失败', value: 'failed' },
+  { label: '部分成功', value: 'partial' },
+  { label: '同步中', value: 'running' },
+  { label: '已暂停', value: 'paused' },
+  { label: '排队中', value: 'queued' },
+  { label: '已跳过', value: 'skipped' },
+  { label: '已取消', value: 'cancelled' },
+  { label: '已超时', value: 'timeout' },
+]
+
+/** 单据类型下拉：跟随选中平台的注册表（含资料类），保证下拉里不是只有 `601` 这种代号 */
+const historyBillTypeOptions = computed(() => {
+  const sourceType = selectedHistoryConfig.value?.sourceType
+  const src = sourceDetails.value.find((s: any) => s.systemCode === sourceType)
+  const out = new Map<string, string>()
+  for (const b of (src?.billTypes as any[]) || []) {
+    out.set(String(b.code), b.name ? `${b.name}（${b.code}）` : String(b.code))
+  }
+  for (const [code, name] of Object.entries(MASTER_TYPE_LABELS)) {
+    out.set(code, `${name}（${code}）`)
+  }
+  return Array.from(out, ([value, label]) => ({ value, label }))
+})
+
+/** 有没有任何筛选条件（决定自动刷新要不要让路，见 startHistoryAutoRefresh） */
+const hasHistoryFilter = computed(() =>
+  !!(historyFilters.range?.[0] || historyFilters.range?.[1]
+    || historyFilters.status
+    || historyFilters.billType),
+)
+
+const historyPagination = computed(() => ({
+  current: historyPage.pageNum,
+  pageSize: historyPage.pageSize,
+  total: historyPage.total,
+  showSizeChanger: true,
+  pageSizeOptions: ['10', '20', '50', '100'],
+  showTotal: (total: number) => `共 ${total} 条`,
+}))
 
 const historyColumns = [
   { title: '同步时间', dataIndex: 'startTime', key: 'startTime', width: 160 },
@@ -2710,7 +2856,40 @@ const historyColumns = [
 function onHistoryConfigMenuClick({ key }: any) {
   const cfg = configs.value.find(c => c.id === key)
   selectedHistoryConfig.value = cfg
+  // 换平台等于换数据集：筛选与页码一起重置，否则会把上一个平台的条件带过去
+  resetHistoryState()
   loadSyncHistory()
+}
+
+/** 换平台时重置分页与筛选（筛选条也跟着清空，界面与请求保持一致） */
+function resetHistoryState() {
+  historyPage.pageNum = 1
+  historyPage.total = 0
+  historyFilters.range = null
+  historyFilters.status = undefined
+  historyFilters.billType = undefined
+}
+
+function onHistoryFilterChange() {
+  historyPage.pageNum = 1
+  void loadSyncHistory()
+}
+
+function resetHistoryFilters() {
+  historyFilters.range = null
+  historyFilters.status = undefined
+  historyFilters.billType = undefined
+  historyPage.pageNum = 1
+  void loadSyncHistory()
+}
+
+function onHistoryTableChange(pager: { current?: number; pageSize?: number }) {
+  const current = Number(pager?.current) || 1
+  const size = Number(pager?.pageSize) || historyPage.pageSize
+  if (current === historyPage.pageNum && size === historyPage.pageSize) return
+  historyPage.pageNum = current
+  historyPage.pageSize = size
+  void loadSyncHistory()
 }
 
 /**
@@ -2718,17 +2897,116 @@ function onHistoryConfigMenuClick({ key }: any) {
  *
  * `silent=true` 用于**轮询刷新**：不切换 loading（否则表格每 5 秒闪一次
  * 加载态），也不清空已有行（请求失败时保留上一次结果，避免进度条瞬间归零）。
+ *
+ * 新契约：`GET /v1/sync-history/config/{id}?from&to&status&billType&pageNum&pageSize`
+ * → `{records,total,current,size}`；后端尚未升级时可能仍是数组，这里统一归一。
  */
 async function loadSyncHistory(silent = false) {
   if (!selectedHistoryConfig.value) return
   if (!silent) historyLoading.value = true
   try {
-    const res = await request.get(`/v1/sync-history/config/${selectedHistoryConfig.value.id}`)
-    historyRows.value = Array.isArray(res) ? res : []
+    const res: any = await request.get(`/v1/sync-history/config/${selectedHistoryConfig.value.id}`, {
+      from: historyFilters.range?.[0] || undefined,
+      to: historyFilters.range?.[1] || undefined,
+      status: historyFilters.status || undefined,
+      billType: historyFilters.billType || undefined,
+      pageNum: historyPage.pageNum,
+      pageSize: historyPage.pageSize,
+    })
+    const page = normalizePage<any>(res)
+    historyRows.value = page.records
+    // 后端未分页（返回数组）时 page.total 就是行数，同样适用
+    historyPage.total = page.total
+    if (page.current > 0 && page.current !== historyPage.pageNum) historyPage.pageNum = page.current
+    if (page.size > 0 && page.size !== historyPage.pageSize) historyPage.pageSize = page.size
   } catch (e) {
     if (!silent) historyRows.value = []
   } finally {
     if (!silent) historyLoading.value = false
+  }
+}
+
+// ── 配置抽屉：保存前校验（/v1/sync-config/validate）──
+
+/**
+ * 后端校验结果按表单项聚合。
+ *
+ * <p>key 是**后端 DTO 字段名**（displayName / syncCron / billTypes …），
+ * 有些实现会把 `billTypes[0]` 这种带下标的路径抛出来，这里统一去掉下标再匹配。</p>
+ */
+const configFieldErrors = ref<Record<string, string[]>>({})
+/** 无法定位到具体表单项的错误（字段名对不上 / 全局规则），在表单顶部汇总显示 */
+const configGeneralErrors = ref<string[]>([])
+
+/** 把错误文案挂到对应字段下（值为空数组时表示该字段无错） */
+function configFieldErrorProp(field: string): { validateStatus: 'error'; help: string } | undefined {
+  const list = configFieldErrors.value[field]
+  if (!list || list.length === 0) return undefined
+  return { validateStatus: 'error', help: list.join('；') }
+}
+
+/** 归一化字段名：去掉数组下标、去空格、首字母小写 */
+function normalizeErrorField(raw?: string): string {
+  if (!raw) return ''
+  const text = String(raw).trim().replace(/\[\d+\]/g, '').split('.').pop() || ''
+  if (!text) return ''
+  return text.charAt(0).toLowerCase() + text.slice(1)
+}
+
+/** 抽屉里「能挂错误的字段」白名单：其余一律进顶部汇总，避免错误被静默吞掉 */
+const CONFIG_FORM_FIELDS = [
+  'sourceType', 'displayName', 'baseUrl', 'sourceUsername', 'sourcePassword',
+  'mappingProfile', 'syncMode', 'phase', 'autoSyncEnabled', 'syncCron',
+  'heartbeatInterval', 'verifyLimit', 'billTypes', 'remark',
+]
+
+function resetConfigFieldErrors() {
+  configFieldErrors.value = {}
+  configGeneralErrors.value = []
+}
+
+/**
+ * 把后端 errors 拆成「字段级」与「全局」两组。
+ *
+ * 后端保证返回 `errors:[{field,message}]`，但并行开发期可能用 column/property 表达
+ * 同一个意思、也可能只给一句 message —— 两种都兜住，绝不吞错。
+ */
+function applyConfigValidateErrors(errors: any[], fallbackMessage?: string) {
+  const byField: Record<string, string[]> = {}
+  const general: string[] = []
+  for (const item of errors) {
+    const field = normalizeErrorField(item?.field || item?.column || item?.property)
+    const text = String(item?.message || item?.msg || '').trim()
+    if (!text) continue
+    if (field && CONFIG_FORM_FIELDS.includes(field)) {
+      byField[field] = [...(byField[field] || []), text]
+    } else {
+      general.push(field ? `${field}：${text}` : text)
+    }
+  }
+  if (general.length === 0 && fallbackMessage) general.push(fallbackMessage)
+  configFieldErrors.value = byField
+  configGeneralErrors.value = general
+}
+
+/**
+ * 调后端校验；通过返回 true。
+ *
+ * ⚠️ 校验接口本身失败（网络 / 500 / 旧版本没有该端点）**不阻断保存** ——
+ * 保存接口有同一套规则会再拦一次；因校验接口抖动而让人存不了配置反而更糟。
+ */
+async function validateConfigBeforeSave(payload: Record<string, any>): Promise<boolean> {
+  resetConfigFieldErrors()
+  try {
+    const res = await syncOpsApi.validateConfig(payload)
+    if (res?.valid !== false) return true
+    const errors = Array.isArray(res?.errors) ? res.errors : []
+    applyConfigValidateErrors(errors, res?.message || '配置校验未通过')
+    message.warning(configGeneralErrors.value[0] || '配置校验未通过，请按表单提示修改')
+    return false
+  } catch {
+    // 见函数注释：校验接口不可用不阻断保存
+    return true
   }
 }
 
@@ -2738,6 +3016,9 @@ async function loadSyncHistory(silent = false) {
  * <p>报障背景（2026-12-06）：「同步历史好像不刷新同步进度」。原先历史只在
  * 手动点「刷新」或 `watchSyncJob` 结束时更新 —— 用户从别处进来、或定时任务
  * 正在跑时，表格里的「已同步 X / 共 Y」与状态就一直停在进入页面那一刻。</p>
+ *
+ * <p>⚠️ 只在**第一页且无筛选**时自动刷新：用户翻到第 3 页、或按「失败」过滤时，
+ * 定时刷新会把视图拽回第一页/全量，等于打断操作。</p>
  */
 let historyRefreshTimer: ReturnType<typeof setInterval> | null = null
 
@@ -2747,6 +3028,8 @@ function startHistoryAutoRefresh() {
     if (mainTab.value !== 'history') return
     if (!selectedHistoryConfig.value) return
     if (historyLoading.value) return
+    if (historyPage.pageNum !== 1) return
+    if (hasHistoryFilter.value) return
     void loadSyncHistory(true)
   }, 5000)
 }
@@ -3277,9 +3560,32 @@ onUnmounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 .history-detail .detail-header h3 { margin: 0; font-size: 18px; }
+
+/* 同步历史筛选条：控件多，窄屏要换行；与工具栏保持同一套表面色 */
+.history-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+.history-filter-tip { font-size: 12px; color: var(--text-3); }
+
+/* 配置抽屉：后端校验失败时的顶部汇总 */
+.config-validate-alert { margin-bottom: 12px; }
+.config-validate-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.7;
+}
 
 /* ── 异常单据（同步死信）── */
 .dead-letter-panel .detail-header {
