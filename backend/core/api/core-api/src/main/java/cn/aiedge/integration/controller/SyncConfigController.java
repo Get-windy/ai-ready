@@ -1,6 +1,7 @@
 package cn.aiedge.integration.controller;
 
 import cn.aiedge.common.result.ApiResponse;
+import cn.aiedge.integration.dto.SyncOpsDtos;
 import cn.aiedge.integration.model.SyncDataSourceConfig;
 import cn.aiedge.integration.service.SyncConfigService;
 import cn.aiedge.integration.service.SyncEngineLauncher;
@@ -417,6 +418,49 @@ public class SyncConfigController {
         return ResponseEntity.ok(ApiResponse.success(syncConfigService.purgeSyncData(body)));
     }
 
+    /**
+     * **删除软删代理**（转发引擎 {@code POST /api/sync/deletion/soft-delete}）。
+     *
+     * <p>场景：单子在对方系统被删了、或者判定为脏数据，要把本地镜像「软删」（标记删除，
+     * 不物理删行 —— 历史、审计、关联单据都还在）。删数逻辑在引擎侧（它持有「单据 → 表」映射），
+     * 这里只做**租户归属校验 + 载荷归一 + 不可达兜底**。</p>
+     *
+     * <p>两段式，与 {@code /purge} 同一口径：</p>
+     * <ol>
+     *   <li>默认 {@code dryRun=true}：只回 {@code requested/affected}，不删任何数据；</li>
+     *   <li>确认后带 {@code {"dryRun": false, "confirm": "SOFT_DELETE"}} 才真正删除，
+     *       引擎会写一条删除审计（回 {@code auditId}）。</li>
+     * </ol>
+     *
+     * <p>⚠️ {@code dryRun=false} 但 {@code confirm} 不对时，服务层**按试跑处理**并在
+     * {@code notice} 里说明 —— 宁可「什么都没删」，也不能出现「点一下预览就把单据删了」。</p>
+     */
+    @PostMapping("/deletion/soft-delete")
+    @Operation(summary = "删除软删（两段式：先试跑报影响行数，带 confirm=SOFT_DELETE 才真删）")
+    @SaCheckPermission("system:dataimport:sync")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> softDelete(
+            @RequestBody(required = false) Map<String, Object> body) {
+        return ResponseEntity.ok(ApiResponse.success(syncConfigService.softDelete(body)));
+    }
+
+    /**
+     * **配置校验**（**不落库**）：body 与「保存配置」同结构，只回答「这份配置能不能存」。
+     *
+     * <p>校验项（与保存时的硬校验同一份口径）：cron 可解析（5 段 crontab，引擎 APScheduler 口径）、
+     * {@code phase} ∈ {external_primary, dual, internal_only}、{@code status} ∈ {0,1}、
+     * {@code billTypes} 是已知类型编码（复用 sources 注册表）、{@code verifyLimit >= 0}。</p>
+     *
+     * <p>返回 {@code {valid, errors:[{field,message}]}}；前端把 {@code field} 对到表单项即可就地标红，
+     * 不必等保存时吃一个 400。</p>
+     */
+    @PostMapping("/validate")
+    @Operation(summary = "校验同步配置（不落库；返回逐字段错误）")
+    @SaCheckPermission("system:dataimport:list")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> validateConfig(
+            @RequestBody(required = false) SyncDataSourceConfig config) {
+        return ResponseEntity.ok(ApiResponse.success(syncConfigService.validateConfig(config)));
+    }
+
     // ==================== 按配置暂停 / 取消 / 对账 / 回填 ====================
     // 这几个端点把引擎已有的生产级能力补到 Java 管理端。注意与上面 `/engine/*` 的全局
     // 暂停/继续**并存且不互相影响**：那是「重启应用前先停稳全部」，这里是「这一条配置停一下」。
@@ -558,6 +602,36 @@ public class SyncConfigController {
             @RequestParam(defaultValue = "20") Integer pageSize) {
         return ResponseEntity.ok(ApiResponse.success(
                 syncConfigService.listSchemaDrift(sourceType, resolved, pageNum, pageSize)));
+    }
+
+    /**
+     * **标记漂移已处理 / 撤销处理**（{@code POST /schema-drift/{id}/resolve}）。
+     *
+     * <p>body {@code {"resolved": true}}（缺省即 true）。只改 {@code resolved} 一列 ——
+     * 漂移行是引擎巡检的事实记录（首次/最近发现时间、样例提示），人工处理的全部语义就是
+     * 「我看过并处理了，别在待处理列表里再催我」。</p>
+     *
+     * <p>返回 {@code {success, id, resolved, affected}}：{@code affected=0} 只可能是
+     * 「这条漂移不存在 / 不属于当前租户」，此时 {@code success=false} 并给出可读原因 ——
+     * 不能回一个「成功」让人误以为已经处理掉了。</p>
+     */
+    @PostMapping("/schema-drift/{id}/resolve")
+    @Operation(summary = "标记源端字段漂移已处理（或撤销）；只改 resolved 一列")
+    @SaCheckPermission("system:dataimport:sync")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> resolveSchemaDrift(
+            @PathVariable Long id,
+            @RequestBody(required = false) SyncOpsDtos.DriftResolveRequest body) {
+        boolean resolved = body == null || body.getResolved() == null || body.getResolved();
+        int affected = syncConfigService.resolveSchemaDrift(id, resolved);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", String.valueOf(id));
+        out.put("resolved", resolved);
+        out.put("affected", affected);
+        out.put("success", affected > 0);
+        if (affected == 0) {
+            out.put("message", "漂移记录不存在或不属于当前租户");
+        }
+        return ResponseEntity.ok(ApiResponse.success(out));
     }
 
     /**

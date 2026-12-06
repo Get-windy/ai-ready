@@ -181,9 +181,46 @@ public interface SyncConfigService {
     /**
      * **源端字段漂移**列表（直接查 {@code sync_schema_drift}，按会话租户过滤、分页）。
      *
-     * @return {@code records/total/current/size/pages}
+     * @return {@code records/total/current/size/pages}；每条记录比实体多 {@code oldType/newType}
+     *         （引擎新增的两列，老库没有时为空）
      */
     Map<String, Object> listSchemaDrift(String sourceType, Boolean resolved, Integer pageNum, Integer pageSize);
+
+    /**
+     * **标记漂移已处理 / 撤销**（只改 {@code sync_schema_drift.resolved} 一列）。
+     *
+     * <p>按「会话租户 + id」定位：别人的漂移行 update 不到，回 0 行由调用方如实告知
+     * （不能假装成功 —— 那会让人以为已经处理掉了）。</p>
+     *
+     * @param resolved {@code null} = 按 true 处理（本接口主用途就是标记已处理）
+     * @return 实际更新行数（0 = 不存在或不属于当前租户）
+     */
+    int resolveSchemaDrift(Long id, Boolean resolved);
+
+    /**
+     * **配置校验**（不落库）：回答「这份配置能不能存」。
+     *
+     * <p>校验项：cron 可解析（5 段 crontab，与引擎 APScheduler 同口径）、
+     * {@code phase} ∈ {external_primary, dual, internal_only}、{@code status} ∈ {0,1}、
+     * {@code billTypes} 是已知类型编码（复用 sources 注册表）、{@code verifyLimit >= 0}。</p>
+     *
+     * @param config 与保存配置**同结构**的请求体（只需这两个字段有值即可，其余只校验不保存）
+     * @return {@code {valid, errors:[{field,message}]}}
+     */
+    Map<String, Object> validateConfig(SyncDataSourceConfig config);
+
+    /**
+     * **删除软删代理**（转发引擎 {@code POST /api/sync/deletion/soft-delete}）。
+     *
+     * <p>两段式：{@code dryRun} 缺省 true 只报「会影响多少行」；真正删必须显式
+     * {@code confirm=SOFT_DELETE}。删数逻辑在引擎侧（它持有「单据 → 表」映射与审计表），
+     * Java 侧只做**租户归属校验 + 载荷归一 + 不可达兜底**。</p>
+     *
+     * @param body 请求体（兼容驼峰/下划线）：{@code configId/billType/sourceIds/actor/dryRun/confirm}
+     * @return 引擎回执（{@code success/auditId/requested/affected/dryRun}）；
+     *         配置不属于当前租户、或引擎不可达时返回 {@code success=false} + 明确 message（绝不 500）
+     */
+    Map<String, Object> softDelete(Map<String, Object> body);
 
     /**
      * **配置变更审计**列表（查 {@code sync_config_audit}，按会话租户过滤、分页）。

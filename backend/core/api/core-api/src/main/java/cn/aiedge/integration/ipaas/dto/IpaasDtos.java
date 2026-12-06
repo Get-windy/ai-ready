@@ -167,7 +167,7 @@ public final class IpaasDtos {
 
     // ══════════════════════════ ⑥ 调度 ══════════════════════════
 
-    /** {@code GET /schedules} 的单行：「这个配置会不会自己跑、按什么频率跑、上次什么时候跑」。 */
+    /** {@code GET /schedules} 的单行：「这个配置会不会自己跑、按什么频率跑、上次/下次什么时候跑」。 */
     @Data
     public static class ScheduleVO {
         @JsonSerialize(using = ToStringSerializer.class)
@@ -182,8 +182,21 @@ public final class IpaasDtos {
         private String status;
         /** 上次运行开始时刻（取自最近一次 sync_job，没有则取配置的 last_sync_time） */
         private LocalDateTime lastRunAt;
-        /** 下次运行时刻：需要 cron 解析，当前返回 null（契约允许） */
+        /**
+         * 下次运行时刻（按 {@code Asia/Shanghai} 计算）。
+         *
+         * <p>计算口径：{@code CronExpression.parse("0 " + syncCron).next(now)} —— 5 段 crontab 补秒位后
+         * 交给 Spring 算（见 {@code SyncCronHelper}）。**只有「配置启用 且 autoSyncEnabled=1」时才有值**；
+         * 其余情况（停用 / 未开自动同步 / cron 非法 / cron 永不触发）一律 {@code null}。</p>
+         */
         private LocalDateTime nextRunAt;
+        /**
+         * cron 解析失败的原因（仅有错时出现）；{@code null} 表示 cron 没问题。
+         *
+         * <p>为什么不干脆抛 400：一条配置的 cron 写错，不该让整个调度页看不到其余配置 ——
+         * 前端在那一行显示红色提示才是正确反馈。</p>
+         */
+        private String cronError;
     }
 
     // ══════════════════════════ ⑦ 趋势 ══════════════════════════

@@ -18,6 +18,8 @@ import cn.aiedge.integration.ipaas.service.SyncIpaasService;
 import cn.aiedge.integration.mapper.SyncDataSourceConfigMapper;
 import cn.aiedge.integration.model.SyncDataSourceConfig;
 import cn.aiedge.integration.service.SyncEngineLauncher;
+import cn.aiedge.integration.service.impl.SyncConfigServiceImpl;
+import cn.aiedge.integration.service.impl.SyncCronHelper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -562,8 +564,33 @@ public class SyncIpaasServiceImpl implements SyncIpaasService {
             vo.setStatus(config.getStatus() == null ? null : String.valueOf(config.getStatus()));
             LocalDateTime last = lastRunAt.get(config.getId());
             vo.setLastRunAt(last != null ? last : config.getLastSyncTime());
-            // nextRunAt 需要 cron 解析（引擎侧 APScheduler 才有真值）；契约允许返回 null
-            vo.setNextRunAt(null);
+            // nextRunAt：**只有「配置启用 且 开了自动同步」才有意义** —— 停用的配置、
+            // 或租户没显式打开定时（auto_sync_enabled=0，R6 的默认值）时，引擎根本不会注册 job，
+            // 算出来的时间只会误导人「它待会儿会自己跑」。
+            boolean enabled = config.getStatus() != null && config.getStatus() == 1;
+            boolean autoOn = config.getAutoSyncEnabled() != null && config.getAutoSyncEnabled() == 1;
+            if (enabled && autoOn) {
+                String cron = config.getSyncCron();
+                LocalDateTime next = null;
+                String error = null;
+                if (cron == null || cron.isBlank()) {
+                    error = "未设置执行频率（Cron）";
+                } else if (!SyncConfigServiceImpl.isValidCrontab5(cron)) {
+                    error = "执行频率（Cron）格式不合法：" + cron
+                            + "；示例：`0 2 * * *` = 每天 02:00（5 段：分 时 日 月 周）";
+                } else {
+                    next = SyncCronHelper.next(cron, LocalDateTime.now(SyncCronHelper.CN_ZONE));
+                    if (next == null) {
+                        // 表达式合法但永远不再触发（如 `0 0 30 2 *` 的 2 月 30 日）
+                        error = "执行频率（Cron）在此时间范围内不会再次触发：" + cron;
+                    }
+                }
+                vo.setNextRunAt(next);
+                vo.setCronError(error);
+            } else {
+                vo.setNextRunAt(null);
+                vo.setCronError(null);
+            }
             out.add(vo);
         }
         return out;

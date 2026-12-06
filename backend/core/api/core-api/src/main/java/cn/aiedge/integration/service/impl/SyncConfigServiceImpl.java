@@ -5,13 +5,13 @@ import cn.aiedge.base.entity.SysUser;
 import cn.aiedge.base.mapper.SysUserMapper;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.integration.crypto.SyncCredCipher;
+import cn.aiedge.integration.dto.SyncOpsDtos;
 import cn.aiedge.integration.ipaas.service.IpaasPaging;
 import cn.aiedge.integration.mapper.SyncConfigAuditMapper;
 import cn.aiedge.integration.mapper.SyncDataSourceConfigMapper;
 import cn.aiedge.integration.mapper.SyncSchemaDriftMapper;
 import cn.aiedge.integration.model.SyncConfigAudit;
 import cn.aiedge.integration.model.SyncDataSourceConfig;
-import cn.aiedge.integration.model.SyncSchemaDrift;
 import cn.aiedge.integration.service.SyncConfigService;
 import cn.aiedge.integration.service.SyncEngineLauncher;
 import cn.dev33.satoken.stp.StpUtil;
@@ -49,7 +49,12 @@ public class SyncConfigServiceImpl implements SyncConfigService {
     /** 配置变更审计（{@code sync_config_audit}，见 V11.759.0） */
     private final SyncConfigAuditMapper auditMapper;
 
-    /** 源端字段漂移（{@code sync_schema_drift}，只读） */
+    /**
+     * 源端字段漂移（{@code sync_schema_drift}）。
+     *
+     * <p>读 + 一个受控写动作「标记已处理」（{@link #resolveSchemaDrift}）；漂移行本身的
+     * 产生仍归引擎巡检。</p>
+     */
     private final SyncSchemaDriftMapper schemaDriftMapper;
 
     /** 只用来把操作人 id 换成显示名写进审计（{@code actor_name} 是快照，用户改名后仍可追溯） */
@@ -1029,8 +1034,13 @@ public class SyncConfigServiceImpl implements SyncConfigService {
     /**
      * 源端字段漂移列表（{@code sync_schema_drift}，按会话租户过滤、分页）。
      *
-     * <p>只读：漂移行由引擎巡检时写入，Java 侧不写。租户号取不到时返回 -1（匹配不到任何行），
+     * <p>只读：漂移行由引擎巡检时写入，Java 侧唯一的写动作是「标记已处理」
+     * （{@link #resolveSchemaDrift}）。租户号取不到时返回 -1（匹配不到任何行），
      * 宁可空列表也不跨租户泄漏。</p>
+     *
+     * <p>每条记录比实体多 {@code changeType / oldType / newType}：前两个是引擎后来加的列
+     * （{@code change_type} 可为 {@code added / removed / type_changed}），
+     * 老库上取不到时保持 {@code null} —— 不把「列还没加」变成一次 500。</p>
      */
     @Override
     public Map<String, Object> listSchemaDrift(String sourceType, Boolean resolved,
@@ -1038,9 +1048,403 @@ public class SyncConfigServiceImpl implements SyncConfigService {
         Long tenantId = scopedTenantId();
         String type = sourceType == null || sourceType.isBlank() ? null : sourceType.trim();
         long total = schemaDriftMapper.countDrift(tenantId, type, resolved);
-        List<SyncSchemaDrift> rows = schemaDriftMapper.selectDriftPage(tenantId, type, resolved,
+        List<Map<String, Object>> rows = schemaDriftMapper.selectDriftPage(tenantId, type, resolved,
                 IpaasPaging.offset(pageNum, pageSize), IpaasPaging.normalizePageSize(pageSize));
-        return IpaasPaging.page(rows, total, pageNum, pageSize);
+        List<SyncOpsDtos.SchemaDriftVO> records = new ArrayList<>();
+        for (Map<String, Object> row : rows) {
+            records.add(toSchemaDriftVO(row));
+        }
+        return IpaasPaging.page(records, total, pageNum, pageSize);
+    }
+
+    /** 手写 SQL 的行 → 对外视图（列名下划线，值可能是 String/Number/Boolean/Timestamp） */
+    private static SyncOpsDtos.SchemaDriftVO toSchemaDriftVO(Map<String, Object> row) {
+        SyncOpsDtos.SchemaDriftVO vo = new SyncOpsDtos.SchemaDriftVO();
+        vo.setId(longValue(row.get("id")));
+        vo.setTenantId(longValue(row.get("tenant_id")));
+        vo.setSourceType(stringValue(row.get("source_type")));
+        vo.setBillType(stringValue(row.get("bill_type")));
+        vo.setFieldName(stringValue(row.get("field_name")));
+        vo.setChangeType(stringValue(row.get("change_type")));
+        vo.setOldType(stringValue(row.get("old_type")));
+        vo.setNewType(stringValue(row.get("new_type")));
+        vo.setSampleValue(stringValue(row.get("sample_value")));
+        vo.setResolved(boolValue(row.get("resolved")));
+        vo.setFirstSeen(timeValue(row.get("first_seen")));
+        vo.setLastSeen(timeValue(row.get("last_seen")));
+        return vo;
+    }
+
+    /** 列值 → Long（雪花号可能是 Long / Number / String，统一按字符串再解析） */
+    private static Long longValue(Object raw) {
+        if (raw == null) {
+            return null;
+        }
+        if (raw instanceof Number n) {
+            return n.longValue();
+        }
+        try {
+            return Long.valueOf(String.valueOf(raw).trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static String stringValue(Object raw) {
+        return raw == null ? null : String.valueOf(raw);
+    }
+
+    private static Boolean boolValue(Object raw) {
+        if (raw == null) {
+            return null;
+        }
+        if (raw instanceof Boolean b) {
+            return b;
+        }
+        String text = String.valueOf(raw).trim();
+        return "true".equalsIgnoreCase(text) || "t".equalsIgnoreCase(text) || "1".equals(text);
+    }
+
+    /** 时间列 → LocalDateTime（PG 的 timestamptz 经 JDBC 可能是 Timestamp / OffsetDateTime / String） */
+    private static LocalDateTime timeValue(Object raw) {
+        if (raw == null) {
+            return null;
+        }
+        if (raw instanceof LocalDateTime dt) {
+            return dt;
+        }
+        if (raw instanceof java.sql.Timestamp ts) {
+            return ts.toLocalDateTime();
+        }
+        if (raw instanceof java.time.OffsetDateTime odt) {
+            return odt.toLocalDateTime();
+        }
+        if (raw instanceof java.time.Instant instant) {
+            return LocalDateTime.ofInstant(instant, java.time.ZoneId.systemDefault());
+        }
+        try {
+            return LocalDateTime.parse(String.valueOf(raw).trim().replace(' ', 'T'));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * 标记漂移已处理 / 撤销（只改 {@code resolved}）。
+     *
+     * <p>租户条件**在 SQL 里**（{@code SyncSchemaDriftMapper#resolve} 显式带 {@code tenant_id}）：
+     * 手写 SQL 不会被租户插件改写，漏了就变成「改别人家的待处理标记」——
+     * 那条漂移从此不再出现在对方的待处理列表里，是最隐蔽的一种越权。</p>
+     *
+     * @return 实际更新行数（0 = 不存在或不属于当前租户）
+     */
+    @Override
+    public int resolveSchemaDrift(Long id, Boolean resolved) {
+        if (id == null) {
+            return 0;
+        }
+        boolean target = resolved == null || resolved;
+        int affected = schemaDriftMapper.resolve(scopedTenantId(), id, target);
+        log.info("标记源端字段漂移: id={} resolved={} affected={}", id, target, affected);
+        return affected;
+    }
+
+    /**
+     * 配置校验（**不落库**）。
+     *
+     * <p>给前端在「保存」之前问一句「这样填行不行」。所有校验项与
+     * {@code createConfig/updateConfig} 里的硬校验保持同一份口径 —— 这里放过的，
+     * 保存时不该再被拒；这里有错的，保存时一定会失败（与其让用户点保存再吃 400，
+     * 不如在表单上就地标红）。</p>
+     *
+     * <p>注意**不校验凭据与配置完整性**：那是「开启自动同步」的前置条件
+     * （见 {@code validateAutoSyncReady}），与「这份配置本身合不合法」是两件事；
+     * 新建配置时账号口令本来就还没填。</p>
+     */
+    @Override
+    public Map<String, Object> validateConfig(SyncDataSourceConfig config) {
+        SyncOpsDtos.ValidationResult result = new SyncOpsDtos.ValidationResult();
+        result.setValid(true);
+        if (config == null) {
+            result.add("config", "请求体为空，无法校验");
+            return validationBody(result);
+        }
+        // ① cron：5 段 crontab（引擎 APScheduler 口径）。空值合法（= 不定时跑），
+        //    只有填了才要求能解析 —— 与创建时的默认值 `*/30 * * * *` 不冲突。
+        String cron = config.getSyncCron();
+        if (cron != null && !cron.isBlank() && !isValidCrontab5(cron)) {
+            result.add("syncCron", "执行频率（Cron）格式不合法：" + cron
+                    + "；应为 5 段（分 时 日 月 周），例如 `0 2 * * *` = 每天 02:00");
+        }
+        // ② 切换阶段：与 DB CHECK 约束、引擎 core/db.py 的 PHASES 同一份取值域
+        if (config.getPhase() != null && !PHASES.contains(config.getPhase())) {
+            result.add("phase", "切换阶段取值非法：" + config.getPhase()
+                    + "（可选 external_primary=外链为准 / dual=双系统并行 / internal_only=只用本系统）");
+        }
+        // ③ 状态：只有 0 / 1
+        if (config.getStatus() != null && config.getStatus() != 0 && config.getStatus() != 1) {
+            result.add("status", "状态只能是 0（禁用）或 1（启用），当前为 " + config.getStatus());
+        }
+        // ④ 单据类型：必须是 sources 注册表里存在的编码（复用同一份清单，不另造第二套语义）
+        List<String> codes = parseBillTypeCodes(config.getBillTypes());
+        if (codes != null && !codes.isEmpty()) {
+            Set<String> known = knownBillTypeCodes(config.getSourceType());
+            if (!known.isEmpty()) {
+                List<String> unknown = new ArrayList<>();
+                for (String code : codes) {
+                    if (!known.contains(code)) {
+                        unknown.add(code);
+                    }
+                }
+                if (!unknown.isEmpty()) {
+                    result.add("billTypes", "未知的单据类型编码：" + String.join("、", unknown));
+                }
+            }
+        }
+        // ⑤ 验证条数：0 = 不限，负数没有意义（引擎侧会当作「处理前 0 条」直接什么都不做）
+        if (config.getVerifyLimit() != null && config.getVerifyLimit() < 0) {
+            result.add("verifyLimit", "验证同步条数不能为负（0 = 不限），当前为 " + config.getVerifyLimit());
+        }
+        return validationBody(result);
+    }
+
+    /** 校验结果 → 契约结构 {@code {valid, errors:[{field,message}]}} */
+    private static Map<String, Object> validationBody(SyncOpsDtos.ValidationResult result) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("valid", result.isValid());
+        body.put("errors", result.getErrors());
+        return body;
+    }
+
+    /**
+     * 解析配置里存着的 {@code bill_types}（JSON 数组串，元素可能是 {@code "601"} 或 {@code {code,name}}）。
+     *
+     * @return 解析不出（空串/null/非 JSON）时返回 {@code null} = 「不校验」；
+     *         合法 JSON 数组则返回其中的编码列表（可能为空数组）
+     */
+    private static List<String> parseBillTypeCodes(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            Object parsed = MAPPER.readValue(raw, Object.class);
+            if (!(parsed instanceof List<?> list)) {
+                return null;
+            }
+            List<String> codes = new ArrayList<>();
+            for (Object item : list) {
+                if (item == null) {
+                    continue;
+                }
+                if (item instanceof Map<?, ?> m) {
+                    Object code = m.get("code");
+                    if (code != null && !String.valueOf(code).isBlank()) {
+                        codes.add(String.valueOf(code).trim());
+                    }
+                } else if (!String.valueOf(item).isBlank()) {
+                    codes.add(String.valueOf(item).trim());
+                }
+            }
+            return codes;
+        } catch (Exception e) {
+            // 不是 JSON（历史脏数据可能存成 "601,602"）：交给配置保存时的校验去管，
+            // 这个接口不因为一份旧数据而整体报错
+            return null;
+        }
+    }
+
+    /** 只读用的 Jackson 实例（本类已有非 static 的同名字段，这里单独起个名避免遮蔽） */
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+
+    /**
+     * 某来源的**已知单据类型编码** —— 复用 sources 注册表（{@link #FALLBACK_SOURCES}），
+     * 该来源未指定时取全部来源的并集。
+     *
+     * <p>为什么不 HTTP 调引擎的 {@code /api/sync/sources}：校验接口要能被前端高频调用
+     * （表单失焦就校验一次），把外部 HTTP 放在这条路径上会让引擎没起时「校验」按钮转圈十秒；
+     * 而这份内置清单与引擎注册表逐字一致（见 {@code FALLBACK_SOURCES} 的注释），够用。</p>
+     */
+    private static Set<String> knownBillTypeCodes(String sourceType) {
+        Set<String> codes = new LinkedHashSet<>();
+        for (Map<String, Object> source : FALLBACK_SOURCES) {
+            if (sourceType != null && !sourceType.isBlank()
+                    && !sourceType.equals(source.get("systemCode"))) {
+                continue;
+            }
+            Object billTypes = source.get("billTypes");
+            if (billTypes instanceof List<?> list) {
+                for (Object item : list) {
+                    if (item instanceof Map<?, ?> m && m.get("code") != null) {
+                        codes.add(String.valueOf(m.get("code")));
+                    }
+                }
+            }
+        }
+        return codes;
+    }
+
+    // ==================== 删除软删（转发引擎） ====================
+
+    /** 引擎要求的确认口令 —— 少一个字符都只做 dry-run，绝不误删 */
+    private static final String SOFT_DELETE_CONFIRM = "SOFT_DELETE";
+
+    /**
+     * **删除软删代理**：把「源端单据已在对方系统删除，请把本地镜像软删」这件事转给引擎处理。
+     *
+     * <h3>为什么删数不在 Java 侧</h3>
+     * <p>引擎持有「单据类型 → 主表 + 明细表」映射与删除审计表（{@code sync_deletion_audit}），
+     * 表名只来自它的常量 —— 调用方连表名都传不了。Java 侧只做三件事：
+     * <b>租户归属校验</b>（引擎只认请求体里的 {@code config_id}，它不知道调用者是谁）、
+     * <b>载荷归一</b>（前端发驼峰，引擎读下划线）、
+     * <b>不可达兜底</b>（返回 {@code success=false} + message，绝不抛 500）。</p>
+     *
+     * <h3>两段式（与 /purge 同一口径）</h3>
+     * <p>{@code dryRun} 缺省 <b>true</b>：只报 {@code requested / affected}，不落库；
+     * 真正删必须显式 {@code dryRun=false} <b>且</b> {@code confirm=SOFT_DELETE}，
+     * 否则一律按试跑处理并在 message 里说明原因 —— 前端漏传字段时宁可「什么都没删」，
+     * 也不能出现「点一下预览就把单据删了」。</p>
+     */
+    @Override
+    public Map<String, Object> softDelete(Map<String, Object> body) {
+        Map<String, Object> in = body == null ? Map.of() : body;
+        Long configId = longValue(firstNonNull(in, "configId", "config_id"));
+        if (configId == null) {
+            // 主键解析失败（前端把雪花号当 number 传，精度已丢）时，给一句能定位问题的话，
+            // 而不是笼统的「不能为空」
+            if (firstNonNull(in, "configId", "config_id") != null) {
+                return Map.of("success", false, "message", "configId 格式不正确：请以字符串传入雪花号");
+            }
+            return Map.of("success", false, "message", "configId 不能为空");
+        }
+        // 租户边界：配置不属于当前会话租户 → 明确拒绝（不是「引擎说没找到」）
+        if (requireOwnedConfig(configId) == null) {
+            return Map.of("success", false, "message", "同步配置不存在或不属于当前租户");
+        }
+
+        String billType = text(in, "billType", "bill_type");
+        String billTypeTrim = billType == null || billType.isBlank() ? null : billType.trim();
+        List<String> sourceIds = textList(in, "sourceIds", "source_ids");
+        // 名单清洗：去空白、去重、保序；单号可能是纯数字，但必须按字符串下发
+        List<String> cleanIds = new ArrayList<>();
+        for (String id : sourceIds) {
+            String trimmed = id == null ? "" : id.trim();
+            if (!trimmed.isEmpty() && !cleanIds.contains(trimmed)) {
+                cleanIds.add(trimmed);
+            }
+        }
+
+        String confirm = text(in, "confirm");
+        boolean confirmOk = confirm != null && SOFT_DELETE_CONFIRM.equals(confirm.trim().toUpperCase(Locale.ROOT));
+        // dryRun 缺省 true；只有「显式 dryRun=false + confirm 对」才真删
+        boolean requestedDryRun = boolValue(in, "dryRun", "dry_run", true);
+        boolean dryRun = requestedDryRun || !confirmOk;
+        String notice = null;
+        if (!requestedDryRun && !confirmOk) {
+            notice = "未提供 confirm=" + SOFT_DELETE_CONFIRM + "，本次按试跑处理（未删除任何数据）";
+        }
+
+        String actor = text(in, "actor");
+        if (actor == null || actor.isBlank()) {
+            actor = resolveActorName(getCurrentUserId());
+        }
+
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("config_id", configId);
+        if (billTypeTrim != null) {
+            payload.put("bill_type", billTypeTrim);
+        }
+        payload.put("source_ids", cleanIds);
+        payload.put("actor", actor);
+        payload.put("dry_run", dryRun);
+        if (confirmOk) {
+            payload.put("confirm", SOFT_DELETE_CONFIRM);
+        }
+
+        // 引擎按需启停：不在就热启动（与 /purge、立即同步同一口径）
+        if (!engineLauncher.ensureRunning()) {
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("success", false);
+            out.put("dryRun", dryRun);
+            out.put("requested", cleanIds.size());
+            out.put("affected", 0);
+            out.put("message", "同步引擎不可用（已尝试自动启动但未就绪），无法执行删除软删；"
+                    + "请稍后重试，或查看 backend/sync-engine/logs/ 下的日志");
+            return out;
+        }
+
+        try {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(syncEngineApiUrl + "/api/sync/deletion/soft-delete"))
+                    .header("Content-Type", "application/json")
+                    .timeout(java.time.Duration.ofMinutes(10))
+                    .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(payload)))
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            log.warn("删除软删请求: httpStatus={}, payload={}", response.statusCode(), payload);
+            Map<String, Object> result = parseEngineBody(response.body());
+            if (response.statusCode() != 200) {
+                Map<String, Object> out = new LinkedHashMap<>(result);
+                out.putIfAbsent("success", false);
+                out.putIfAbsent("message", "同步引擎返回异常：HTTP " + response.statusCode());
+                return out;
+            }
+            Map<String, Object> out = new LinkedHashMap<>(result);
+            out.putIfAbsent("success", true);
+            out.putIfAbsent("dryRun", dryRun);
+            out.putIfAbsent("requested", cleanIds.size());
+            // 雪花号 / 审计号按字符串下发，避免前端按 number 收被 double 截断
+            Object auditId = out.get("auditId");
+            if (auditId == null) {
+                auditId = out.get("audit_id");
+            }
+            if (auditId != null) {
+                out.put("auditId", String.valueOf(auditId));
+                out.remove("audit_id");
+            }
+            if (notice != null) {
+                out.put("notice", notice);
+            }
+            return out;
+        } catch (Exception e) {
+            log.error("删除软删失败（同步引擎不可达 / 返回异常）: configId={} err={}", configId, e.getMessage());
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("success", false);
+            out.put("dryRun", dryRun);
+            out.put("requested", cleanIds.size());
+            out.put("affected", 0);
+            out.put("message", "同步引擎不可达，无法执行删除软删（引擎是独立服务，见 backend/sync-engine）："
+                    + e.getMessage());
+            return out;
+        }
+    }
+
+    /** 取第一个非 null 的候选键（兼容驼峰 / 下划线两种写法） */
+    private static Object firstNonNull(Map<String, Object> in, String... keys) {
+        for (String key : keys) {
+            Object value = in.get(key);
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    /** 引擎响应体 → Map；不是 JSON 对象时包成 {@code {success:false, message:原文}}，不让解析异常冒出去 */
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> parseEngineBody(String bodyText) {
+        if (bodyText == null || bodyText.isBlank()) {
+            return new LinkedHashMap<>(Map.of("success", false, "message", "同步引擎返回空响应"));
+        }
+        try {
+            Object parsed = objectMapper.readValue(bodyText, Object.class);
+            if (parsed instanceof Map<?, ?> map) {
+                return new LinkedHashMap<>((Map<String, Object>) map);
+            }
+        } catch (Exception ignored) {
+            // 落到下面按原文返回
+        }
+        return new LinkedHashMap<>(Map.of("success", false,
+                "message", "同步引擎返回无法解析的响应：" + bodyText));
     }
 
     /**
