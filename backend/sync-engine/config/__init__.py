@@ -117,6 +117,15 @@ class Settings(BaseSettings):
     # 实际跑到本地上午 10 点（2026-12-06 核实）。多地域租户可按需覆盖。
     SCHEDULE_TIMEZONE: str = "Asia/Shanghai"
 
+    # ── 台账保留期（同步历史 / 原始报文）──
+    # `sync_history` 只增不减会拖慢「同步历史」列表与统计；`sync_records.data` 是源端
+    # 全字段 JSONB，增长更快（一条单据一行、含全部字段）。均按天配置，每日凌晨清理。
+    # 保留期按业务需要可调：排查/对账要回看多久，就留多久（改这两个值即可，无需改代码）。
+    SYNC_HISTORY_RETENTION_DAYS: int = 180
+    SYNC_RECORDS_RETENTION_DAYS: int = 90
+    # 单批删除行数：分批删，避免一次性大事务长时间持锁挡住同步写入。
+    SYNC_RETENTION_BATCH: int = 5000
+
     # ── HTTP API ──
     SYNC_API_HOST: str = "127.0.0.1"
     SYNC_API_PORT: int = 9800

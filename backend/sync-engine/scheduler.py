@@ -116,6 +116,23 @@ class SyncScheduler:
         # 但报错指向账号密码，极难定位。启动时先把不可解的口令列出来。
         asyncio.create_task(self._check_credentials())
 
+        # 台账保留清理：每日一次，删掉超过保留期的 sync_history / sync_records。
+        # 放在凌晨 4:10（本地业务时区）—— 与租户 cron 的整点/半点错开，
+        # 避免和同步写入抢锁；分批删除，见 core/retention.py。
+        self._scheduler.add_job(
+            self._purge_retention,
+            CronTrigger(hour=4, minute=10, timezone=settings.SCHEDULE_TIMEZONE),
+            id="sync_retention",
+            name="同步台账保留清理",
+            replace_existing=True,
+            max_instances=1,
+            misfire_grace_time=3600,
+        )
+        logger.info(
+            "已注册台账保留清理任务：每日 04:10（history {} 天 / records {} 天）",
+            settings.SYNC_HISTORY_RETENTION_DAYS, settings.SYNC_RECORDS_RETENTION_DAYS,
+        )
+
         # 首次加载 + 周期刷新
         self._refresh_task = asyncio.create_task(self._refresh_loop())
 
@@ -153,6 +170,32 @@ class SyncScheduler:
             await reap_stale_runs(force_all=force_all)
         except Exception as e:                       # noqa: BLE001
             logger.warning("运行看门狗执行失败: {}", str(e)[:160])
+
+    async def _purge_retention(self) -> None:
+        """
+        每日清理过期的同步台账（`sync_history` / `sync_records`）。
+
+        <p>保留期读 `SYNC_HISTORY_RETENTION_DAYS` / `SYNC_RECORDS_RETENTION_DAYS`，
+        分批删除的具体做法见 `core/retention.py`（分批避免长时间持锁）。</p>
+
+        <p>清理纯属运维性任务：**失败只 warning**，绝不让调度器为此挂掉或影响同步作业；
+        真正的删除明细由 retention 模块自己记日志，这里只补一条汇总。</p>
+        """
+        try:
+            from core.retention import purge_expired
+
+            result = await purge_expired()
+            if result.get("error"):
+                logger.warning("台账保留清理未完成: {}", result["error"])
+            elif result.get("history") or result.get("records"):
+                logger.info(
+                    "台账保留清理完成：history={} 行, records={} 行",
+                    result.get("history"), result.get("records"),
+                )
+            else:
+                logger.debug("台账保留清理：没有过期数据")
+        except Exception as e:                       # noqa: BLE001
+            logger.warning("台账保留清理执行失败（不影响调度）: {}", str(e)[:200])
 
     async def _refresh_loop(self) -> None:
         """周期性把 DB 里的配置同步到调度器"""
