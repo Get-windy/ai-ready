@@ -2105,6 +2105,7 @@ async def _sync_price_rule(client, cur, conn, tenant_id: int) -> str:
     gmap = {r[0]: r[1] for r in cur.fetchall()}
 
     out = []
+    total_src = total_ok = total_skip = 0
     for type_, table in (("1", "erp_customer_grade_price"), ("2", "erp_customer_product_price")):
         cp = {"type": type_, "dfullname": "", "gfullname": "", "brandname": "",
               "dfullname1": "", "showline": True}
@@ -2172,8 +2173,15 @@ async def _sync_price_rule(client, cur, conn, tenant_id: int) -> str:
                 conn.rollback()
                 logger.warning("指定价写入失败 [{}]: {}", gcode[:14], str(e).splitlines()[0][:90])
         conn.commit()
-        out.append(f"{table}(type={type_}) 源 {len(rows)} → 写入 {ok} / 跳过 {skip}")
-    return "pricerule  " + "；".join(out)
+        total_src += len(rows)
+        total_ok += ok
+        total_skip += skip
+        label = "级别指定价" if type_ == "1" else "客户指定价"
+        out.append(f"{label} 源 {len(rows)} → 写入 {ok} / 跳过 {skip}")
+    # 台账只解析第一个「源 N / 写入 N」：这里必须给**合计**，
+    # 否则 type=1 为 0 时整行会显示成「共 0 条」，把 type=2 的结果也吃掉。
+    return (f"pricerule 指定价（级别+客户） 源 {total_src} → 写入 {total_ok} "
+            f"/ 跳过 {total_skip}；" + "；".join(out))
 
 
 async def _sync_accounting_period(client, cur, conn, tenant_id: int) -> str:
