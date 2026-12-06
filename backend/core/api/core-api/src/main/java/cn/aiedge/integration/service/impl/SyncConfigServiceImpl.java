@@ -378,13 +378,17 @@ public class SyncConfigServiceImpl implements SyncConfigService {
         if (config == null) {
             return false;
         }
-        // ⚠️ 必须用 UpdateWrapper 显式把两列写成 NULL：
-        //    MyBatis-Plus 的 `updateById` 默认**忽略 null 字段**，
-        //    按普通写法 setSourceUsername(null) 再 updateById，**一个字节都写不进去**。
+        // ⚠️ 必须用 UpdateWrapper 显式把两列写成空串：
+        //    MyBatis-Plus 的 `updateById` 默认**忽略 null 字段**，按普通写法
+        //    setSourceUsername(null) 再 updateById，**一个字节都写不进去**。
+        //    另外 `sync_data_source.source_username/source_password` 是
+        //    `VARCHAR NOT NULL`（V1.3.0 建表口径），写 NULL 会直接违反约束并 400
+        //    （2026-12-06 生产实测）；空串在业务语义上等价于「未配置」，
+        //    前端 hasPassword / 引擎的 `or ""` 判断都按空值处理。
         configMapper.update(null, Wrappers.<SyncDataSourceConfig>update()
                 .eq("id", id)
-                .set("source_username", null)
-                .set("source_password", null)
+                .set("source_username", "")
+                .set("source_password", "")
                 // 没凭据了就别再自动跑（否则引擎每轮都拿空账号去登、刷失败日志）
                 .set("auto_sync_enabled", 0)
                 .set("update_time", LocalDateTime.now()));
@@ -617,6 +621,14 @@ public class SyncConfigServiceImpl implements SyncConfigService {
             return Map.of("success", false,
                     "message", "尚未配置同步账号与口令，无法同步。请在「同步配置」里填写并保存后再试"
                             + "（若已清除凭据，重新填写即可恢复同步）");
+        }
+        // 口令是加密存储的：先用当前密钥做一次解密体检，解不开就明确拒绝，
+        // 不要把请求丢给引擎后在日志里静默失败（用户口径 2026-12-06）。
+        try {
+            cn.aiedge.integration.crypto.SyncCredCipher.decrypt(config.getSourcePassword());
+        } catch (Exception e) {
+            return Map.of("success", false,
+                    "message", "同步账号或口令无法使用（口令解密失败），请重新填写同步账号与密码后再试");
         }
         // 引擎不在就**热启动**它 —— 用户口径：「以后出现这个问题就要重启系统吗？不能热启动吗」。
         // 这一步会阻塞到引擎就绪（上限见 sync-engine.start-timeout-seconds），首次可能等十几秒。

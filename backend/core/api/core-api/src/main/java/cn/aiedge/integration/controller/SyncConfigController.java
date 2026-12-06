@@ -115,7 +115,24 @@ public class SyncConfigController {
         if (config == null) {
             return null;
         }
-        config.setHasPassword(config.getSourcePassword() != null && !config.getSourcePassword().isBlank());
+        boolean hasPassword = config.getSourcePassword() != null && !config.getSourcePassword().isBlank();
+        config.setHasPassword(hasPassword);
+        if (!hasPassword) {
+            config.setCredentialValid(false);
+            config.setCredentialError("尚未配置同步账号与口令");
+        } else {
+            try {
+                // 只做“能否解密”的体检，不把明文带出本方法。
+                // 密文与当前 SYNC_CRED_KEY 不匹配时，引擎会在登录前就失败；
+                // 这里提前标记，前端配置详情会显示红色告警。
+                cn.aiedge.integration.crypto.SyncCredCipher.decrypt(config.getSourcePassword());
+                config.setCredentialValid(true);
+                config.setCredentialError(null);
+            } catch (Exception e) {
+                config.setCredentialValid(false);
+                config.setCredentialError("同步口令无法解密（密钥不匹配或密文损坏），请重新填写同步账号与密码");
+            }
+        }
         config.setSourcePassword(null);
         return config;
     }

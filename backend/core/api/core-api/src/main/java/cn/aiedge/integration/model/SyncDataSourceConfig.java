@@ -55,6 +55,20 @@ public class SyncDataSourceConfig {
     @TableField(exist = false)
     private Boolean hasPassword;
 
+    /**
+     * 当前口令能否用本机密钥解密 —— **只读派生字段，不落库**。
+     *
+     * <p>口令是加密存储的；后端/引擎密钥与密文不匹配时，引擎会在登录前直接失败，
+     * 旧实现只写日志，页面上看起来“配置齐全但同步没反应”。这里在读接口就把
+     * 解密结果告诉前端，让配置详情显示明确错误，而不是静默失败。</p>
+     */
+    @TableField(exist = false)
+    private Boolean credentialValid;
+
+    /** 凭据不可用的原因（给前端展示；不包含明文/密文） */
+    @TableField(exist = false)
+    private String credentialError;
+
     /** API 基础地址 */
     private String baseUrl;
 

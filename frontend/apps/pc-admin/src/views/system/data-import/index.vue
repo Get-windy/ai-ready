@@ -300,7 +300,7 @@
                       :disabled="selectedConfig.status !== 1 || !hasCredentials(selectedConfig) || engineHasActiveJob"
                       :title="engineHasActiveJob
                         ? '引擎正在执行其它同步作业，请等待当前作业完成'
-                        : (hasCredentials(selectedConfig) ? '' : '尚未配置同步账号与口令，填好之后才能同步')"
+                        : (hasCredentials(selectedConfig) ? '' : (selectedConfig.credentialError || '尚未配置同步账号与口令，填好之后才能同步'))"
                       @click="syncNow(selectedConfig)"
                     >
                       <template #icon>
@@ -361,6 +361,14 @@
                     </a-popconfirm>
                   </a-space>
                 </div>
+                <a-alert
+                  v-if="selectedConfig.credentialValid === false"
+                  type="error"
+                  show-icon
+                  style="margin-bottom: 12px"
+                  :message="selectedConfig.credentialError || '同步账号或口令不可用'"
+                  description="请点「编辑」重新填写登录账号和密码并保存；旧密码无法解密时，留空不会恢复。"
+                />
                 <a-descriptions
                   :column="2"
                   bordered
@@ -1635,7 +1643,9 @@ function editConfig(cfg: any) {
   // 掩码是真实字符，点眼睛会被当成密码显示成 `********`。
   // 输入框保持空，用「已配置 / 未配置」标签表达状态；保存时留空即沿用原密码。
   configForm.sourcePassword = ''
-  editingHasPassword.value = cfg.hasPassword === true
+  // 口令解不开时不能当成“已配置”：否则留空保存会继续沿用坏密文，
+  // 必须让表单要求用户重新输入一次密码。
+  editingHasPassword.value = cfg.hasPassword === true && cfg.credentialValid !== false
   passwordTouched.value = false     // 见 passwordTouched 的注释：判"改没改密码"用事件不用值
   configForm.baseUrl = cfg.baseUrl
   configForm.syncMode = cfg.syncMode
@@ -1809,7 +1819,10 @@ async function testConnection(id: number) {
  */
 function hasCredentials(cfg: any): boolean {
   const username = cfg?.sourceUsername
-  return !!username && String(username).trim() !== '' && cfg?.hasPassword === true
+  return !!username && String(username).trim() !== ''
+    && cfg?.hasPassword === true
+    // 后端会尝试用当前密钥解密口令；失败时 credentialValid=false，必须重新填写
+    && cfg?.credentialValid !== false
 }
 
 // ═══ 外链同步的**服务级**启停（不是某条配置的）═══
@@ -2302,10 +2315,27 @@ async function updateAll(cfg: any) {
   }
 }
 
+/** 同步失败提示：账号/口令类错误用弹窗，避免只闪一条 toast 被忽略 */
+function showSyncFailure(text: string) {
+  if (/口令|密码|账号|凭据|解密/.test(text)) {
+    Modal.error({
+      title: '同步账号或口令不可用',
+      content: text,
+    })
+  } else {
+    message.error(text)
+  }
+}
+
 async function syncNow(cfg: any) {
   // 双保险：按钮已置灰，这里再挡一次（例如列表数据还没刷新）
   if (!hasCredentials(cfg)) {
-    message.warning('尚未配置同步账号与口令，请先在「同步配置」里填写并保存')
+    const text = cfg?.credentialError || '尚未配置同步账号与口令，请先在「同步配置」里填写并保存'
+    if (cfg?.credentialValid === false && cfg?.hasPassword) {
+      Modal.error({ title: '同步账号或口令不可用', content: text })
+    } else {
+      message.warning(text)
+    }
     return
   }
   if (engineHasActiveJob.value) {
@@ -2358,7 +2388,7 @@ async function syncNow(cfg: any) {
         message.warning(text)
         await loadEngineActive()
       } else {
-        message.error(text)
+        showSyncFailure(text)
       }
     }
   } catch (e: any) {
@@ -2367,7 +2397,7 @@ async function syncNow(cfg: any) {
       message.warning(text)
       await loadEngineActive()
     } else {
-      message.error(text)
+      showSyncFailure(text)
     }
   } finally {
     syncingId.value = null
