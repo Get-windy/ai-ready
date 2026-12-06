@@ -15,8 +15,11 @@ coverage
 # Electron 打包产物（print-client 的离线安装包，单个 .exe 就近 100MB、
 # win-unpacked 里还有整份解包目录）。本镜像是 web 端 nginx，用不到；容器内
 # `pnpm install --ignore-scripts` 也不会重新生成它。
-**/release
-**/release/**
+# ⚠️ 只排除 print-client 下的 release：`**/release` 会连源码目录
+# `apps/pc-admin/src/views/admin/module/release/` 一起排掉，vite 直接构建失败
+# （2026-12-06 实测：Could not load .../module/release/index.vue）。
+apps/print-client/release/
+apps/print-client/release/**
 **/win-unpacked
 **/win-unpacked/**
 
