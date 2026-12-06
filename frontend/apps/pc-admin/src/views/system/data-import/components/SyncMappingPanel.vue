@@ -106,8 +106,10 @@
           v-if="isEditable"
           size="small"
           :loading="draftBusy"
-          :disabled="hasDraft"
-          :title="hasDraft ? '当前已有未发布的草稿' : '把已发布内容拷到草稿区，之后可自由编辑'"
+          :disabled="hasDraft || isDedicatedMaster"
+          :title="isDedicatedMaster
+            ? '该资料项由引擎专用同步器执行，映射不参与执行'
+            : (hasDraft ? '当前已有未发布的草稿' : '把已发布内容拷到草稿区，之后可自由编辑')"
           @click="onCreateOrResetDraft"
         >
           <template #icon>
@@ -120,8 +122,10 @@
           size="small"
           type="primary"
           :loading="publishBusy"
-          :disabled="!canPublish"
-          :title="publishDisabledReason || '把当前草稿发布为新的映射版本'"
+          :disabled="!canPublish || isDedicatedMaster"
+          :title="isDedicatedMaster
+            ? '该资料项由引擎专用同步器执行，映射不参与执行'
+            : (publishDisabledReason || '把当前草稿发布为新的映射版本')"
           @click="onPublish"
         >
           <template #icon>
@@ -151,6 +155,33 @@
       style="margin-bottom: 12px"
     />
     <template v-else>
+      <!-- 含业务转换的资料项（树展开/价格槽位/幂等合并）仍由专用同步器执行 -->
+      <a-alert
+        v-if="isDedicatedMaster"
+        type="warning"
+        show-icon
+        class="smp-alert"
+        message="该资料项由引擎专用同步器执行"
+      >
+        <template #description>
+          它包含无法用字段映射表达的业务转换（分类树展开、价格槽位、等级解析、幂等合并等），
+          当前映射页的编辑/发布不会改变同步结果。
+        </template>
+      </a-alert>
+      <a-alert
+        v-else-if="isSimpleMaster"
+        type="success"
+        show-icon
+        class="smp-alert"
+        message="该资料项已接入字段映射"
+      >
+        <template #description>
+          已发布的映射会覆盖同名字段（含转换规则）；未配置的字段仍按平台基线同步，
+          不会因为少配一列而丢数据。
+        </template>
+      </a-alert>
+
+      <template v-if="!isDedicatedMaster">
       <a-alert
         v-if="selectedProfile && !isEditable"
         type="warning"
@@ -210,6 +241,7 @@
           点「新建方案」创建一套本租户专用的映射；若需要以平台通用方案为起点，请先选它再「复制为新方案」。
         </template>
       </a-alert>
+      </template>
     </template>
 
     <!-- ③ 单据类型 / 分层 / 行级操作 -->
@@ -1112,6 +1144,23 @@ const selectedProfile = computed<MappingProfile | null>(
 
 /** 是否可编辑：后端以 editable 为准（平台通用方案对租户为 false） */
 const isEditable = computed(() => selectedProfile.value?.editable === true)
+/** 资料类（master:xxx） */
+const isMasterItem = computed(() => String(billType.value || '').startsWith('master:'))
+/**
+ * 仍由专用同步器执行的资料项（含树展开/价格槽位/幂等合并等业务转换）。
+ * 其余 master 项已接入字段映射，改映射并发布会真的生效。
+ */
+const DEDICATED_MASTER_KINDS = new Set([
+  'category', 'partycategory', 'pricegrade', 'gradeprice', 'partygrade',
+  'contact', 'partybalance', 'barcode', 'productprice', 'subject',
+  'acctbalance', 'stock', 'productunit', 'pricerule', 'acctperiod',
+])
+const masterKind = computed(() => {
+  const bt = String(billType.value || '')
+  return bt.startsWith('master:') ? bt.slice('master:'.length) : ''
+})
+const isDedicatedMaster = computed(() => isMasterItem.value && DEDICATED_MASTER_KINDS.has(masterKind.value))
+const isSimpleMaster = computed(() => isMasterItem.value && !isDedicatedMaster.value)
 
 /** 当前方案是否有草稿（草稿区有行即为有草稿） */
 const hasDraft = computed(() => draftRowCount.value > 0)

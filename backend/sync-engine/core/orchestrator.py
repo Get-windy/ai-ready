@@ -349,6 +349,8 @@ class TenantSyncOrchestrator:
                 "trigger_type": trigger_type,
                 # 整批同步走增量（跳过最近已成功的资料项）；显式 kinds 仍是整档刷新
                 "sync_type": "incremental" if incremental else "full",
+                # 资料项也按该配置选的映射方案读已发布映射（default = 平台通用）
+                "mapping_profile": config.get("mapping_profile") or "default",
             }
             results = await run_master_sync(client, settings.db_url_sync, tenant_id, kinds,
                                             phase=config.get("phase"),

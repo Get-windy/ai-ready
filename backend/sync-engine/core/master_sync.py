@@ -572,8 +572,28 @@ async def _fetch_all(client, kind: str) -> List[Dict[str, Any]]:
     return merged
 
 
-async def _sync_simple(client, cur, conn, kind: str, tenant_id: int) -> str:
-    """批量 upsert 型资料（商品/客户/供应商/仓库/银行账户/标签/客户等级）"""
+async def _sync_simple(client, cur, conn, kind: str, tenant_id: int,
+                       mapping_profile: str = "default",
+                       source_type: str = "ql361") -> str:
+    """
+    批量 upsert 型资料（商品/客户/供应商/仓库/银行账户/标签/客户等级）。
+
+    <p><b>字段映射驱动（2026-12-06）</b>：先按代码里的基线字段对（保证不漏列），
+    再用 `sync_field_mapping` 里<b>已发布</b>的 `master:&lt;kind&gt;` 映射覆盖同名列
+    —— 这样映射页改字段/加转换是真的会生效，同时未配置的列仍按基线写入。</p>
+    """
+    # 资料项的已发布映射（header 即字段级规则；明细 scope 不适用于资料）
+    master_rules: List[Tuple[str, str, str]] = []
+    try:
+        from adapters.mapping.ql361_mapping import load_db_mappings
+        loaded = load_db_mappings(f"master:{kind}", source_type,
+                                  mapping_profile or "default", tenant_id)
+        master_rules = list((loaded or {}).get("header") or [])
+        if master_rules:
+            logger.info("资料 {} 使用已发布映射 {} 条（profile={}）",
+                        kind, len(master_rules), mapping_profile or "default")
+    except Exception as e:                       # noqa: BLE001
+        logger.warning("读取资料 {} 的字段映射失败，按代码基线执行: {}", kind, str(e)[:120])
     table, keycol, pairs = TARGETS.get(kind) or (None, None, None)
     if kind == "tag":
         table, keycol, pairs = "erp_mall_tag", "tag_code", [
@@ -654,6 +674,20 @@ async def _sync_simple(client, cur, conn, kind: str, tenant_id: int) -> str:
             val = _coerce(row.get(src), types[dst])
             if val is not None:
                 data[dst] = val
+        # 已发布映射覆盖：映射页里配置了哪些目标列，就以映射为准（可带转换）；
+        # 没配置的列继续用上面的代码基线，保证不漏字段。
+        if master_rules:
+            try:
+                from adapters.mapping.ql361_mapping import map_record_by_rules
+                mapped = (map_record_by_rules(row, master_rules, table).get("data") or {})
+                for k, v in mapped.items():
+                    if k not in cols or v is None:
+                        continue
+                    data[k] = v if k == "status" else _coerce(v, types[k])
+            except Exception as e:                   # noqa: BLE001
+                if fail < 3:
+                    logger.warning("资料 {} 应用字段映射失败: {}", kind,
+                                   str(e).splitlines()[0][:120])
         # 资金账户的幂等键是 `easy_code`，但源侧它**可以为空**（实测 100101「现金」的
         # easycode 就是空串）—— 那样整条账户会被跳过、永远同步不进来。
         # 用科目编码（源 `code`，账户的科目号，唯一且必有）兜底。
@@ -2660,7 +2694,10 @@ async def run_master_sync(client, db_dsn: str, tenant_id: int,
                 elif kind == "acctperiod":
                     msg = await _sync_accounting_period(client, cur, conn, tenant_id)
                 else:
-                    msg = await _sync_simple(client, cur, conn, kind, tenant_id)
+                    msg = await _sync_simple(
+                        client, cur, conn, kind, tenant_id,
+                        mapping_profile=ctx.get("mapping_profile") or "default",
+                        source_type=ctx.get("source_type") or "ql361")
                 results[kind] = msg
                 logger.info("资料同步 {}", msg)
             except Exception as e:                   # noqa: BLE001
