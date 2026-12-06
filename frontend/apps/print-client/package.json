@@ -1,6 +1,6 @@
 {
   "name": "print-client",
-  "version": "0.6.28",
+  "version": "0.6.29",
   "description": "异地打印端 - 远程打印客户端",
   "author": "AI-Ready",
   "main": "dist/main/index.js",

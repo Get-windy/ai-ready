@@ -58,7 +58,7 @@ _CONFIG_COLUMNS = """
     id, tenant_id, source_type, display_name,
     source_username, source_password,
     base_url, sync_mode, sync_cron,
-    heartbeat_interval, bill_types, sync_direction, status, verify_limit, phase,
+    sync_windows, heartbeat_interval, bill_types, sync_direction, status, verify_limit, phase,
     auto_sync_enabled
 """
 
@@ -117,6 +117,7 @@ def _row_to_config(row) -> dict:
         "auto_sync_enabled": int(row.auto_sync_enabled or 0),
         "sync_mode": row.sync_mode or "incremental",
         "sync_cron": row.sync_cron or "",
+        "sync_windows": row.sync_windows or "",
         "heartbeat_interval": row.heartbeat_interval or 300,
         "bill_types": bill_types,
         # 验证同步：每类单据最多同步的条数（0=不限）。见 pipeline.SyncPipeline.verify_limit
@@ -143,6 +144,7 @@ async def get_tenant_configs() -> list[dict]:
             "base_url": "https://www.ql361.com",
             "sync_mode": "incremental",
             "sync_cron": "*/30 * * * *",
+            "sync_windows": "",
             "bill_types": ["601", "604", "504", "801"],
             "heartbeat_interval": 300,
         }, ...]

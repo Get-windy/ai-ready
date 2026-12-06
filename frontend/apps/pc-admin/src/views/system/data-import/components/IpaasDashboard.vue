@@ -64,7 +64,9 @@
           :xs="24"
           :sm="12"
           :md="8"
-          :xl="8"
+          :lg="4"
+          :xl="4"
+          :xxl="4"
         >
           <div
             class="metric-card"
@@ -500,7 +502,7 @@ defineExpose({ reload })
 
 .metric-card {
   height: 100%;
-  padding: 14px 16px;
+  padding: 12px 14px;
   background: var(--surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
@@ -513,14 +515,23 @@ defineExpose({ reload })
 
 .metric-label { font-size: 12px; color: var(--text-3); }
 .metric-value {
-  margin-top: 6px;
-  font-size: 22px;
+  margin-top: 4px;
+  font-size: 20px;
   font-weight: 600;
   line-height: 1.2;
   color: var(--text-1);
+  font-variant-numeric: tabular-nums;
 }
 .metric-unit { margin-left: 2px; font-size: 13px; font-weight: 500; color: var(--text-2); }
-.metric-hint { margin-top: 6px; font-size: 12px; color: var(--text-3); min-height: 18px; }
+.metric-hint {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-3);
+  min-height: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .panel-block {
   padding: 12px 16px 4px;

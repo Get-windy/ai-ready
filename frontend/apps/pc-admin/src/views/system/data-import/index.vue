@@ -1216,10 +1216,10 @@
             <a-input
               v-model:value="configForm.syncCron"
               placeholder="0 2 * * *"
-              :disabled="configForm.autoSyncEnabled !== 1"
+              :disabled="configForm.autoSyncEnabled !== 1 || syncWindowRows.length > 0"
             />
             <span class="form-tip">
-              仅在「自动同步」开启时可编辑：<code>0 2 * * *</code> = 每天 02:00，<code>*/30 * * * *</code> = 每 30 分钟。
+              仅在「自动同步」开启、且未启用分时段时可编辑：<code>0 2 * * *</code> = 每天 02:00，<code>*/30 * * * *</code> = 每 30 分钟。
             </span>
           </a-form-item>
           <a-form-item label="心跳间隔(秒)">
@@ -1228,6 +1228,71 @@
               :min="60"
               style="width: 100%"
             />
+            <span class="form-tip">未启用分时段时的兜底间隔；启用分时段后以各时段的秒数为准。</span>
+          </a-form-item>
+          <a-form-item label="分时段自动同步">
+            <div class="sync-window-editor">
+              <a-switch
+                :checked="syncWindowRows.length > 0"
+                checked-children="开"
+                un-checked-children="关"
+                @change="toggleSyncWindows"
+              />
+              <span class="form-tip">
+                开启后按当前时间落在哪个时段选择间隔（秒），不再使用 Cron；
+                白天 30 秒、夜间 600 秒可分别设置。
+              </span>
+              <div
+                v-if="syncWindowRows.length"
+                class="sync-window-list"
+              >
+                <div
+                  v-for="(row, idx) in syncWindowRows"
+                  :key="idx"
+                  class="sync-window-row"
+                >
+                  <a-time-picker
+                    v-model:value="row.start"
+                    format="HH:mm"
+                    value-format="HH:mm"
+                    style="width: 100px"
+                  />
+                  <span class="sync-window-sep">至</span>
+                  <a-time-picker
+                    v-model:value="row.end"
+                    format="HH:mm"
+                    value-format="HH:mm"
+                    style="width: 100px"
+                  />
+                  <a-input-number
+                    v-model:value="row.interval"
+                    :min="10"
+                    :max="86400"
+                    :step="10"
+                    style="width: 120px"
+                  />
+                  <span class="sync-window-unit">秒</span>
+                  <a-button
+                    type="link"
+                    danger
+                    size="small"
+                    @click="removeSyncWindow(idx)"
+                  >
+                    <DeleteOutlined />
+                  </a-button>
+                </div>
+                <a-button
+                  type="dashed"
+                  size="small"
+                  @click="addSyncWindow"
+                >
+                  <PlusOutlined /> 添加时段
+                </a-button>
+                <span class="form-tip">
+                  18:00 至 08:00 表示跨午夜；时段应覆盖全天，未覆盖的时间不会自动同步。
+                </span>
+              </div>
+            </div>
           </a-form-item>
           <a-form-item label="验证同步条数">
             <a-input-number
@@ -1573,6 +1638,8 @@ const defaultConfigForm = {
   /** 系统切换阶段，默认「外链为准」（阶段一），与后端默认值一致 */
   phase: 'external_primary' as SyncPhase,
   heartbeatInterval: 300,
+  /** 分时段自动同步：JSON 字符串；空 = 走 syncCron */
+  syncWindows: '',
   syncDirection: 'inbound',
   remark: '',
   /** 字段映射方案；default = 平台通用映射（不选时就是它，行为与改造前一致） */
@@ -1584,6 +1651,26 @@ const defaultConfigForm = {
   verifyLimit: 0,
 }
 const configForm = reactive({ ...defaultConfigForm })
+
+type SyncWindowRow = { start: string; end: string; interval: number }
+const syncWindowRows = ref<SyncWindowRow[]>([])
+
+function toggleSyncWindows(enabled: boolean) {
+  syncWindowRows.value = enabled
+    ? [
+        { start: '08:00', end: '18:00', interval: 30 },
+        { start: '18:00', end: '08:00', interval: 600 },
+      ]
+    : []
+}
+
+function addSyncWindow() {
+  syncWindowRows.value.push({ start: '00:00', end: '00:00', interval: 300 })
+}
+
+function removeSyncWindow(index: number) {
+  syncWindowRows.value.splice(index, 1)
+}
 
 /**
  * 编辑中的配置是否**已有密码**（后端只给 `hasPassword`，不回传明文）。
@@ -1839,6 +1926,7 @@ function showCreateConfig() {
   editingConfigId.value = null
   editingHasPassword.value = false
   Object.assign(configForm, defaultConfigForm)
+  syncWindowRows.value = []
   passwordTouched.value = false
   // 默认选中第一个可用来源，并**全选**其支持的单据类型（理由见 onSourceChange）
   const first = sourceDetails.value[0]
@@ -1871,6 +1959,12 @@ function editConfig(cfg: any) {
   // 字段上线前建的配置没有 phase，按默认阶段回填，避免下拉显示空白
   configForm.phase = cfg.phase || 'external_primary'
   configForm.heartbeatInterval = cfg.heartbeatInterval
+  try {
+    const parsed = JSON.parse(cfg.syncWindows || '[]')
+    syncWindowRows.value = Array.isArray(parsed) ? parsed : []
+  } catch {
+    syncWindowRows.value = []
+  }
   configForm.syncDirection = cfg.syncDirection || 'inbound'
   configForm.remark = cfg.remark
   configForm.mappingProfile = cfg.mappingProfile || 'default'
@@ -1890,6 +1984,7 @@ function closeConfigDrawer() {
   // 用户会以为"系统预填了上次的配置"甚至"硬编码进去了"（2026-10-15 实际反馈）。
   // 口径：**用户没配置的时候，输入框就该是空的**。
   Object.assign(configForm, defaultConfigForm)
+  syncWindowRows.value = []
   selectedBillTypes.value = []
   passwordTouched.value = false
   editingConfigId.value = null
@@ -1971,7 +2066,20 @@ function onAutoSyncToggle(checked: boolean) {
 
 async function saveConfig() {
   try { await configFormRef.value.validate() } catch { return }
-  const payload: Record<string, any> = { ...configForm, billTypes: JSON.stringify(selectedBillTypes.value) }
+  if (syncWindowRows.value.length > 0) {
+    const bad = syncWindowRows.value.find(
+      r => !r.start || !r.end || r.start === r.end || !Number.isFinite(Number(r.interval)) || Number(r.interval) < 10,
+    )
+    if (bad) {
+      message.warning('分时段配置有误：开始/结束时间不能相同，间隔至少 10 秒')
+      return
+    }
+  }
+  const payload: Record<string, any> = {
+    ...configForm,
+    billTypes: JSON.stringify(selectedBillTypes.value),
+    syncWindows: syncWindowRows.value.length > 0 ? JSON.stringify(syncWindowRows.value) : '',
+  }
   // 编辑态只有「人工输入过且非空」才算改密码；其余一律不提交该字段，
   // 后端 updateConfig 是 `if (sourcePassword != null) 才覆盖`，不提交即沿用原密码。
   // （passwordTouched 防浏览器 autofill：autofill 不触发 input，不能当成用户改密。）
@@ -3469,6 +3577,34 @@ onUnmounted(() => {
 .page-title { margin: 8px 0 4px; font-size: 20px; font-weight: 600; }
 .page-desc { margin: 0; color: var(--text-3); font-size: 13px; }
 .form-tip { margin-left: 8px; color: var(--text-3); font-size: 12px; }
+
+/* 分时段自动同步编辑器 */
+.sync-window-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sync-window-editor > .form-tip { margin-left: 0; }
+.sync-window-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+.sync-window-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sync-window-sep,
+.sync-window-unit {
+  color: var(--text-3);
+  font-size: 13px;
+}
 .password-state {
   display: flex;
   align-items: center;

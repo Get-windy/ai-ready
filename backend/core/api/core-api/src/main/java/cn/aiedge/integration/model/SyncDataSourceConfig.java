@@ -78,6 +78,13 @@ public class SyncDataSourceConfig {
     /** 同步频率 cron 表达式 */
     private String syncCron;
 
+    /**
+     * 分时段自动同步间隔（JSON 数组）：
+     * [{"start":"08:00","end":"18:00","interval":30}, ...]。
+     * 为空时走 syncCron；非空时由 sync-engine 按当前时段选择 interval（秒）。
+     */
+    private String syncWindows;
+
     /** 心跳检测间隔（秒） */
     private Integer heartbeatInterval;
 

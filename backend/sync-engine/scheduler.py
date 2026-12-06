@@ -10,11 +10,15 @@
 from __future__ import annotations
 
 import asyncio
+import json
+import time
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Set, Tuple
+from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
+from apscheduler.triggers.interval import IntervalTrigger
 from loguru import logger
 
 from config import settings
@@ -43,6 +47,61 @@ MAX_GROUPS_PER_RUN = 10
 _GROUP_DISPATCH_GAP_SECONDS = 0.2
 
 
+def _parse_hhmm(value: Any) -> Optional[int]:
+    """把 "08:30" 解析成当天分钟数；非法返回 None。"""
+    try:
+        hh, mm = str(value).strip().split(":", 1)
+        hour, minute = int(hh), int(mm)
+        if 0 <= hour <= 23 and 0 <= minute <= 59:
+            return hour * 60 + minute
+    except (ValueError, TypeError):
+        return None
+    return None
+
+
+def parse_sync_windows(raw: Any) -> List[Dict[str, int]]:
+    """解析 sync_windows JSON，返回 [{start,end,interval}]（分钟/秒）。"""
+    if not raw:
+        return []
+    try:
+        data = json.loads(raw) if isinstance(raw, str) else raw
+    except (json.JSONDecodeError, TypeError):
+        logger.warning("sync_windows 不是合法 JSON，已忽略: {}", str(raw)[:120])
+        return []
+    if not isinstance(data, list):
+        return []
+    out: List[Dict[str, int]] = []
+    for item in data:
+        if not isinstance(item, dict):
+            continue
+        start = _parse_hhmm(item.get("start"))
+        end = _parse_hhmm(item.get("end"))
+        try:
+            interval = int(item.get("interval"))
+        except (TypeError, ValueError):
+            continue
+        if start is None or end is None or interval < 5 or interval > 86400:
+            continue
+        out.append({"start": start, "end": end, "interval": interval})
+    return out
+
+
+def active_interval(windows: List[Dict[str, int]], now: datetime) -> Optional[int]:
+    """当前时刻命中的分段间隔（秒）；没有命中返回 None。"""
+    minute = now.hour * 60 + now.minute
+    for win in windows:
+        start, end = win["start"], win["end"]
+        if start == end:
+            continue
+        if start < end:
+            hit = start <= minute < end
+        else:  # 跨午夜，如 18:00-08:00
+            hit = minute >= start or minute < end
+        if hit:
+            return win["interval"]
+    return None
+
+
 class SyncScheduler:
     """
     多租户同步调度器
@@ -64,7 +123,9 @@ class SyncScheduler:
         )
         self._scheduler = AsyncIOScheduler()
         self._running: Set[int] = set()          # 正在执行的 config_id
-        self._registered: Dict[int, str] = {}    # config_id -> cron（用于检测变更）
+        self._registered: Dict[int, str] = {}    # config_id -> "cron:..." / "window:N"（用于检测变更）
+        self._window_map: Dict[int, List[Dict[str, int]]] = {}
+        self._window_last_run: Dict[int, float] = {}
         self._refresh_task: Optional[asyncio.Task] = None
         self._started = False
         # 上次死信告警的时间点：只对「新转入 dead」的记录告警，避免每轮重复通知
@@ -302,9 +363,43 @@ class SyncScheduler:
         for config in configs:
             config_id = int(config["id"])
             active_config_ids.add(config_id)
+            sync_type = "incremental"  # 自动同步固定走增量（全量只能人工触发）
 
+            windows = parse_sync_windows(config.get("sync_windows"))
+            if windows:
+                # 分时段：按最小间隔注册一个 tick，每次 tick 再看当前时段是否到点。
+                # 这样白天 30s / 夜间 600s 可以共用同一个 job，不需要动态改 trigger。
+                min_interval = max(5, min(w["interval"] for w in windows))
+                key = f"window:{min_interval}"
+                self._window_map[config_id] = windows
+                if self._registered.get(config_id) == key:
+                    continue
+                self._window_last_run.setdefault(
+                    config_id, time.monotonic() - min_interval)
+                self._scheduler.add_job(
+                    self._run_windowed_config,
+                    IntervalTrigger(seconds=min_interval),
+                    id=f"{_JOB_PREFIX}{config_id}",
+                    name=f"分时同步[{config.get('display_name') or config['source_type']}]租户{config['tenant_id']}",
+                    args=[config_id],
+                    replace_existing=True,
+                    misfire_grace_time=min(300, min_interval),
+                    max_instances=1,
+                )
+                self._registered[config_id] = key
+                logger.info(
+                    "注册分时同步作业: configId={}, tenantId={}, tick={}s, windows={}",
+                    config_id, config["tenant_id"], min_interval,
+                    [(w["start"], w["end"], w["interval"]) for w in windows],
+                )
+                continue
+
+            # 没有分时段配置：保持原有 cron 行为
+            self._window_map.pop(config_id, None)
+            self._window_last_run.pop(config_id, None)
             cron = (config.get("sync_cron") or "").strip() or settings.DEFAULT_TENANT_CRON
-            if self._registered.get(config_id) == cron:
+            key = f"cron:{cron}"
+            if self._registered.get(config_id) == key:
                 continue  # 无变化
 
             try:
@@ -318,10 +413,6 @@ class SyncScheduler:
                 )
                 continue
 
-            # 自动同步**固定走增量**（用户口径 2026-10-18：「自动同步以后就定时执行
-            # 自动增量更新」）。`sync_mode=full` 只影响手动入口的默认值，不再让定时
-            # 任务整批重灌 —— 全量重拉必须由人显式触发（页面「重跑」）。
-            sync_type = "incremental"
             self._scheduler.add_job(
                 self._run_config,
                 trigger,
@@ -332,7 +423,7 @@ class SyncScheduler:
                 misfire_grace_time=300,
                 max_instances=1,
             )
-            self._registered[config_id] = cron
+            self._registered[config_id] = key
             logger.info(
                 "注册同步作业: configId={}, tenantId={}, type={}, cron={}",
                 config_id, config["tenant_id"], sync_type, cron,
@@ -344,7 +435,35 @@ class SyncScheduler:
             if self._scheduler.get_job(job_id):
                 self._scheduler.remove_job(job_id)
             self._registered.pop(stale_id, None)
+            self._window_map.pop(stale_id, None)
+            self._window_last_run.pop(stale_id, None)
             logger.info("移除已停用的同步作业: configId={}", stale_id)
+
+    async def _run_windowed_config(self, config_id: int) -> None:
+        """分时段 tick：只有当前时段到点且不在运行中，才真正触发同步。"""
+        if config_id in self._running:
+            return
+        windows = self._window_map.get(config_id) or []
+        if not windows:
+            return
+        try:
+            tz = ZoneInfo(settings.SCHEDULE_TIMEZONE)
+        except Exception:  # noqa: BLE001 - 时区配置异常时退回 UTC
+            from datetime import timezone
+            tz = timezone.utc
+        interval = active_interval(windows, datetime.now(tz))
+        if interval is None:
+            return
+        now_mono = time.monotonic()
+        last = self._window_last_run.get(config_id, 0.0)
+        if now_mono - last < interval:
+            return
+        self._window_last_run[config_id] = now_mono
+        try:
+            await self._run_config(config_id, "incremental")
+        finally:
+            # 同步耗时超过 interval 时，下一轮从“结束时刻”重新计时，避免立刻补跑。
+            self._window_last_run[config_id] = time.monotonic()
 
     async def _run_config(self, config_id: int, sync_type: str) -> None:
         """执行单个配置的同步（防同配置并发）

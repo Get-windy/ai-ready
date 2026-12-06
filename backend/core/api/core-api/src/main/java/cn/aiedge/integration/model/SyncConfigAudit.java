@@ -70,6 +70,8 @@ public class SyncConfigAudit {
     public static final String FIELD_PHASE = "phase";
     /** 定时同步的 cron 表达式 */
     public static final String FIELD_SYNC_CRON = "sync_cron";
+    /** 分时段自动同步间隔（JSON 数组） */
+    public static final String FIELD_SYNC_WINDOWS = "sync_windows";
     /** 是否允许后台定时自动同步（0/1） */
     public static final String FIELD_AUTO_SYNC_ENABLED = "auto_sync_enabled";
     /** 配置是否启用（0/1） */

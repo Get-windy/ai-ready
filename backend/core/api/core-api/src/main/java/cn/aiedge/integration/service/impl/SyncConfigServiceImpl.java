@@ -274,6 +274,8 @@ public class SyncConfigServiceImpl implements SyncConfigService {
         if (config.getDisplayName() != null) existing.setDisplayName(config.getDisplayName());
         if (config.getSyncMode() != null) existing.setSyncMode(config.getSyncMode());
         if (config.getSyncCron() != null) existing.setSyncCron(config.getSyncCron());
+        // 分时段间隔：允许显式传空串关闭（回退 cron），所以判 null 不判空
+        if (config.getSyncWindows() != null) existing.setSyncWindows(config.getSyncWindows());
         if (config.getHeartbeatInterval() != null) existing.setHeartbeatInterval(config.getHeartbeatInterval());
         if (config.getBillTypes() != null) existing.setBillTypes(config.getBillTypes());
         // 字段映射方案（default = 平台通用）；前端「同步配置」里选的那个
@@ -1644,6 +1646,7 @@ public class SyncConfigServiceImpl implements SyncConfigService {
     private static final List<String> AUDITED_FIELDS = List.of(
             SyncConfigAudit.FIELD_PHASE,
             SyncConfigAudit.FIELD_SYNC_CRON,
+            SyncConfigAudit.FIELD_SYNC_WINDOWS,
             SyncConfigAudit.FIELD_AUTO_SYNC_ENABLED,
             SyncConfigAudit.FIELD_STATUS,
             SyncConfigAudit.FIELD_BILL_TYPES);
@@ -1653,6 +1656,7 @@ public class SyncConfigServiceImpl implements SyncConfigService {
         Map<String, String> map = new LinkedHashMap<>();
         map.put(SyncConfigAudit.FIELD_PHASE, c.getPhase());
         map.put(SyncConfigAudit.FIELD_SYNC_CRON, c.getSyncCron());
+        map.put(SyncConfigAudit.FIELD_SYNC_WINDOWS, c.getSyncWindows());
         map.put(SyncConfigAudit.FIELD_AUTO_SYNC_ENABLED, str(c.getAutoSyncEnabled()));
         map.put(SyncConfigAudit.FIELD_STATUS, str(c.getStatus()));
         map.put(SyncConfigAudit.FIELD_BILL_TYPES, c.getBillTypes());
