@@ -899,6 +899,31 @@ STATUS_SEMANTIC_BY_TABLE: Dict[str, Dict[str, Union[int, str]]] = {
 }
 
 
+def source_status_semantic(record: Dict[str, Any]) -> Optional[str]:
+    """取源端状态语义（draft/in_review/posted/void）；认不出返回 None。"""
+    name = record.get("statusname") or record.get("billstatusname")
+    if name:
+        semantic = QL361_STATUS_NAME_SEMANTIC.get(str(name).strip())
+        if semantic:
+            return semantic
+    raw = record.get("status")
+    try:
+        return QL361_STATUS_SEMANTIC.get(int(raw))
+    except (TypeError, ValueError):
+        return None
+
+
+def is_final_source_status(record: Dict[str, Any]) -> bool:
+    """
+    是否为**终态**（已记账/交易完成/已出库/已取消/已作废…）。
+
+    业务口径（2026-12-06 用户确认）：完结单不会改，除非红冲。
+    红冲会改变状态的 statusname/ifred 等列表字段 ⇒ 指纹变化，仍会重新拉详情。
+    认不出状态的一律返回 False（保守：每次都拉详情）。
+    """
+    return source_status_semantic(record) in ("posted", "void")
+
+
 def translate_status(table: str, record: Dict[str, Any]) -> None:
     """
     就地翻译单据状态：把 ql361 的 `status` 换成目标业务表的 `status`。

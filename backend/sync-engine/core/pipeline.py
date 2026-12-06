@@ -622,6 +622,32 @@ class SyncPipeline:
                     has_more = False
                     continue
 
+                # ── 完结单详情跳过（用户口径 2026-12-06：完结单不会改，除非红冲）──
+                # 终态单据 + 上次详情已成功 + 列表行指纹未变 ⇒ 详情没变，
+                # 本轮不拉详情、也不重复写业务表；红冲会改变列表字段/状态 ⇒ 指纹变 ⇒ 仍会拉。
+                # 仅在**增量**同步启用；手动全量/强制重跑不跳过。
+                skipped_detail_ids: set[str] = set()
+                if incremental and not self.force:
+                    try:
+                        skipped_detail_ids = await self.target.get_detail_skip_ids(
+                            tenant_id=self.tenant_id,
+                            source_name=self.source.name,
+                            bill_type=bill_type,
+                            records=records,
+                        )
+                    except Exception as e:  # noqa: BLE001 - 优化失败不能挡住同步
+                        logger.debug("完结单详情跳过判定失败（不影响同步）: {}", str(e)[:160])
+
+                need_detail_records = [
+                    r for r in records
+                    if self.target._extract_source_id(r) not in skipped_detail_ids
+                ]
+                if skipped_detail_ids:
+                    logger.info(
+                        "完结单详情跳过 [{}]: 本页 {} 条，按指纹跳过 {} 条详情",
+                        bill_type, len(records), len(records) - len(need_detail_records),
+                    )
+
                 # 原始数据落 sync_records（按 tenant_id 隔离，幂等）
                 success, failed, errors = await self.target.upsert_records(
                     tenant_id=self.tenant_id,
@@ -635,12 +661,12 @@ class SyncPipeline:
                 # 写业务表（主表 + 明细表），tenant_id 由管道透传。
                 # 明细必须来自详情接口：列表接口只返回单据头（无商品行），
                 # 拿它当明细会写出「商品/数量/单价全空、整单金额错位进折扣列」的脏数据。
-                detail_map = await self._fetch_details(bill_type, records)
+                detail_map = await self._fetch_details(bill_type, need_detail_records)
 
                 biz_ok, biz_fail, biz_errors = await self.target.import_to_business_tables(
                     tenant_id=self.tenant_id,
                     bill_type=bill_type,
-                    records=records,
+                    records=need_detail_records,
                     source_name=self.source.name,
                     details=detail_map,
                     # 映射是**数据驱动**的：按 (平台, 单据类型, 方案) 从 sync_field_mapping 表读，
@@ -652,6 +678,24 @@ class SyncPipeline:
                 result.biz_failed += biz_fail
                 if biz_errors:
                     result.error_messages.extend(f"[业务表] {e}" for e in biz_errors[:5])
+
+                # 详情+业务表都成功，才把“已同步详情”标记落地；失败的下轮会重拉。
+                if need_detail_records and biz_fail == 0:
+                    try:
+                        # 只有**详情确实拉到了**的单才标记；详情失败的不能标记，
+                        # 否则下轮会被误判成“已同步”而永远不再拉详情。
+                        synced_ids = [
+                            self.target._extract_source_id(r) for r in need_detail_records
+                        ]
+                        synced_ids = [i for i in synced_ids if i and i in detail_map]
+                        await self.target.mark_detail_synced(
+                            tenant_id=self.tenant_id,
+                            source_name=self.source.name,
+                            bill_type=bill_type,
+                            source_ids=synced_ids,
+                        )
+                    except Exception as e:  # noqa: BLE001 - 标记失败只影响下轮是否重拉
+                        logger.debug("详情已同步标记写入失败（不影响同步）: {}", str(e)[:160])
 
                 result.success_count += success
                 result.failed_count += failed

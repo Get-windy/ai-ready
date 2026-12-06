@@ -15,10 +15,11 @@ AiReady 目标适配器
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from datetime import date, datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from loguru import logger
 from sqlalchemy import select, text, update
@@ -150,10 +151,10 @@ class AiReadyTargetAdapter(TargetAdapter):
                         text("""
                             INSERT INTO sync_records
                                 (tenant_id, config_id, source_name, source_id, bill_type, sync_id,
-                                 data, mapped_status, created_at, updated_at)
+                                 data, mapped_status, list_fingerprint, created_at, updated_at)
                             VALUES
                                 (:tenant_id, :config_id, :source_name, :source_id, :bill_type, :sync_id,
-                                 :data, :mapped_status, NOW(), NOW())
+                                 :data, :mapped_status, :list_fingerprint, NOW(), NOW())
                             ON CONFLICT (tenant_id, source_name, source_id)
                             DO UPDATE SET
                                 data = EXCLUDED.data,
@@ -161,6 +162,7 @@ class AiReadyTargetAdapter(TargetAdapter):
                                 bill_type = EXCLUDED.bill_type,
                                 config_id = EXCLUDED.config_id,
                                 sync_id = EXCLUDED.sync_id,
+                                list_fingerprint = EXCLUDED.list_fingerprint,
                                 updated_at = NOW()
                         """),
                         {
@@ -176,6 +178,7 @@ class AiReadyTargetAdapter(TargetAdapter):
                             # 为什么掩：台账是全库备份/运维也能看的地方，明文口令等于交出源账号。
                             "data": json.dumps(self._to_json(_masked_for_storage(record)), ensure_ascii=False),
                             "mapped_status": mapped_status,
+                            "list_fingerprint": _list_fingerprint(record),
                         },
                     )
                     success += 1
@@ -1580,6 +1583,86 @@ class AiReadyTargetAdapter(TargetAdapter):
 
     # ── 辅助方法 ──
 
+    async def get_detail_skip_ids(
+        self,
+        *,
+        tenant_id: int,
+        source_name: str,
+        bill_type: str,
+        records: List[Dict[str, Any]],
+    ) -> Set[str]:
+        """
+        返回可以跳过详情请求的 source_id：
+        · 该单是**终态**（已记账/完成/取消/作废；红冲会改变列表字段 ⇒ 指纹变）
+        · 上次详情已成功写入业务表（detail_synced_at 非空）
+        · 列表行指纹与上次一致（源端没有改动）
+        认不出状态或从未成功拉过详情的，一律不跳过。
+        """
+        from adapters.mapping.ql361_mapping import is_final_source_status
+
+        candidates: Dict[str, str] = {}
+        for record in records:
+            sid = self._extract_source_id(record)
+            if not sid or not is_final_source_status(record):
+                continue
+            candidates[sid] = _list_fingerprint(record)
+        if not candidates:
+            return set()
+
+        async with self._get_session() as session:
+            rows = (await session.execute(
+                text("""
+                    SELECT source_id, list_fingerprint, detail_synced_at
+                      FROM sync_records
+                     WHERE tenant_id = :tenant_id
+                       AND source_name = :source_name
+                       AND bill_type = :bill_type
+                       AND source_id = ANY(:ids)
+                """),
+                {
+                    "tenant_id": tenant_id,
+                    "source_name": source_name,
+                    "bill_type": bill_type,
+                    "ids": list(candidates.keys()),
+                },
+            )).mappings().all()
+        return {
+            str(row["source_id"])
+            for row in rows
+            if row["detail_synced_at"] is not None
+            and row["list_fingerprint"] == candidates.get(str(row["source_id"]))
+        }
+
+    async def mark_detail_synced(
+        self,
+        *,
+        tenant_id: int,
+        source_name: str,
+        bill_type: str,
+        source_ids: List[str],
+    ) -> None:
+        """详情拉取并写业务表成功后，记录“这张单的详情已同步到什么时候”。"""
+        if not source_ids:
+            return
+        async with self._get_session() as session:
+            await session.execute(
+                text("""
+                    UPDATE sync_records
+                       SET detail_synced_at = NOW()
+                     WHERE tenant_id = :tenant_id
+                       AND source_name = :source_name
+                       AND bill_type = :bill_type
+                       AND source_id = ANY(:ids)
+                """),
+                {
+                    "tenant_id": tenant_id,
+                    "source_name": source_name,
+                    "bill_type": bill_type,
+                    "ids": source_ids,
+                },
+            )
+            await session.commit()
+
     @staticmethod
     def _extract_source_id(record: Dict[str, Any]) -> Optional[str]:
         """从记录中提取源系统 ID"""
@@ -1600,6 +1683,12 @@ class AiReadyTargetAdapter(TargetAdapter):
 
 
 # ==================== 模块级辅助 ====================
+
+def _list_fingerprint(record: Dict[str, Any]) -> str:
+    """列表行内容指纹：用于判断完结单在源端有没有变化。"""
+    raw = json.dumps(record, sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
 
 def _masked_for_storage(record: Dict[str, Any]) -> Dict[str, Any]:
     """
