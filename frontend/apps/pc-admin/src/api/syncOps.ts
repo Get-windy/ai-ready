@@ -264,6 +264,110 @@ export interface SoftDeleteResult {
   [key: string]: any
 }
 
+// ────────────────────────── 资料（主数据）删除对账 / 按编码软删 ──────────────────────────
+
+/**
+ * 资料类型（与引擎 {@code core/master_sync.MASTER_ORDER} 的 kind 同名）。
+ *
+ * 只暴露**档案类**资料：库存现存量 / 往来余额 这类「绝对量覆盖」项不在列表里 ——
+ * 它们不是档案，「按编码软删」对它们没有意义。
+ */
+export interface MasterKindOption {
+  value: string
+  label: string
+}
+
+export const MASTER_KIND_OPTIONS: MasterKindOption[] = [
+  { value: 'goods', label: '商品' },
+  { value: 'customer', label: '客户' },
+  { value: 'supplier', label: '供应商' },
+  { value: 'logistics', label: '物流公司' },
+  { value: 'store', label: '仓库' },
+  { value: 'brand', label: '品牌' },
+  { value: 'unit', label: '计量单位' },
+  { value: 'region', label: '客户区域' },
+  { value: 'tag', label: '商品标签' },
+]
+
+/** kind → 中文名（后端万一回了清单外的 kind，也尽量说人话） */
+export function masterKindLabel(kind?: string): string {
+  if (!kind) return '-'
+  const hit = MASTER_KIND_OPTIONS.find(o => o.value === kind)
+  return hit ? hit.label : kind
+}
+
+/** 资料删除对账请求体（{@code POST /v1/sync-config/master-deletion/scan}） */
+export interface MasterScanPayload {
+  configId: number | string
+  /** 只对账这些资料类型；空/不传 = 引擎按自己的默认清单 */
+  kinds?: string[]
+}
+
+/** 引擎对账的**单类**结果 */
+export interface MasterScanBucket {
+  kind?: string
+  kindName?: string
+  /** 源端这一趟看到的编码数 */
+  sourceCount?: number
+  /** 本地这一类档案的行数 */
+  localCount?: number
+  /** 本地有、源端没看到（疑似已删）的编码数 */
+  missingCount?: number
+  /** 缺失编码样例（引擎字段是**单数** missingSample，数组） */
+  missingSample?: Array<string | Record<string, any>>
+  /** true = 这一类没翻完，missing 数不能当删除依据 */
+  truncated?: boolean
+  error?: string | null
+  [key: string]: any
+}
+
+/** 资料删除对账结果 */
+export interface MasterScanResult {
+  success?: boolean
+  message?: string
+  /** 按资料类型分组的结果 */
+  results?: MasterScanBucket[]
+  /** 兼容：部分实现把明细放 details */
+  details?: MasterScanBucket[]
+  [key: string]: any
+}
+
+/** 资料软删确认词：与单据软删的 SOFT_DELETE **刻意不同**，后端只认这个 */
+export const MASTER_SOFT_DELETE_CONFIRM_WORD = 'MASTER_SOFT_DELETE'
+
+/** 资料软删请求体（{@code POST /v1/sync-config/master-deletion/soft-delete}） */
+export interface MasterSoftDeletePayload {
+  configId: number | string
+  kind: string
+  /** 只处理这些编码；空数组 = 什么都不做（不是「整个类型」） */
+  codes: string[]
+  actor?: string
+  /** 默认 true：只统计匹配/影响行数 */
+  dryRun?: boolean
+  /** 真实执行必须等于 MASTER_SOFT_DELETE */
+  confirm?: string
+}
+
+/** 资料软删结果 */
+export interface MasterSoftDeleteResult {
+  success?: boolean
+  message?: string
+  /** 后端在校验不通过时补的说明（如「按试跑处理」） */
+  notice?: string
+  auditId?: string
+  kind?: string
+  dryRun?: boolean
+  /** 提交的编码数 */
+  requested?: number
+  /** 本地匹配到的档案数 */
+  matched?: number
+  /** 实际（或将要）软删的行数 */
+  affected?: number
+  /** 被丢弃/未匹配的编码数 */
+  dropped?: number
+  [key: string]: any
+}
+
 // ────────────────────────── 配置保存前校验 ──────────────────────────
 
 /**
@@ -463,6 +567,28 @@ export const syncOpsApi = {
    */
   softDelete(payload: SoftDeletePayload): Promise<SoftDeleteResult> {
     return request.post(`${BASE}/deletion/soft-delete`, payload)
+  },
+
+  /**
+   * **资料（主数据）删除对账**（{@code POST /master-deletion/scan}）。
+   *
+   * <p>与单据对账平行：单据按单号求差集，资料按**编码**（商品编码 / 客户编码 / 仓库编码…）求差集。
+   * 只报告「源端这一趟没看到」的编码，**不会删任何数据**。慢接口（引擎要逐类翻源端档案），
+   * 调用方必须按「可能等很久」处理 loading。</p>
+   */
+  scanMasterDeletion(payload: MasterScanPayload): Promise<MasterScanResult> {
+    return request.post(`${BASE}/master-deletion/scan`, payload)
+  },
+
+  /**
+   * **按编码软删资料**（{@code POST /master-deletion/soft-delete}）。
+   *
+   * <p>只按 `codes` 里列出来的编码处理，**不会**删除整个类型；`dryRun=true`（默认）只回
+   * 匹配/影响行数，不写库；真实执行必须带 `confirm='MASTER_SOFT_DELETE'`（与单据软删的
+   * `SOFT_DELETE` 不同，串用不会生效）。</p>
+   */
+  softDeleteMaster(payload: MasterSoftDeletePayload): Promise<MasterSoftDeleteResult> {
+    return request.post(`${BASE}/master-deletion/soft-delete`, payload)
   },
 
   /**

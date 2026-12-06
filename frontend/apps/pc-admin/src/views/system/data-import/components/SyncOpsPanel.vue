@@ -651,6 +651,360 @@
       </a-form>
     </a-modal>
 
+    <!-- ══════════════════ ④-B 资料删除对账（档案按编码） ══════════════════ -->
+    <section class="ops-section">
+      <div class="section-head">
+        <div class="section-heading">
+          <h4>资料删除对账</h4>
+          <span class="section-desc">
+            商品 / 客户 / 供应商 / 仓库等档案在源端被删后，拉取式同步发现不了 —— 本地照旧拿它算库存与往来。
+            这里把源端档案编码与本地逐个比对，<b>只报告不删</b>
+          </span>
+        </div>
+      </div>
+
+      <a-alert
+        type="warning"
+        show-icon
+        class="section-alert"
+        message="只告警，不删数据"
+        description="对账结果仅用于人工判断：源端「看不见」的原因不止删除（权限收窄、分页被截断、报表口径变化）。要清理必须用下面的「软删除」逐个编码确认。"
+      />
+
+      <div class="filter-bar">
+        <span class="filter-label">同步配置</span>
+        <a-select
+          v-model:value="masterForm.configId"
+          size="small"
+          style="width: 200px"
+          show-search
+          option-filter-prop="label"
+          placeholder="选择要核对的配置"
+          :options="configOptions"
+          @change="onMasterConfigChange"
+        />
+        <span class="filter-label">资料类型</span>
+        <a-select
+          v-model:value="masterForm.kinds"
+          size="small"
+          mode="multiple"
+          style="min-width: 240px; max-width: 420px"
+          placeholder="不选 = 全部（按引擎清单）"
+          :options="MASTER_KIND_OPTIONS"
+          allow-clear
+        />
+        <a-button
+          type="primary"
+          size="small"
+          :loading="masterScanLoading"
+          :disabled="!masterForm.configId"
+          @click="runMasterScan()"
+        >
+          运行对账（只读）
+        </a-button>
+      </div>
+      <div class="form-tip">
+        资料对账要逐类翻源端档案，比单据对账更慢（可能几十秒到几分钟），期间请勿关闭页面。
+        某一类若显示「窗口被截断」，说明这一趟没翻完，缺失数不能当删除依据。
+      </div>
+
+      <a-spin :spinning="masterScanLoading">
+        <div
+          v-if="masterScanResult"
+          class="result-card"
+        >
+          <a-row :gutter="12">
+            <a-col :span="8">
+              <div class="metric-card">
+                <div class="metric-label">
+                  源端编码数（合计）
+                </div>
+                <div class="metric-value">
+                  {{ formatNumber(masterScanTotals.source) }}
+                </div>
+              </div>
+            </a-col>
+            <a-col :span="8">
+              <div class="metric-card">
+                <div class="metric-label">
+                  本地档案数（合计）
+                </div>
+                <div class="metric-value">
+                  {{ formatNumber(masterScanTotals.local) }}
+                </div>
+              </div>
+            </a-col>
+            <a-col :span="8">
+              <div class="metric-card">
+                <div class="metric-label">
+                  缺失（源端没看到）
+                </div>
+                <div class="metric-value">
+                  <a-tag :color="masterScanTotals.missing > 0 ? 'orange' : 'green'">
+                    {{ formatNumber(masterScanTotals.missing) }}
+                  </a-tag>
+                </div>
+              </div>
+            </a-col>
+          </a-row>
+
+          <div class="result-block">
+            <div class="result-title">
+              按资料类型（缺失 = 源端这一趟没看到，仅供参考，不代表一定被删）
+            </div>
+            <a-empty
+              v-if="masterScanBuckets.length === 0"
+              :image="simpleImage"
+              description="没有取到对账结果"
+            />
+            <ArVxeTable
+              v-else
+              :columns="masterScanColumns"
+              :data-source="masterScanBuckets"
+              :pagination="false"
+              size="small"
+              row-key="__rowKey"
+              :scroll="{ x: 900 }"
+            >
+              <template #bodyCell="{ column, record }">
+                <template v-if="column.key === 'kind'">
+                  {{ masterKindLabel(record.kind) }}
+                  <span
+                    v-if="record.kindName && record.kindName !== record.kind"
+                    class="text-muted"
+                  >（{{ record.kindName }}）</span>
+                </template>
+                <template v-else-if="column.key === 'sourceCount'">
+                  {{ formatNumber(record.sourceCount) }}
+                </template>
+                <template v-else-if="column.key === 'localCount'">
+                  {{ formatNumber(record.localCount) }}
+                </template>
+                <template v-else-if="column.key === 'missingCount'">
+                  <a-tag :color="Number(record.missingCount) > 0 ? 'orange' : 'green'">
+                    {{ formatNumber(record.missingCount) }}
+                  </a-tag>
+                </template>
+                <template v-else-if="column.key === 'missingSample'">
+                  <span
+                    v-if="masterSampleOf(record).length"
+                    class="mono sample-text"
+                    :title="masterSampleOf(record).join('、')"
+                  >
+                    {{ masterSampleOf(record).slice(0, 8).join('、') }}
+                    <span v-if="masterSampleOf(record).length > 8">…</span>
+                  </span>
+                  <span
+                    v-else
+                    class="text-muted"
+                  >-</span>
+                </template>
+                <template v-else-if="column.key === 'truncated'">
+                  <a-tag
+                    v-if="isTruncated(record)"
+                    color="orange"
+                  >
+                    窗口被截断，不可当删除依据
+                  </a-tag>
+                  <a-tag
+                    v-else-if="record.error"
+                    color="red"
+                    :title="String(record.error)"
+                  >
+                    查询失败
+                  </a-tag>
+                  <span
+                    v-else
+                    class="text-muted"
+                  >完整</span>
+                </template>
+                <template v-else-if="column.key === 'action'">
+                  <a-button
+                    type="link"
+                    size="small"
+                    :disabled="!masterSampleOf(record).length"
+                    @click="openMasterSoftDelete(record)"
+                  >
+                    软删除这些编码
+                  </a-button>
+                </template>
+              </template>
+            </ArVxeTable>
+          </div>
+
+          <div
+            v-if="masterScanResult.message"
+            class="result-message"
+          >
+            {{ masterScanResult.message }}
+          </div>
+        </div>
+        <a-empty
+          v-else-if="!masterScanLoading"
+          :image="simpleImage"
+          description="还没有运行过资料对账"
+        />
+      </a-spin>
+    </section>
+
+    <!-- ══════════════════ ④-C 资料按编码软删除 ══════════════════ -->
+    <a-modal
+      v-model:open="masterSoftDeleteOpen"
+      title="资料按编码软删除"
+      width="680px"
+      :mask-closable="false"
+      :confirm-loading="masterSoftDeleteLoading"
+      :ok-text="masterSoftForm.dryRun ? '预演影响范围' : '确认软删除'"
+      :ok-button-props="{ danger: !masterSoftForm.dryRun, disabled: !masterSoftCanSubmit }"
+      cancel-text="取消"
+      @ok="runMasterSoftDelete"
+      @cancel="masterSoftDeleteOpen = false"
+    >
+      <a-alert
+        type="warning"
+        show-icon
+        class="section-alert"
+        message="只按你列出的编码软删，不会删除整个类型"
+        description="文本框里没有的编码一条都不会动；本操作只做软删（标记删除），不做物理删除。"
+      />
+
+      <a-form layout="vertical">
+        <a-row :gutter="12">
+          <a-col :span="12">
+            <a-form-item label="同步配置">
+              <a-input
+                :value="masterSoftForm.configId === undefined ? '-' : configLabel(masterSoftForm.configId)"
+                readonly
+              />
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="资料类型">
+              <a-select
+                v-model:value="masterSoftForm.kind"
+                :options="MASTER_KIND_OPTIONS"
+                placeholder="选择资料类型"
+                style="width: 100%"
+                @change="masterSoftCount = undefined"
+              />
+            </a-form-item>
+          </a-col>
+        </a-row>
+
+        <a-form-item>
+          <template #label>
+            <span>编码（一行一个）</span>
+            <span class="label-extra">已识别 {{ masterSoftCodes.length }} 个去重编码</span>
+          </template>
+          <a-textarea
+            v-model:value="masterSoftForm.text"
+            :rows="8"
+            class="mono"
+            placeholder="逐行粘贴编码，例如：&#10;SKU0001&#10;SKU0002"
+          />
+          <div class="form-tip">
+            空行、重复行会被自动忽略。编码可以是字母 + 数字（如 SKU 编码），只处理你列出来的这些。
+          </div>
+        </a-form-item>
+
+        <a-form-item>
+          <a-checkbox
+            :checked="masterSoftForm.dryRun"
+            @change="onMasterDryRunChange"
+          >
+            预演（dry-run）：只统计匹配 / 影响行数，不写库
+          </a-checkbox>
+        </a-form-item>
+
+        <a-form-item
+          v-if="masterSoftForm.dryRun"
+          label="影响行数"
+        >
+          <a-space :size="8">
+            <a-tag
+              v-if="masterSoftCount !== undefined"
+              color="blue"
+              class="mono"
+            >
+              匹配 {{ formatNumber(masterSoftMatched) }} 条，将影响 {{ formatNumber(masterSoftCount) }} 行
+            </a-tag>
+            <span
+              v-else
+              class="text-muted"
+            >尚未预演：先点「预演影响范围」</span>
+          </a-space>
+        </a-form-item>
+
+        <a-form-item
+          v-else
+          label="上一次预演的影响行数"
+        >
+          <a-tag
+            v-if="masterSoftCount !== undefined"
+            color="orange"
+            class="mono"
+          >
+            匹配 {{ formatNumber(masterSoftMatched) }} 条，即将影响 {{ formatNumber(masterSoftCount) }} 行
+          </a-tag>
+          <span
+            v-else
+            class="text-muted"
+          >没有预演记录，建议先关闭本勾选做一次 dry-run</span>
+        </a-form-item>
+
+        <a-form-item>
+          <template #label>
+            <span>确认词（真实执行必填）</span>
+          </template>
+          <a-input
+            v-model:value="masterSoftForm.confirm"
+            class="mono"
+            :placeholder="masterSoftForm.dryRun ? 'dry-run 不需要填写' : `输入 ${MASTER_SOFT_DELETE_WORD} 才能执行`"
+            :disabled="masterSoftForm.dryRun"
+            autocomplete="off"
+          />
+          <div class="form-tip">
+            真实执行时点「确认软删除」还会再弹一次二次确认。
+          </div>
+        </a-form-item>
+
+        <a-alert
+          v-if="masterSoftResult"
+          :type="masterSoftForm.dryRun ? 'info' : 'success'"
+          show-icon
+          :message="masterSoftResultTitle"
+        >
+          <template #description>
+            <div class="soft-delete-summary">
+              <div>
+                提交编码 {{ formatNumber(masterSoftResult.requested ?? masterSoftCodes.length) }} 个，
+                匹配 {{ formatNumber(masterSoftMatched) }} 条，
+                {{ masterSoftForm.dryRun ? '将影响' : '已处理' }} {{ formatNumber(masterSoftResultCount) }} 行
+              </div>
+              <div
+                v-if="Number(masterSoftResult.dropped) > 0"
+                class="soft-delete-notfound"
+              >
+                另有 {{ formatNumber(masterSoftResult.dropped) }} 个编码在本地没有匹配到（可能拼错、已删或不属于该类型）
+              </div>
+              <div
+                v-if="masterSoftResult.auditId"
+                class="text-muted"
+              >
+                审计号：<span class="mono">{{ masterSoftResult.auditId }}</span>
+              </div>
+              <div
+                v-if="masterSoftResult.notice || masterSoftResult.message"
+                class="text-muted"
+              >
+                {{ masterSoftResult.notice || masterSoftResult.message }}
+              </div>
+            </div>
+          </template>
+        </a-alert>
+      </a-form>
+    </a-modal>
+
     <!-- ══════════════════ ⑤ 本地回填 ══════════════════ -->
     <section class="ops-section">
       <div class="section-head">
@@ -894,12 +1248,18 @@ import { Empty, Modal, message } from 'ant-design-vue'
 import { ReloadOutlined } from '@ant-design/icons-vue'
 import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import {
+  MASTER_KIND_OPTIONS,
+  MASTER_SOFT_DELETE_CONFIRM_WORD,
+  masterKindLabel,
   pickField,
   SOFT_DELETE_CONFIRM_WORD,
   syncOpsApi,
   type ConfigAuditItem,
   type EngineReadiness,
   type MappingAuditItem,
+  type MasterScanBucket,
+  type MasterScanResult,
+  type MasterSoftDeleteResult,
   type ReconcileResult,
   type RepairResult,
   type SchemaDriftItem,
@@ -1688,6 +2048,309 @@ async function runReconcile() {
   }
 }
 
+// ── ④-B 资料（主数据）删除对账 ──
+
+const masterForm = reactive<{
+  configId?: number | string
+  kinds: string[]
+}>({
+  configId: undefined,
+  kinds: [],
+})
+
+const masterScanLoading = ref(false)
+const masterScanResult = ref<MasterScanResult | null>(null)
+
+/** 对账的按类型明细：优先 results[]，其次 details[] */
+const masterScanBuckets = computed<any[]>(() => {
+  const r = masterScanResult.value
+  if (!r) return []
+  const raw = Array.isArray(r.results) ? r.results : Array.isArray(r.details) ? r.details : []
+  return raw.map((b: any, index: number) => ({
+    ...b,
+    __rowKey: `master-${b?.kind ?? index}`,
+  }))
+})
+
+/** 汇总：引擎若不回顶层合计，就按类型累加 */
+const masterScanTotals = computed(() => {
+  const r = masterScanResult.value || {}
+  const buckets = masterScanBuckets.value
+  const sum = (key: 'sourceCount' | 'localCount' | 'missingCount') =>
+    buckets.reduce((acc, b: any) => acc + (Number(b?.[key]) || 0), 0)
+  return {
+    source: Number(pickField(r, ['sourceCount', 'sourceTotal']) ?? sum('sourceCount')) || 0,
+    local: Number(pickField(r, ['localCount', 'localTotal']) ?? sum('localCount')) || 0,
+    missing: Number(pickField(r, ['missingCount', 'totalMissing']) ?? sum('missingCount')) || 0,
+  }
+})
+
+const masterScanColumns = [
+  { title: '资料类型', key: 'kind', width: 150 },
+  { title: '源端编码数', key: 'sourceCount', width: 110, align: 'right' as const },
+  { title: '本地档案数', key: 'localCount', width: 110, align: 'right' as const },
+  { title: '缺失', key: 'missingCount', width: 90, align: 'center' as const },
+  { title: '缺失编码样例', key: 'missingSample', width: 240, ellipsis: true },
+  { title: '窗口', key: 'truncated', width: 190 },
+  { title: '操作', key: 'action', width: 150, align: 'center' as const },
+]
+
+/** 这一类是否被截断（后端可能叫 truncated / sourceTruncated） */
+function isTruncated(bucket: MasterScanBucket | null | undefined): boolean {
+  const v: unknown = pickField(bucket, ['truncated', 'sourceTruncated', 'localTruncated'])
+  return v === true || v === 1 || v === '1' || v === 'true'
+}
+
+/**
+ * 取这一类的缺失编码样例（去空、去重、保持顺序）。
+ *
+ * 与单据侧的差别：**资料编码可以是字母 + 数字**（SKU/客户编码），所以这里不剔非数字字符，
+ * 只做 trim + 去重；样例若给的是整条记录，则取其中的编码字段。
+ */
+function normalizeMasterCodes(input: Array<string | number> | string): string[] {
+  const lines = Array.isArray(input) ? input.map(String) : String(input ?? '').split(/\r?\n/)
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const line of lines) {
+    const code = String(line ?? '').trim()
+    if (!code || seen.has(code)) continue
+    seen.add(code)
+    out.push(code)
+  }
+  return out
+}
+
+function masterSampleOf(bucket: MasterScanBucket | null | undefined): string[] {
+  const raw = pickField(bucket, ['missingSample', 'missingSamples', 'samples', 'missingList', 'codes'])
+  const list = Array.isArray(raw) ? raw : []
+  const codes = list.map((item: any) => {
+    if (item === null || item === undefined) return ''
+    if (typeof item === 'object') {
+      const code = pickField(item, ['code', 'sourceCode', 'billNo', 'sourceId', 'no', 'id'])
+      return code === undefined ? '' : String(code)
+    }
+    return String(item)
+  })
+  return normalizeMasterCodes(codes)
+}
+
+/** 换配置时清空上一次结果（结果属于某一条配置，留着会串味） */
+function onMasterConfigChange() {
+  masterScanResult.value = null
+}
+
+async function runMasterScan() {
+  if (!masterForm.configId) {
+    message.warning('请先选择同步配置')
+    return
+  }
+  masterScanLoading.value = true
+  masterScanResult.value = null
+  try {
+    const res = await syncOpsApi.scanMasterDeletion({
+      configId: masterForm.configId,
+      kinds: masterForm.kinds.length ? [...masterForm.kinds] : undefined,
+    })
+    masterScanResult.value = res || {}
+    if (res?.success === false) {
+      // 引擎不可达 / 参数被拒：只显示后端给的一句人话，不渲染堆栈
+      message.error(res?.message || '资料对账未完成')
+      return
+    }
+    const totals = masterScanTotals.value
+    const truncatedKinds = masterScanBuckets.value.filter(b => isTruncated(b)).length
+    if (totals.missing > 0) {
+      message.warning(`对账完成：${totals.missing} 个编码在源端没看到（仅告警，未删除任何数据）`, 6)
+    } else {
+      message.success('对账完成：未发现源端缺失的资料编码')
+    }
+    if (truncatedKinds > 0) {
+      message.warning(`有 ${truncatedKinds} 类的窗口被截断，这些类的缺失数不能当删除依据`, 6)
+    }
+  } catch {
+    // 5xx 的具体原因由 request 层统一提示；这里只说明哪个动作失败
+    message.error('资料对账失败，请稍后重试或先检查引擎就绪状态')
+  } finally {
+    masterScanLoading.value = false
+  }
+}
+
+// ── ④-C 资料按编码软删除 ──
+
+/** 确认词：与单据软删的 SOFT_DELETE **不同**，后端只认这个 */
+const MASTER_SOFT_DELETE_WORD = MASTER_SOFT_DELETE_CONFIRM_WORD
+
+const masterSoftDeleteOpen = ref(false)
+const masterSoftDeleteLoading = ref(false)
+/** 上一次预演/真实执行回填的匹配数与影响行数 */
+const masterSoftMatched = ref<number>(0)
+const masterSoftCount = ref<number | undefined>(undefined)
+const masterSoftResult = ref<MasterSoftDeleteResult | null>(null)
+
+const masterSoftForm = reactive<{
+  configId?: number | string
+  kind?: string
+  text: string
+  /** 默认 dry-run：打开弹窗永远先看影响范围 */
+  dryRun: boolean
+  confirm: string
+}>({
+  configId: undefined,
+  kind: undefined,
+  text: '',
+  dryRun: true,
+  confirm: '',
+})
+
+const masterSoftCodes = computed<string[]>(() => normalizeMasterCodes(masterSoftForm.text))
+
+/** 提交门禁：必须有配置 + 类型 + 至少一个编码；真删必须填对确认词 */
+const masterSoftCanSubmit = computed(() => {
+  if (!masterSoftForm.configId) return false
+  if (!masterSoftForm.kind) return false
+  if (masterSoftCodes.value.length === 0) return false
+  if (!masterSoftForm.dryRun && masterSoftForm.confirm.trim() !== MASTER_SOFT_DELETE_WORD) return false
+  return true
+})
+
+const masterSoftKindLabel = computed(() => masterKindLabel(masterSoftForm.kind))
+
+const masterSoftResultCount = computed(() => {
+  const r = masterSoftResult.value || {}
+  const raw = pickField(r, ['affected', 'affectedRows', 'updated', 'softDeleted', 'matched'])
+  const n = Number(raw)
+  return Number.isFinite(n) ? n : 0
+})
+
+const masterSoftResultTitle = computed(() => (
+  masterSoftForm.dryRun
+    ? `预演完成：匹配 ${formatNumber(masterSoftMatched.value)} 条，将影响 ${formatNumber(masterSoftCount.value ?? 0)} 行（未写库）`
+    : `软删除完成：匹配 ${formatNumber(masterSoftMatched.value)} 条，已处理 ${formatNumber(masterSoftCount.value ?? 0)} 行`
+))
+
+/** 打开资料软删弹窗：每次都以 dry-run + 安全默认值开始 */
+function openMasterSoftDelete(bucket?: MasterScanBucket | null) {
+  masterSoftForm.configId = masterForm.configId
+  masterSoftForm.kind = bucket?.kind || masterForm.kinds[0] || undefined
+  masterSoftForm.text = bucket ? masterSampleOf(bucket).join('\n') : ''
+  masterSoftForm.dryRun = true
+  masterSoftForm.confirm = ''
+  masterSoftMatched.value = 0
+  masterSoftCount.value = undefined
+  masterSoftResult.value = null
+  masterSoftDeleteOpen.value = true
+}
+
+/** 切换 dry-run：清确认词与上一次结果（避免拿旧数字当真删依据） */
+function onMasterDryRunChange(e: any) {
+  const checked = e?.target?.checked ?? !masterSoftForm.dryRun
+  masterSoftForm.dryRun = checked
+  masterSoftForm.confirm = ''
+  masterSoftResult.value = null
+}
+
+/**
+ * 真删前的二次确认。
+ *
+ * 类型、编码个数、预演行数、审计提示都摊在弹框里 —— 点的这一刻必须清楚「动的是哪一类、多少行」。
+ */
+function confirmMasterSoftDelete(): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    Modal.confirm({
+      title: '确认软删除这些资料？',
+      content: `资料类型：${masterSoftKindLabel.value}；编码 ${masterSoftCodes.value.length} 个；`
+        + `预演匹配 ${formatNumber(masterSoftMatched.value)} 条，预计影响 ${formatNumber(masterSoftCount.value ?? 0)} 行。`
+        + '只按列出的编码处理，不会删除整个类型。',
+      okText: '确认软删除',
+      okType: 'danger',
+      cancelText: '取消',
+      onOk: () => resolve(true),
+      onCancel: () => resolve(false),
+    })
+  })
+}
+
+/**
+ * 执行资料软删（两段式）。
+ *
+ * <p>dry-run 只取「匹配/影响行数」；关闭 dry-run 后先校验确认词，再弹二次确认，
+ * 才把 `confirm=MASTER_SOFT_DELETE` 发给后端。</p>
+ */
+async function runMasterSoftDelete() {
+  if (!masterSoftForm.configId) {
+    message.warning('请先选择同步配置')
+    return
+  }
+  if (!masterSoftForm.kind) {
+    message.warning('请先选择资料类型')
+    return
+  }
+  const codes = masterSoftCodes.value
+  if (codes.length === 0) {
+    message.warning('请先粘贴至少一个编码')
+    return
+  }
+  if (!masterSoftForm.dryRun) {
+    if (masterSoftForm.confirm.trim() !== MASTER_SOFT_DELETE_WORD) {
+      message.warning(`请输入确认词 ${MASTER_SOFT_DELETE_WORD} 后再执行`)
+      return
+    }
+    const ok = await confirmMasterSoftDelete()
+    if (!ok) return
+  }
+
+  const dryRun = masterSoftForm.dryRun
+  masterSoftDeleteLoading.value = true
+  try {
+    const res = await syncOpsApi.softDeleteMaster({
+      configId: masterSoftForm.configId,
+      kind: masterSoftForm.kind,
+      codes,
+      dryRun,
+      confirm: dryRun ? undefined : masterSoftForm.confirm.trim(),
+    })
+    if (res?.success === false) {
+      message.error(res?.message || (dryRun ? '资料预演未完成' : '资料软删除未完成'))
+      return
+    }
+    masterSoftResult.value = { ...(res || {}), dryRun }
+    const matched = Number(pickField(res, ['matched']))
+    masterSoftMatched.value = Number.isFinite(matched) ? matched : 0
+    const affected = Number(pickField(res, ['affected', 'affectedRows', 'updated', 'softDeleted']))
+    masterSoftCount.value = Number.isFinite(affected) ? affected : 0
+
+    if (dryRun) {
+      message.info(`预演完成：匹配 ${formatNumber(masterSoftMatched.value)} 条，将影响 ${formatNumber(masterSoftCount.value)} 行（未写库）`)
+    } else {
+      message.success(`资料软删除完成：已处理 ${formatNumber(masterSoftCount.value)} 行`)
+      // 删完静默刷新对账结果（缓存里的缺失清单已过期，留着会误导人再删一次）
+      void refreshMasterScanSilently()
+    }
+    if (Number(res?.dropped) > 0) {
+      message.warning(`有 ${formatNumber(res?.dropped)} 个编码在本地没有匹配到（可能拼错、已删或不属于该类型）`, 6)
+    }
+  } catch {
+    // 不显示堆栈：request 层已统一提示，这里只说明哪个动作失败
+    message.error(dryRun ? '资料预演失败，请稍后重试' : '资料软删除失败，请稍后重试')
+  } finally {
+    masterSoftDeleteLoading.value = false
+  }
+}
+
+/** 静默重跑资料对账（资料软删成功后调用）：失败保留旧结果，不打扰用户 */
+async function refreshMasterScanSilently() {
+  if (!masterForm.configId) return
+  try {
+    const res = await syncOpsApi.scanMasterDeletion({
+      configId: masterForm.configId,
+      kinds: masterForm.kinds.length ? [...masterForm.kinds] : undefined,
+    })
+    if (res) masterScanResult.value = res
+  } catch {
+    // 见函数注释：静默失败
+  }
+}
+
 // ── ⑤ 本地回填 ──
 
 const COLUMN_OPTIONS = [
@@ -2030,4 +2693,7 @@ defineExpose({
 .text-muted { color: var(--text-3); }
 
 .mono { font-family: Consolas, Menlo, monospace; font-size: 12px; }
+
+/* 资料缺失编码样例：长编码列表不撑破列宽 */
+.sample-text { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 </style>

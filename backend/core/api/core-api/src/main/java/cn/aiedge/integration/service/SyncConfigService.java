@@ -222,6 +222,43 @@ public interface SyncConfigService {
      */
     Map<String, Object> softDelete(Map<String, Object> body);
 
+    // ==================== 管理端：资料（主数据）删除对账 / 按编码软删 ====================
+
+    /**
+     * **资料删除对账**（转发引擎 {@code POST /api/sync/master-deletion/scan}，只读）。
+     *
+     * <p>与单据对账（{@link #reconcileDeleted}）平行的另一条通道：单据按「单号」求差集，
+     * 资料按「编码」（商品编码 / 客户编码 / 仓库编码…）求差集。两者都**只报告、绝不删改**
+     * —— 源端「看不见」的原因是多样的（删除 / 权限收窄 / 分页截断），
+     * 因此前端必须先看 {@code truncated}。</p>
+     *
+     * @param configId 同步配置；必须属于当前会话租户（服务层先校验归属再转发）
+     * @param kinds    只对账这些资料类型（{@code goods/customer/supplier/logistics/store/brand/unit/region/tag}）；
+     *                 {@code null}/空 = 引擎按自己的默认清单
+     * @return 引擎回执 {@code {success, results:[{kind, sourceCount, localCount, missingCount,
+     *         missingSample, truncated, error}]}}；配置不属于当前租户、或引擎不可达时
+     *         返回 {@code success=false} + 明确 message（绝不 500）
+     */
+    Map<String, Object> scanMasterDeletion(Long configId, List<String> kinds);
+
+    /**
+     * **资料按编码软删**（转发引擎 {@code POST /api/sync/master-deletion/soft-delete}）。
+     *
+     * <p>语义：<b>只按调用方列出的编码软删，不会删除整个类型</b>。{@code codes} 为空时
+     * 直接回 {@code success=false}，一次请求都不发 —— 空名单在引擎侧等于「什么都不做」，
+     * 但在这里就明确拒绝，避免调用方以为「已经处理了整个类型」。</p>
+     *
+     * <p>两段式：{@code dryRun} 缺省 true，只报匹配/影响行数；真删必须
+     * {@code dryRun=false} <b>且</b> {@code confirm=MASTER_SOFT_DELETE}，否则一律按试跑处理
+     * 并在 {@code notice} 里说明原因。</p>
+     *
+     * @param actor 操作人显示名；空则取当前会话用户
+     * @return 引擎回执 {@code {success, auditId, requested, matched, affected, dryRun, dropped}}；
+     *         配置不属于当前租户、或引擎不可达时 {@code success=false} + 明确 message
+     */
+    Map<String, Object> softDeleteMaster(Long configId, String kind, List<String> codes,
+                                        String actor, Boolean dryRun, String confirm);
+
     /**
      * **配置变更审计**列表（查 {@code sync_config_audit}，按会话租户过滤、分页）。
      *

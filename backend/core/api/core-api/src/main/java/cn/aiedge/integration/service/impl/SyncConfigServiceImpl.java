@@ -1418,6 +1418,171 @@ public class SyncConfigServiceImpl implements SyncConfigService {
         }
     }
 
+    // ==================== 资料（主数据）删除对账 / 按编码软删 ====================
+
+    /** 资料软删要求的确认口令 —— 与单据软删的 {@code SOFT_DELETE} **刻意不同**，避免串用 */
+    private static final String MASTER_SOFT_DELETE_CONFIRM = "MASTER_SOFT_DELETE";
+
+    /**
+     * 允许对账 / 软删的资料类型白名单（与引擎 {@code core/master_sync.MASTER_ORDER} 的 kind 同名）。
+     *
+     * <p>这里**只做「打错的类型名早点报错」**，不承载业务语义：映射（kind → 表）在引擎侧，
+     * 它才是真源。白名单外的 kind 一律拒绝，免得前端传个 {@code products} 换来一份
+     * 「全 0」的结果 —— 那会被误读成「本地一条都不缺」。</p>
+     */
+    private static final java.util.Set<String> MASTER_DELETION_KINDS = java.util.Set.of(
+            "goods", "customer", "supplier", "logistics", "store", "brand", "unit", "region", "tag");
+
+    /**
+     * **资料删除对账**（{@code POST /api/sync/master-deletion/scan}）。
+     *
+     * <p>只读：引擎逐类翻源端档案编码全集、与本地表求差集，报告「缺失」；不删任何行。
+     * 与单据对账同一口径 —— 先归属校验，再热启动引擎，最后转发；引擎不可达时给
+     * {@code success=false} + message，不抛 500。</p>
+     *
+     * <p>{@code kinds} 里认不出的类型会被剔除（不去打扰引擎）；全都不认识时直接拒绝，
+     * 因为「一个都没选对」跑出来的空结果最容易被当成「没问题」。</p>
+     */
+    @Override
+    public Map<String, Object> scanMasterDeletion(Long configId, List<String> kinds) {
+        if (configId == null) {
+            return Map.of("success", false, "message", "configId 不能为空");
+        }
+        if (requireOwnedConfig(configId) == null) {
+            return Map.of("success", false, "results", List.of(),
+                    "message", "同步配置不存在或不属于当前租户");
+        }
+        List<String> cleanKinds = new ArrayList<>();
+        List<String> rejected = new ArrayList<>();
+        if (kinds != null) {
+            for (String raw : kinds) {
+                String kind = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
+                if (kind.isEmpty() || cleanKinds.contains(kind)) {
+                    continue;
+                }
+                if (MASTER_DELETION_KINDS.contains(kind)) {
+                    cleanKinds.add(kind);
+                } else {
+                    rejected.add(kind);
+                }
+            }
+        }
+        if (!rejected.isEmpty() && cleanKinds.isEmpty()) {
+            return Map.of("success", false, "results", List.of(),
+                    "message", "资料类型不支持：" + String.join("、", rejected));
+        }
+        if (!engineLauncher.ensureRunning()) {
+            return Map.of("success", false, "results", List.of(),
+                    "message", "同步引擎不可用（已尝试自动启动但未就绪），无法执行资料删除对账；"
+                            + "请查看 backend/sync-engine/logs/ 下的日志");
+        }
+        if (!rejected.isEmpty()) {
+            log.warn("资料对账忽略未知类型: configId={} rejected={}", configId, rejected);
+        }
+        Map<String, Object> result = engineLauncher.scanMasterDeletion(configId, cleanKinds);
+        // 引擎回执里可能带 success=false（如某类查询失败）：原样透传，只补一句可读原因
+        log.warn("资料删除对账: configId={} kinds={} success={} err={}",
+                configId, cleanKinds, result.get("success"), result.get("message"));
+        return result;
+    }
+
+    /**
+     * **资料按编码软删**（{@code POST /api/sync/master-deletion/soft-delete}）。
+     *
+     * <h3>为什么「空名单」必须拒绝</h3>
+     * <p>这个接口最容易出的误操作是「以为删的是一个类型」—— 而实际语义是
+     * <b>只按列出的编码删</b>。所以 {@code codes} 为空时一次请求都不发，直接回失败；
+     * 前端弹窗的文案也写明「不会删除整个类型」。</p>
+     *
+     * <h3>两段式</h3>
+     * <p>{@code dryRun} 缺省 <b>true</b>：只回匹配/影响行数；真删必须显式
+     * {@code dryRun=false} <b>且</b> {@code confirm=MASTER_SOFT_DELETE}，否则按试跑处理，
+     * 并在 {@code notice} 里说明 —— 宁可「什么都没删」。</p>
+     */
+    @Override
+    public Map<String, Object> softDeleteMaster(Long configId, String kind, List<String> codes,
+                                               String actor, Boolean dryRun, String confirm) {
+        if (configId == null) {
+            return Map.of("success", false, "message", "configId 不能为空");
+        }
+        if (requireOwnedConfig(configId) == null) {
+            return Map.of("success", false, "message", "同步配置不存在或不属于当前租户");
+        }
+        String cleanKind = kind == null ? "" : kind.trim().toLowerCase(Locale.ROOT);
+        if (!MASTER_DELETION_KINDS.contains(cleanKind)) {
+            return Map.of("success", false,
+                    "message", cleanKind.isEmpty() ? "kind 不能为空" : "资料类型不支持：" + kind);
+        }
+        // 编码清洗：去空白、去重、保序；编码可能含字母/横线（如 SKU 编码），**不按数字强转**
+        List<String> cleanCodes = new ArrayList<>();
+        int dropped = 0;
+        if (codes != null) {
+            for (String raw : codes) {
+                String code = raw == null ? "" : raw.trim();
+                if (code.isEmpty()) {
+                    continue;
+                }
+                if (cleanCodes.contains(code)) {
+                    dropped++;
+                    continue;
+                }
+                cleanCodes.add(code);
+            }
+        }
+        if (cleanCodes.isEmpty()) {
+            return Map.of("success", false, "requested", 0, "matched", 0, "affected", 0,
+                    "dryRun", true, "message", "codes 不能为空：本接口只按你列出的编码软删，不会删除整个类型");
+        }
+
+        String confirmText = confirm == null ? "" : confirm.trim().toUpperCase(Locale.ROOT);
+        boolean confirmOk = MASTER_SOFT_DELETE_CONFIRM.equals(confirmText);
+        boolean requestedDryRun = dryRun == null || dryRun;
+        boolean finalDryRun = requestedDryRun || !confirmOk;
+        String notice = null;
+        if (!requestedDryRun && !confirmOk) {
+            notice = "未提供 confirm=" + MASTER_SOFT_DELETE_CONFIRM + "，本次按试跑处理（未删除任何数据）";
+        }
+
+        String actorName = actor == null || actor.isBlank() ? resolveActorName(getCurrentUserId()) : actor.trim();
+
+        if (!engineLauncher.ensureRunning()) {
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("success", false);
+            out.put("dryRun", finalDryRun);
+            out.put("requested", cleanCodes.size());
+            out.put("matched", 0);
+            out.put("affected", 0);
+            out.put("dropped", dropped);
+            out.put("message", "同步引擎不可用（已尝试自动启动但未就绪），无法执行资料软删；"
+                    + "请稍后重试，或查看 backend/sync-engine/logs/ 下的日志");
+            return out;
+        }
+
+        Map<String, Object> result = engineLauncher.softDeleteMaster(configId, cleanKind, cleanCodes,
+                actorName, finalDryRun, confirmOk ? MASTER_SOFT_DELETE_CONFIRM : null);
+        Map<String, Object> out = new LinkedHashMap<>(result);
+        out.putIfAbsent("success", false);
+        out.putIfAbsent("dryRun", finalDryRun);
+        out.putIfAbsent("requested", cleanCodes.size());
+        // 审计号可能是 Long：按字符串下发，避免前端按 number 收被 double 截断
+        Object auditId = out.get("auditId") != null ? out.get("auditId") : out.get("audit_id");
+        if (auditId != null) {
+            out.put("auditId", String.valueOf(auditId));
+            out.remove("audit_id");
+        }
+        // dropped：引擎回报的被丢弃编码数优先；引擎没报时用本地清洗出来的数
+        if (out.get("dropped") == null) {
+            out.put("dropped", dropped);
+        }
+        out.put("kind", cleanKind);
+        if (notice != null) {
+            out.put("notice", notice);
+        }
+        log.warn("资料软删: configId={} kind={} requested={} dryRun={} success={}",
+                configId, cleanKind, cleanCodes.size(), finalDryRun, out.get("success"));
+        return out;
+    }
+
     /** 取第一个非 null 的候选键（兼容驼峰 / 下划线两种写法） */
     private static Object firstNonNull(Map<String, Object> in, String... keys) {
         for (String key : keys) {

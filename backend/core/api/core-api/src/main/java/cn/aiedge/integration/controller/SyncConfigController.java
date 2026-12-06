@@ -544,6 +544,72 @@ public class SyncConfigController {
                 syncConfigService.repairLocal(id, billType, dryRun, allowUnverified, columns)));
     }
 
+    // ==================== 资料（主数据）删除对账 / 按编码软删 ====================
+    // 与上面的「单据删除」一族**并行且互不影响**：单据按 source_ids（单号）软删，
+    // 资料按 kind + codes（商品/客户/仓库等档案编码）软删。两条通道的确认词也不同
+    // （SOFT_DELETE vs MASTER_SOFT_DELETE），串用不会生效 —— 少一个字符就是试跑。
+
+    /**
+     * **资料删除对账**（body {@code {"configId":N,"kinds?":["goods","customer",...]}}）。
+     *
+     * <p>拉取式同步同样看不见**档案**被删：源端把某个商品/客户/仓库删了，本地照旧拿它算库存与往来。
+     * 本接口让引擎逐类翻一遍源端档案编码，与本地表求差集，**只报告、绝不删改** —— 差异必须人工确认
+     * （「看不见」的原因不止删除：权限收窄 / 分页截断 / 报表口径变化）。</p>
+     *
+     * <p>⚠️ 前端必须按「慢接口」处理（引擎要逐类翻完源端档案，后端超时给了 15 分钟），
+     * 并优先展示每类的 {@code truncated}：为 true 表示该类没翻完，missing 数不能当删除依据。</p>
+     *
+     * @param body {@code configId}（必填，先校验租户归属）、{@code kinds}（可选，缺省 = 引擎默认清单）
+     */
+    @PostMapping("/master-deletion/scan")
+    @Operation(summary = "资料删除对账（只报告源端查不到的档案编码，不删改任何数据）")
+    @SaCheckPermission("system:dataimport:list")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> scanMasterDeletion(
+            @RequestBody(required = false) Map<String, Object> body) {
+        Map<String, Object> in = body == null ? Map.of() : body;
+        Long configId = toLong(in, "configId", "config_id");
+        if (configId == null) {
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
+                    "success", false, "results", List.of(), "message", "configId 不能为空")));
+        }
+        List<String> kinds = toTextList(in, "kinds");
+        return ResponseEntity.ok(ApiResponse.success(
+                syncConfigService.scanMasterDeletion(configId, kinds)));
+    }
+
+    /**
+     * **资料按编码软删**（body {@code {"configId":N,"kind":"goods","codes":["...","..."],
+     * "actor?":"...","dryRun?":true,"confirm?":"MASTER_SOFT_DELETE"}}）。
+     *
+     * <p>语义：<b>只按你列出的编码软删，不会删除整个类型</b>。{@code codes} 为空时服务层直接拒绝
+     * （一次请求都不发）—— 空名单在引擎侧等于「什么都不做」，返回成功会让人以为已经清理完。</p>
+     *
+     * <p>两段式：默认 {@code dryRun=true} 只回 {@code matched / affected}；真删必须显式
+     * {@code dryRun=false} <b>且</b> {@code confirm=MASTER_SOFT_DELETE}，否则按试跑处理并在
+     * {@code notice} 里说明 —— 宁可「什么都没删」。</p>
+     */
+    @PostMapping("/master-deletion/soft-delete")
+    @Operation(summary = "资料按编码软删（两段式：默认试跑，带 confirm=MASTER_SOFT_DELETE 才真删）")
+    @SaCheckPermission("system:dataimport:sync")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> softDeleteMaster(
+            @RequestBody(required = false) Map<String, Object> body) {
+        Map<String, Object> in = body == null ? Map.of() : body;
+        Long configId = toLong(in, "configId", "config_id");
+        if (configId == null) {
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
+                    "success", false, "message", "configId 不能为空")));
+        }
+        String kind = toText(in, "kind");
+        List<String> codes = toTextList(in, "codes", "code");
+        String actor = toText(in, "actor");
+        // dryRun 缺省 true：字段缺失时**按试跑**处理，绝不默认真删
+        Object rawDryRun = in.get("dryRun") != null ? in.get("dryRun") : in.get("dry_run");
+        Boolean dryRun = rawDryRun == null ? Boolean.TRUE : toBool(in, "dryRun", "dry_run");
+        String confirm = toText(in, "confirm");
+        return ResponseEntity.ok(ApiResponse.success(
+                syncConfigService.softDeleteMaster(configId, kind, codes, actor, dryRun, confirm)));
+    }
+
     // ==================== 引擎就绪 ====================
 
     /**
@@ -672,9 +738,15 @@ public class SyncConfigController {
         return false;
     }
 
-    /** 取字符串列表（数组或逗号串都接住） */
-    private static List<String> toTextList(Map<String, Object> body, String key) {
-        Object v = body.get(key);
+    /** 取字符串列表（数组或逗号串都接住；多个候选键名按顺序取第一个有值的，兼容驼峰/下划线） */
+    private static List<String> toTextList(Map<String, Object> body, String... keys) {
+        Object v = null;
+        for (String key : keys) {
+            v = body.get(key);
+            if (v != null) {
+                break;
+            }
+        }
         if (v == null) {
             return List.of();
         }

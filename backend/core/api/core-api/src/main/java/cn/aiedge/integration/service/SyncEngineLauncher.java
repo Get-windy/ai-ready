@@ -732,6 +732,123 @@ public class SyncEngineLauncher {
         }
     }
 
+    // ==================== 资料（主数据）删除对账 / 按编码软删 ====================
+    // 与上面「单据删除」一族并存、互不影响：单据走 /deletion/soft-delete（按 source_ids），
+    // 资料走 /master-deletion/*（按 kind + codes）。表名与「kind → 表」映射都在引擎侧
+    // （只有它知道 biz_goods / biz_party 这些），Java 侧只做载荷归一与兜底。
+
+    /**
+     * **资料删除对账**（转发引擎 {@code POST /api/sync/master-deletion/scan}，只读）。
+     *
+     * <p>回答「源端有、本地没有」的资料编码：商品/客户/供应商等档案在对方系统被删，
+     * 拉取式同步发现不了 —— 本地照旧拿它算库存与往来。本接口**只报告、绝不删改**，
+     * 差异必须先人工确认（「看不见」还可能是权限收窄、分页截断）。</p>
+     *
+     * <p>超时按「慢接口」给足（引擎要逐类翻完源端档案 + 查本地），与 reconcileDeleted 同口径。</p>
+     *
+     * @param configId 同步配置（必须由调用方先做租户归属校验）
+     * @param kinds    只对账这些资料类型；{@code null}/空 = 引擎按其默认清单
+     * @return 引擎回执 {@code {success, results:[{kind, sourceCount, localCount, missingCount,
+     *         missingSample, truncated, error}]}}；引擎不可达时 {@code success=false} + message
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> scanMasterDeletion(Long configId, List<String> kinds) {
+        try {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("config_id", configId);
+            if (kinds != null && !kinds.isEmpty()) {
+                body.put("kinds", kinds);
+            }
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(apiUrl + "/api/sync/master-deletion/scan"))
+                    .header("Content-Type", "application/json")
+                    .timeout(Duration.ofMinutes(15))
+                    .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            Map<String, Object> result = objectMapper.readValue(response.body(), Map.class);
+            if (response.statusCode() != 200) {
+                log.warn("资料删除对账返回 HTTP {}: configId={} body={}",
+                        response.statusCode(), configId, response.body());
+                Map<String, Object> out = new LinkedHashMap<>(result);
+                out.putIfAbsent("success", false);
+                out.putIfAbsent("message", "同步引擎返回异常：HTTP " + response.statusCode());
+                return out;
+            }
+            return result;
+        } catch (Exception e) {
+            log.warn("资料删除对账失败: configId={} err={}", configId, e.getMessage());
+            // 不把异常堆栈/内部类名回给前端：只给一句人话 + 引擎地址
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("success", false);
+            out.put("results", List.of());
+            out.put("message", "同步引擎不可达，无法执行资料删除对账（引擎是独立服务，见 backend/sync-engine）");
+            return out;
+        }
+    }
+
+    /**
+     * **资料按编码软删**（转发引擎 {@code POST /api/sync/master-deletion/soft-delete}）。
+     *
+     * <p>语义是「只按你列出的编码软删，不会删除整个类型」—— 调用方必须给出 {@code kind} 与
+     * {@code codes}；{@code codes} 为空时引擎不做任何事（本方法也不发请求）。</p>
+     *
+     * <p>两段式与单据软删一致：{@code dry_run} 由调用方决定（缺省 true），
+     * 真删必须带 {@code confirm=MASTER_SOFT_DELETE}。</p>
+     *
+     * @param actor   操作人显示名（审计留快照）
+     * @param dryRun  true = 只统计匹配/影响行数
+     * @param confirm 真删确认词（dry_run=false 时必须为 {@code MASTER_SOFT_DELETE}）
+     * @return 引擎回执 {@code {success, auditId, requested, matched, affected, dryRun, dropped}}
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> softDeleteMaster(Long configId, String kind, List<String> codes,
+                                                String actor, boolean dryRun, String confirm) {
+        try {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("config_id", configId);
+            body.put("kind", kind);
+            body.put("codes", codes);
+            if (actor != null && !actor.isBlank()) {
+                body.put("actor", actor);
+            }
+            body.put("dry_run", dryRun);
+            if (confirm != null && !confirm.isBlank()) {
+                body.put("confirm", confirm);
+            }
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(apiUrl + "/api/sync/master-deletion/soft-delete"))
+                    .header("Content-Type", "application/json")
+                    // 软删是按编码逐条标记，最多几百条，正常秒级；给 10 分钟防脏数据拖住
+                    .timeout(Duration.ofMinutes(10))
+                    .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            Map<String, Object> result = objectMapper.readValue(response.body(), Map.class);
+            if (response.statusCode() != 200) {
+                log.warn("资料软删返回 HTTP {}: configId={} kind={} body={}",
+                        response.statusCode(), configId, kind, response.body());
+                Map<String, Object> out = new LinkedHashMap<>(result);
+                out.putIfAbsent("success", false);
+                out.putIfAbsent("message", "同步引擎返回异常：HTTP " + response.statusCode());
+                return out;
+            }
+            log.warn("资料软删请求: configId={} kind={} codes={} dryRun={}", configId, kind, codes.size(), dryRun);
+            return result;
+        } catch (Exception e) {
+            log.error("资料软删失败（同步引擎不可达 / 返回异常）: configId={} kind={} err={}",
+                    configId, kind, e.getMessage());
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("success", false);
+            out.put("dryRun", dryRun);
+            out.put("requested", codes == null ? 0 : codes.size());
+            out.put("matched", 0);
+            out.put("affected", 0);
+            out.put("message", "同步引擎不可达，无法执行资料软删（引擎是独立服务，见 backend/sync-engine）");
+            return out;
+        }
+    }
+
     /** 引擎健康检查（2 秒超时，够短，不会拖累请求） */
     public boolean isHealthy() {
         try {
