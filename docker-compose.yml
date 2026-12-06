@@ -296,6 +296,7 @@ services:
     volumes:
       - ./deploy/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./deploy/observability/alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
+      - ./deploy/observability/sync-alerts.yml:/etc/prometheus/sync-alerts.yml:ro
       - prometheus-data:/prometheus
     ports:
       # 只绑回环：监控面板不应直接暴露到公网（远程查看请走 SSH 隧道或加一层带鉴权的反代）

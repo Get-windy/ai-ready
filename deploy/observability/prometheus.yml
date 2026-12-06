@@ -11,6 +11,8 @@ global:
 
 rule_files:
   - /etc/prometheus/alert-rules.yml
+  # 外链同步告警（死信积压/作业卡住/水位停滞/引擎或库不可用）
+  - /etc/prometheus/sync-alerts.yml
 
 alerting:
   alertmanagers:
@@ -23,6 +25,12 @@ scrape_configs:
     static_configs:
       # 容器内网络：backend 服务监听 5655
       - targets: ['backend:5655']
+
+  # 同步引擎：/metrics 暴露运行数、死信、最老 running、各类型最后成功距今
+  - job_name: 'sync-engine'
+    metrics_path: '/metrics'
+    static_configs:
+      - targets: ['sync-engine:9800']
 
   - job_name: 'prometheus'
     static_configs:
