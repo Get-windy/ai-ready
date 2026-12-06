@@ -213,4 +213,39 @@ public final class MappingDtos {
         /** 涉及的方案（含平台通用方案） */
         private List<ProfileVO> profiles = new ArrayList<>();
     }
+
+    // ══════════════════════════ 发布影响估算（profile impact） ══════════════════════════
+
+    /**
+     * 某个映射方案**已发布内容**覆盖到的存量数据量（发布前的影响估算）。
+     *
+     * <p>数据来源是 {@code sync_records}（同步引擎落下的源端原始行台账），
+     * 按 (会话租户, 单据类型) 统计；只算「该方案已发布映射里登记过」的单据类型，
+     * 所以这个数字就是「这次发布真正会波及的存量单据数」，而不是全库行数。</p>
+     *
+     * <p>{@code totalRecords} 是数值 ⇒ 用 {@code long}，雪花 id 才会遇到
+     * JS double 截断的问题；这里的行数在 6 位~7 位量级，按 number 返回即可。</p>
+     */
+    @Data
+    public static class ProfileImpactVO {
+        @JsonSerialize(using = ToStringSerializer.class)
+        private Long profileId;
+        /** 方案编码（default = 平台通用那套） */
+        private String profileCode;
+        /** 方案名称 */
+        private String profileName;
+        /** 外部系统类型 */
+        private String sourceType;
+        /** 统计所用的租户（平台通用方案 = 当前会话租户） */
+        @JsonSerialize(using = ToStringSerializer.class)
+        private Long tenantId;
+        /** 本次只算这一种单据；未传时为 null（= 该方案覆盖的全部类型） */
+        private String billType;
+        /** 涉及的单据类型（升序） */
+        private List<String> billTypes = new ArrayList<>();
+        /** 台账总行数 = byBillType 求和 */
+        private Long totalRecords = 0L;
+        /** 单据类型 → 行数（保持 billTypes 的顺序） */
+        private Map<String, Long> byBillType = new LinkedHashMap<>();
+    }
 }

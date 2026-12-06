@@ -217,4 +217,13 @@ public class SyncMappingV2Controller {
             @RequestParam String targetField) {
         return Result.ok(mappingService.impact(sourceType, targetField));
     }
+
+    @SaCheckPermission("system:dataimport:list")
+    @GetMapping("/profiles/{profileId}/impact")
+    @Operation(summary = "发布影响估算（该方案覆盖到本租户多少存量单据）")
+    public Result<MappingDtos.ProfileImpactVO> profileImpact(
+            @PathVariable Long profileId,
+            @RequestParam(required = false) String billType) {
+        return Result.ok(mappingService.profileImpact(profileId, billType));
+    }
 }

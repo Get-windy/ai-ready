@@ -79,6 +79,17 @@ public interface SyncMappingV2Service {
     /** 某目标字段被哪些方案/单据类型引用（已发布行为准） */
     MappingDtos.ImpactVO impact(String sourceType, String targetField);
 
+    /**
+     * 发布影响估算：该方案已发布的映射覆盖到**本租户多少存量单据**。
+     *
+     * <p>数据取自 {@code sync_records}（同步引擎的源端原始行台账），
+     * 按单据类型分组统计；{@code billType} 非空时只算该类型。
+     * 平台通用方案同样按**当前会话租户**统计 —— 映射是全租户共用，数据不是。</p>
+     *
+     * <p>只读：不影响发布 / 回滚流程。</p>
+     */
+    MappingDtos.ProfileImpactVO profileImpact(Long profileId, String billType);
+
     /** 供控制器/测试共用：解析后的字典（用于预览与校验） */
     Map<String, Map<String, Object>> resolveValueMaps(String sourceType);
 }

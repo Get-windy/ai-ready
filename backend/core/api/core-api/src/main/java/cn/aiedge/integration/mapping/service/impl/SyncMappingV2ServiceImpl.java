@@ -12,6 +12,7 @@ import cn.aiedge.integration.mapping.entity.SyncMappingRow;
 import cn.aiedge.integration.mapping.entity.SyncSourceSchemaField;
 import cn.aiedge.integration.mapping.entity.SyncValueMapping;
 import cn.aiedge.integration.mapping.mapper.SyncMappingAuditMapper;
+import cn.aiedge.integration.mapping.mapper.SyncMappingImpactMapper;
 import cn.aiedge.integration.mapping.mapper.SyncMappingProfileMapper;
 import cn.aiedge.integration.mapping.mapper.SyncMappingRevisionMapper;
 import cn.aiedge.integration.mapping.mapper.SyncMappingRowMapper;
@@ -88,6 +89,13 @@ public class SyncMappingV2ServiceImpl implements SyncMappingV2Service {
     private final SyncSourceSchemaFieldMapper schemaFieldMapper;
     /** 发布/回滚审计（只增不改） */
     private final SyncMappingAuditMapper auditMapper;
+    /**
+     * 映射发布影响估算（只读 {@code sync_records}）。
+     *
+     * <p>独立成一个 Mapper：{@code sync_records} 是同步引擎的表，不该为了一个只读
+     * 统计给它建实体，也不该塞进映射行 Mapper 里。</p>
+     */
+    private final SyncMappingImpactMapper impactMapper;
     /**
      * 仅用于把操作人 id 换成显示名写进审计（audit.actor_name）。
      *
@@ -646,6 +654,57 @@ public class SyncMappingV2ServiceImpl implements SyncMappingV2Service {
                     Wrappers.<SyncMappingProfile>lambdaQuery().in(SyncMappingProfile::getId, profileIds));
             vo.setProfiles(profiles.stream().map(this::toProfileVO).collect(Collectors.toList()));
         }
+        return vo;
+    }
+
+    /**
+     * 发布影响估算：该方案已发布的映射覆盖到**本租户多少存量单据**。
+     *
+     * <p>为什么用 {@code sync_records} 而不是业务表：业务表里混着本地自建单据，
+     * 且「哪张单来自哪个映射方案」没有落库；而 {@code sync_records} 一条源单一行、
+     * 带 {@code bill_type}，正好是「映射重放会影响到的数据集」。</p>
+     *
+     * <p>租户口径：一律用**当前会话租户**。平台通用方案（{@code tenant_id=0}）的映射
+     * 是全租户共用的，但它影响的是各租户自己的数据 —— 拿 0 去查只会得到空结果。</p>
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public MappingDtos.ProfileImpactVO profileImpact(Long profileId, String billType) {
+        Long tenantId = currentTenantId();
+        SyncMappingProfile profile = requireVisibleProfile(profileId, tenantId);
+        String type = trimToNull(billType);
+
+        MappingDtos.ProfileImpactVO vo = new MappingDtos.ProfileImpactVO();
+        vo.setProfileId(profile.getId());
+        vo.setProfileCode(profile.getProfileCode());
+        vo.setProfileName(profile.getProfileName());
+        vo.setSourceType(profile.getSourceType());
+        vo.setTenantId(tenantId);
+        vo.setBillType(type);
+
+        String sourceType = trimToNull(profile.getSourceType());
+        List<Map<String, Object>> stats =
+                impactMapper.countRecordsByProfile(tenantId, sourceType, profile.getProfileCode(), type);
+        if (stats == null || stats.isEmpty()) {
+            // 该方案（或该单据类型）在本租户没有任何存量数据 —— 如实返回 0，不猜
+            return vo;
+        }
+
+        long total = 0L;
+        for (Map<String, Object> stat : stats) {
+            Object typeValue = stat.get("billType");
+            if (typeValue == null) {
+                continue;
+            }
+            String key = String.valueOf(typeValue);
+            long records = toLong(stat.get("records"));
+            vo.getBillTypes().add(key);
+            vo.getByBillType().put(key, records);
+            total += records;
+        }
+        vo.setTotalRecords(total);
+        log.debug("映射发布影响估算: profile={}({}) tenant={} billType={} total={}",
+                profile.getId(), profile.getProfileCode(), tenantId, type, total);
         return vo;
     }
 
@@ -1369,5 +1428,20 @@ public class SyncMappingV2ServiceImpl implements SyncMappingV2Service {
             return null;
         }
         return text.length() <= max ? text : text.substring(0, max);
+    }
+
+    /** 把 Mapper 返回的计数（可能是 Long/Integer/BigDecimal/String）统一成 long */
+    private static long toLong(Object value) {
+        if (value == null) {
+            return 0L;
+        }
+        if (value instanceof Number) {
+            return ((Number) value).longValue();
+        }
+        try {
+            return Long.parseLong(String.valueOf(value).trim());
+        } catch (NumberFormatException e) {
+            return 0L;
+        }
     }
 }
