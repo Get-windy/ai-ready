@@ -1190,7 +1190,11 @@ async def _sync_pricegrade(client, cur, conn, tenant_id: int) -> str:
             logger.warning("价格等级写入失败 [{}]: {}", plan, str(e).splitlines()[0][:110])
     conn.commit()
     detail = ", ".join(f"{p}={n}" for p, n in sorted(plans.items()))
-    return f"pricegrade erp_product_grade      {ok} 个（{detail}）"
+    # 计数列（source_total / records_synced）靠 `源 N` / `写入 N` 解析，见
+    # _MASTER_COUNT_PATTERNS —— 这句缺了它们，台账就会把"实际写了 13 个等级"
+    # 显示成 0 条（2026-12-06 用户实报「价格等级同步 0 条」）。
+    return (f"pricegrade erp_product_grade   源 {len(rows)} 个客户等级 → "
+            f"写入 {ok} 个（{detail}）")
 
 
 async def _sync_gradeprice(client, cur, conn, tenant_id: int) -> str:
@@ -1208,7 +1212,10 @@ async def _sync_gradeprice(client, cur, conn, tenant_id: int) -> str:
                 "AND product_id IS NULL AND category_id IS NULL", (tenant_id,))
     removed = cur.rowcount
     conn.commit()
-    return f"gradeprice erp_customer_grade_price 跳过（源无商品维度），清理历史等级默认价 {removed} 条"
+    # 必须以「跳过」开头，台账状态才会是 skipped 并带上原因 —— 否则前端显示
+    # "success / 0 条"，用户会以为同步失败（2026-12-06 实报）。
+    return (f"跳过：级别指定价在 ql361 无商品/分类维度，本项不写入"
+            f"（已清理历史等级默认价 {removed} 条）")
 
 
 async def _sync_party_grade(client, cur, conn, tenant_id: int) -> str:
@@ -1544,7 +1551,7 @@ async def _sync_product_price(client, cur, conn, tenant_id: int) -> str:
     if not grade_ids:
         # 价格等级还没同步时，硬写只会每行都撞 product_grade_id 非空约束，
         # 既慢又刷屏。依赖顺序是 pricegrade → goods → productprice，直接跳过等待下次。
-        return "productprice 跳过：价格等级表为空（需先同步 pricegrade）"
+        return "跳过：价格等级表为空，本次不写商品等级价（需先同步 pricegrade）"
 
     ok = skip = failed = 0
     for row in rows:
