@@ -1,13 +1,17 @@
 package cn.aiedge.integration.mapping.service.impl;
 
 import cn.aiedge.base.config.MyBatisPlusConfig;
+import cn.aiedge.base.entity.SysUser;
+import cn.aiedge.base.mapper.SysUserMapper;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.integration.mapping.dto.MappingDtos;
+import cn.aiedge.integration.mapping.entity.SyncMappingAudit;
 import cn.aiedge.integration.mapping.entity.SyncMappingProfile;
 import cn.aiedge.integration.mapping.entity.SyncMappingRevision;
 import cn.aiedge.integration.mapping.entity.SyncMappingRow;
 import cn.aiedge.integration.mapping.entity.SyncSourceSchemaField;
 import cn.aiedge.integration.mapping.entity.SyncValueMapping;
+import cn.aiedge.integration.mapping.mapper.SyncMappingAuditMapper;
 import cn.aiedge.integration.mapping.mapper.SyncMappingProfileMapper;
 import cn.aiedge.integration.mapping.mapper.SyncMappingRevisionMapper;
 import cn.aiedge.integration.mapping.mapper.SyncMappingRowMapper;
@@ -82,6 +86,15 @@ public class SyncMappingV2ServiceImpl implements SyncMappingV2Service {
     private final SyncMappingRevisionMapper revisionMapper;
     private final SyncValueMappingMapper valueMapMapper;
     private final SyncSourceSchemaFieldMapper schemaFieldMapper;
+    /** 发布/回滚审计（只增不改） */
+    private final SyncMappingAuditMapper auditMapper;
+    /**
+     * 仅用于把操作人 id 换成显示名写进审计（audit.actor_name）。
+     *
+     * <p>没有为此单独加一个 Service 依赖：只读一条 sys_user 记录，
+     * 引入跨模块 Service 会把这个映射服务跟用户域再绑一层。</p>
+     */
+    private final SysUserMapper userMapper;
 
     @Value("${sync-engine.api-url:http://127.0.0.1:9800}")
     private String engineApiUrl;
@@ -791,7 +804,7 @@ public class SyncMappingV2ServiceImpl implements SyncMappingV2Service {
     }
 
     /**
-     * 发布：校验 → 删旧 PUBLISHED → 草稿转 PUBLISHED → 版本+1 → 写快照。
+     * 发布：校验 → 取审计摘要 → 删旧 PUBLISHED → 草稿转 PUBLISHED → 版本+1 → 写快照 → 写审计。
      *
      * <p>顺序不能换：先把校验跑完再动数据 —— 校验失败必须让库保持原样
      * （用户最不能接受的是「发布失败但已发布内容被删了一半」）。</p>
@@ -818,10 +831,22 @@ public class SyncMappingV2ServiceImpl implements SyncMappingV2Service {
         Long userId = currentUserId();
         LocalDateTime now = LocalDateTime.now();
 
-        // ② 删除旧的已发布行（发布是「以草稿为准」，不做差异比对 —— 差异留着没用，快照才有用）
+        // ② 先在内存里算好审计所需的摘要（**必须在删除旧 PUBLISHED 行之前**取数：
+        //    删完之后只能看到新发布的行，连「上一版有多少行」都拿不到）
+        Set<String> draftBillTypes = new LinkedHashSet<>();
+        for (SyncMappingRow draft : drafts) {
+            if (draft.getBillType() != null && !draft.getBillType().isBlank()) {
+                draftBillTypes.add(draft.getBillType().trim());
+            }
+        }
+        int previousVersion = profile.getCurrentVersion() == null ? 0 : profile.getCurrentVersion();
+        List<SyncMappingRow> previousPublished =
+                rowMapper.selectByProfileAndStatus(profile.getId(), STATUS_PUBLISHED);
+
+        // ③ 删除旧的已发布行（发布是「以草稿为准」，不做差异比对 —— 差异留着没用，快照才有用）
         rowMapper.deleteByProfileAndStatus(profile.getId(), STATUS_PUBLISHED);
 
-        // ③ 草稿转已发布，并盖上本次版本号
+        // ④ 草稿转已发布，并盖上本次版本号
         for (SyncMappingRow draft : drafts) {
             SyncMappingRow published = new SyncMappingRow();
             published.setTenantId(profile.getTenantId());
@@ -853,7 +878,7 @@ public class SyncMappingV2ServiceImpl implements SyncMappingV2Service {
         }
         rowMapper.deleteByProfileAndStatus(profile.getId(), STATUS_DRAFT);
 
-        // ④ 方案版本推进
+        // ⑤ 方案版本推进
         profile.setCurrentVersion(newVersion);
         profile.setStatus(PROFILE_STATUS_PUBLISHED);
         profile.setPublishedAt(now);
@@ -861,7 +886,7 @@ public class SyncMappingV2ServiceImpl implements SyncMappingV2Service {
         profile.setUpdateTime(now);
         profileMapper.updateById(profile);
 
-        // ⑤ 写快照（该版本的全部已发布行）
+        // ⑥ 写快照（该版本的全部已发布行）
         List<SyncMappingRow> published = rowMapper.selectByProfileAndStatus(profile.getId(), STATUS_PUBLISHED);
         SyncMappingRevision revision = new SyncMappingRevision()
                 .setProfileId(profile.getId())
@@ -873,9 +898,80 @@ public class SyncMappingV2ServiceImpl implements SyncMappingV2Service {
         revision.setCreateTime(now);
         revisionMapper.insert(revision);
 
+        // ⑦ 写审计（发布成功路径；回滚也走这里，remark 里带「回滚至 vN」）
+        String billTypes = String.join(",", draftBillTypes);
+        writeAudit(profile, newVersion, SyncMappingAudit.ACTION_PUBLISH, userId, now,
+                published.size(), billTypes, remark, previousVersion, previousPublished.size());
+
         log.info("发布映射方案: profile={} v{} rows={}", profile.getId(), newVersion, published.size());
         notifyEngineMappingReload();
         return profile;
+    }
+
+    /**
+     * 写一条发布/回滚审计（只增不改）。
+     *
+     * <p><b>必须先取数再删旧行</b>：上一版行数在删除旧 PUBLISHED 之后就取不到了，
+     * 因此 {@code previousVersion} / {@code previousRows} 由调用方在删除前算好传进来。</p>
+     *
+     * <p>{@code diff_jsonb} 只放精简摘要（单据类型、行数、上一版行数），
+     * 不做逐字段 diff —— 内容差异由 {@code sync_mapping_revision.snapshot} 承担。</p>
+     */
+    private void writeAudit(SyncMappingProfile profile, int version, String action, Long userId,
+                            LocalDateTime now, int rowCount, String billTypes, String remark,
+                            int previousVersion, int previousRows) {
+        SyncMappingAudit audit = new SyncMappingAudit()
+                .setProfileId(profile.getId())
+                .setTenantId(profile.getTenantId())
+                .setVersion(version)
+                .setAction(action)
+                .setActorId(userId == null ? 0L : userId)
+                .setActorName(resolveActorName(userId))
+                .setRowCount(rowCount)
+                .setBillTypes(billTypes)
+                .setRemark(truncate(remark, 300));
+
+        Map<String, Object> diff = new LinkedHashMap<>();
+        diff.put("billTypes", billTypes.isEmpty() ? List.of() : new ArrayList<>(List.of(billTypes.split(","))));
+        diff.put("rows", rowCount);
+        diff.put("previousVersion", previousVersion);
+        diff.put("previousRows", previousRows);
+        diff.put("status", PROFILE_STATUS_PUBLISHED);
+        audit.setDiffJsonb(diff);
+
+        audit.setCreateTime(now);
+        auditMapper.insert(audit);
+    }
+
+    /**
+     * 操作人显示名（审计留快照）。
+     *
+     * <p>查 {@code sys_user} 失败不影响发布：审计的核心是「谁（id）」，
+     * 昵称只是便于阅读的补充，取不到就退化成 {@code #id}，
+     * 绝不能让一条昵称查询把整个发布事务打回。</p>
+     */
+    private String resolveActorName(Long userId) {
+        if (userId == null || userId <= 0) {
+            return "system";
+        }
+        try {
+            SysUser user = userMapper.selectById(userId);
+            if (user != null) {
+                String name = trimToNull(user.getRealName());
+                if (name == null) {
+                    name = trimToNull(user.getNickname());
+                }
+                if (name == null) {
+                    name = trimToNull(user.getUsername());
+                }
+                if (name != null) {
+                    return truncate(name, 128);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("查询操作人名称失败（不影响发布审计）: userId={} err={}", userId, e.getMessage());
+        }
+        return "#" + userId;
     }
 
     /**
