@@ -17,6 +17,15 @@ test-results
 playwright-report
 tool-results
 
+# Electron 桌面端的发布产物（约 400MB：exe/asar/chromium dll）。
+# Web 镜像只构建各前端 App 的静态资源，完全用不到这些安装包；
+# 不排除会把构建上下文从几 MB 撑到 400MB+（实测 transfer 413MB 且持续增长）。
+**/release
+
+# 排查用截图/扫描结果（非构建输入）
+**/screenshots
+**/scan-results
+
 # 本地日志与临时文件
 *.log
 mdloc-vite*.log
