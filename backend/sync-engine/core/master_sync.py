@@ -2138,6 +2138,10 @@ def _resolve_rule_price(x: Dict[str, Any]) -> float:
         base = _to_float(x.get("presaleprice")) or 0.0
 
     text = str(x.get("defaultprice") or "").strip()
+    # 「指定价 3.34」「指定价 83」= 直接给定最终价，不再按基准价加减
+    fixed = re.search(r"指定价\s*(\d+(?:\.\d+)?)", text)
+    if fixed:
+        return float(fixed.group(1))
     m = re.match(r"^.*?([+\-*/])\s*(\d+(?:\.\d+)?)$", text)
     if not m:
         return base
@@ -2230,9 +2234,11 @@ async def _sync_price_rule(client, cur, conn, tenant_id: int) -> str:
             data = {k: v for k, v in data.items() if k in cols and v is not None}
             try:
                 if type_ == "2":
+                    # 与库里的唯一索引 idx_cpp_unique 对齐：
+                    # (tenant_id, partner_id, product_id, price_type)
                     cur.execute("SELECT id FROM erp_customer_product_price WHERE tenant_id = %s "
-                                "AND customer_id = %s AND product_id = %s LIMIT 1",
-                                (tenant_id, cid, pid))
+                                "AND partner_id = %s AND product_id = %s AND price_type = %s LIMIT 1",
+                                (tenant_id, cid, pid, str(x.get("pricetype") or "")))
                 else:
                     cur.execute("SELECT id FROM erp_customer_grade_price WHERE tenant_id = %s "
                                 "AND grade_name = %s AND product_id = %s LIMIT 1",
