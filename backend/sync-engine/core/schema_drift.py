@@ -9,23 +9,48 @@
 
 【本模块做什么】
   把某一批源记录（列表接口返回的单据头行）的字段集合，与目录表里该
-  (source_type, bill_type, scope) 的已知字段集合比对：
-    · 目录里没有的字段 = 漂移，写一行 `sync_schema_drift`（change_type='added'，
-      唯一键冲突时只把 last_seen 刷新为 now()）；
+  (source_type, bill_type, scope) 的已知字段集合**双向**比对：
+
+  ① **added（目录没有、本批有）** —— 源端新增了字段：
+    · 写一行 `sync_schema_drift`（change_type='added'，唯一键冲突时只把
+      last_seen 刷新为 now()）；
     · 同时把新字段补进目录表（字段名 + 首次发现时间），下一次巡检就不再重复报。
 
-【三条硬约束】
+  ② **removed（目录有、本批并集没有）** —— 源端删了字段 / 改了名字：
+    · 只写 `change_type='removed'` 的漂移行，**不动目录表**（目录是参考，不是真相：
+      源端临时按参数裁剪返回值时删目录，会让映射页整列消失）。
+    · **`last_seen` 不刷新**（`ON CONFLICT DO NOTHING`）：语义是"最后一次还看得见它
+      是什么时候"。刷新了就看不出"它其实已经几个月没出现"。
+    · **同一字段 7 天内只写一次**：靠查该字段在 `sync_schema_drift` 里的
+      `last_seen`（最近一次落库）来判断，窗口内不重复写。
+
+  ③ **type_changed（同名但类型变了）** —— 源端把 `amount` 从数字改成了字符串：
+    · 写 `change_type='type_changed'`，`old_type` = 目录里的 `data_type`，
+      `new_type` = 本批推断的类型；`sample_value` 放 `目录类型→本批类型`。
+    · 同样 7 天内只写一次。
+
+【判定口径：只看「首批最多 500 条记录的字段并集」，而不是单条记录】
+  源端同一类单据里字段**稀疏**是常态（有的行带 `remark`、有的不带；红冲单少几个
+  字段）。拿"第一条记录"或"随便一条记录"去判 removed，会把稀疏字段天天误报成
+  "源端删了字段"。所以：取本批前 `_UNION_SAMPLE` 条记录的**字段并集**作为观测值 ——
+  并集里没有，才可能是真的没了；并集里有，就说明这个字段还在被返回。
+
+【四条硬约束】
   1. **绝不影响同步**：本模块任何异常都被吞掉（debug/warning），一律返回 0。
      漂移是给人看的告警，不能变成同步的失败点 —— 所以这里不开事务去"修"业务数据，
      只做旁路留痕。
   2. **绝不写字段值明文**：`sample_value` 只放类型名（如 `str`/`int`/`dict`），
      源端字段可能是客户手机号、身份证号，落库即泄露。
   3. **老库自动降级**：`sync_schema_drift` 表不存在（没跑 V11.758.0）时直接跳过，
-     只留一条 debug，不重试、不告警。
+     只留一条 debug，不重试、不告警；`old_type/new_type` 两列不存在（没跑
+     V11.761.0）时，type_changed 的写入失败也只 debug，不影响 added/removed。
+  4. **只在「并集确实不含该字段」时判 removed**，且同一字段 7 天内最多写一次 ——
+     字段稀疏是常态，把"这批没看到"当成"源端删了"会天天误报，
+     报多了人就再也不看漂移页了。
 """
 from __future__ import annotations
 
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from loguru import logger
 from sqlalchemy import text
@@ -46,6 +71,14 @@ NESTED_FIELD_NAMES = frozenset({
 _MAX_FIELDS = 400
 _FIELD_NAME_MAX = 128
 _SAMPLE_MAX = 128
+
+# removed / type_changed 判定用的「本批字段并集」样本量：见模块文档的口径说明。
+# 500 条足够覆盖同批内的字段稀疏（同一列表接口对同一 bill_type 的列差异不会跨 500 行
+# 才出现），又不至于把整页 200 行 × 多页全扫一遍。
+_UNION_SAMPLE = 500
+
+# 同字段 removed / type_changed 的重复写入窗口（天）。查 `last_seen` 判断。
+_DRIFT_DEDUP_DAYS = 7
 
 _PG_UNDEFINED_TABLE = "42P01"   # relation does not exist
 _PG_UNDEFINED_COLUMN = "42703"  # column does not exist（老库目录表缺列时的兜底）
@@ -104,6 +137,47 @@ def extract_field_names(records: Iterable[Dict[str, Any]]) -> Dict[str, str]:
     return {}
 
 
+def field_union(records: Optional[Iterable[Dict[str, Any]]],
+                limit: int = _UNION_SAMPLE) -> Dict[str, str]:
+    """
+    取「首批最多 `limit` 条记录」的**字段并集** ⇒ {字段名: 类型提示}。
+
+    <p>与 `extract_field_names` 的差别只有一个：它看的是一个样本的并集。
+    这对 **removed** 判定是必需的 —— 源端同一类单据的字段是**稀疏**的
+    （有的行带备注、红冲单少几个字段、按权限裁剪的列只在部分行出现），
+    拿单条记录去判"目录里这个字段这批没看到 ⇒ 源端删了"，会天天误报。</p>
+
+    <p>类型提示的合并规则：同名键在不同记录里出现不同类型时，**保留第一次见到的
+    非 null 类型**（null 说明这一行没值，不构成"类型变了"的证据）。
+    全是 null 时才是 `null` —— 这样 type_changed 不会被稀疏的 null 触发。</p>
+    """
+    union: Dict[str, str] = {}
+    seen_records = 0
+    for record in records or []:
+        if not isinstance(record, dict):
+            continue
+        seen_records += 1
+        if seen_records > max(1, int(limit)):
+            break
+        for name, value in record.items():
+            if not name or not isinstance(name, str):
+                continue
+            key = _truncate(name.strip(), _FIELD_NAME_MAX)
+            if not key or key in NESTED_FIELD_NAMES:
+                continue
+            hint = _type_hint(value)
+            prev = union.get(key)
+            if prev is None:
+                union[key] = hint
+            elif prev == "null" and hint != "null":
+                # 之前只见过 null（没值），现在有真实类型了 —— 用真实类型
+                union[key] = hint
+        if len(union) >= _MAX_FIELDS:
+            logger.debug("字段并集已达上限 {}，停止收集（{}）", _MAX_FIELDS, seen_records)
+            break
+    return union
+
+
 async def _known_fields(
     session, tenant_id: int, source_type: str, bill_type: str,
 ) -> set[str]:
@@ -126,6 +200,95 @@ async def _known_fields(
         {"tenant_id": int(tenant_id), "source_type": source_type, "bill_type": bill_type},
     )).scalars().all()
     return {str(r) for r in rows if r}
+
+
+async def _catalog_fields(
+    session, tenant_id: int, source_type: str, bill_type: str,
+) -> Dict[str, str]:
+    """
+    读目录表里的字段清单 ⇒ {字段名: data_type}（added/removed/type_changed 都靠它）。
+
+    <p>与 `_known_fields` 同一过滤口径（`tenant_id IN (本租户, 0)` + `deleted = 0`），
+    只是多带一列 `data_type` —— 没有它就没法判 type_changed。</p>
+
+    <p>`data_type` 可能是 NULL（V11.753 的种子数据就是从映射表导出的，没类型），
+    这类字段**不参与 type_changed 判定**（无基线可比），但仍参与 removed 判定。</p>
+    """
+    rows = (await session.execute(
+        text("""
+            SELECT field_name, data_type
+            FROM sync_source_schema_field
+            WHERE tenant_id IN (:tenant_id, 0)
+              AND source_type = :source_type
+              AND bill_type = :bill_type
+              AND deleted = 0
+        """),
+        {"tenant_id": int(tenant_id), "source_type": source_type, "bill_type": bill_type},
+    )).all()
+    out: Dict[str, str] = {}
+    for r in rows:
+        name = str(r[0] or "").strip()
+        if not name:
+            continue
+        # 同名字段可能同时有"本租户"与"平台 0"两行：**本租户优先**（更具体），
+        # 平台行只在本租户没有类型时补空位。
+        dtype = str(r[1] or "").strip().lower()
+        if name not in out or (not out[name] and dtype):
+            out[name] = dtype
+    return out
+
+
+# 类型名的等价写法：目录里 `data_type` 是 Java 侧人工/自动填的，可能写
+# `string` / `integer` / `number` / `bool` 这类通用名；本模块推断出来的是 Python
+# 侧的类型名。不归一化的话，每个字段都会被判成 type_changed（灾难性误报）。
+_TYPE_ALIASES: Dict[str, str] = {
+    "str": "str", "string": "str", "text": "str", "varchar": "str", "char": "str",
+    "int": "int", "integer": "int", "long": "int", "bigint": "int", "short": "int",
+    "float": "float", "double": "float", "decimal": "float", "number": "float",
+    "numeric": "float", "money": "float",
+    "bool": "bool", "boolean": "bool",
+    "dict": "dict", "object": "dict", "map": "dict", "json": "dict", "jsonb": "dict",
+    "list": "list", "array": "list", "tuple": "list",
+    "null": "null", "none": "null",
+}
+
+
+def _norm_type(name: Any) -> str:
+    """
+    归一化类型名（`String`/`integer`/`decimal` → `str`/`int`/`float`）。
+
+    <p>认不出的写法**原样返回小写**：判 type_changed 时"认不出"与"真的不同"是两回事 ——
+    调用方（`_detect_type_changes`）只在"两者都归一化成功且不同"时才报警，
+    见那里的说明。</p>
+    """
+    raw = str(name or "").strip().lower()
+    if not raw:
+        return ""
+    return _TYPE_ALIASES.get(raw, raw)
+
+
+def _type_changed(old_type: str, new_type: str) -> bool:
+    """
+    判断"同名但类型变了"。
+
+    <p>三道闸，缺一不可（否则误报会淹掉真问题）：</p>
+    <ol>
+      <li>两边都非空 —— 目录没填类型（V11.753 种子数据）时没有基线，不判；</li>
+      <li>任一侧是 `null` 时**不判**：这一批里该字段恰好全是 null，只说明"没值"，
+          不说明"改了类型"（下一批有值就恢复了，属于自愈的噪音）；</li>
+      <li>归一化后确实不同，且**至少一侧是已知类型** —— 两侧都是不认识的写法时，
+          差异更可能来自命名习惯（`varchar(32)` vs `str`），不该报警。</li>
+    </ol>
+    """
+    old_n, new_n = _norm_type(old_type), _norm_type(new_type)
+    if not old_n or not new_n:
+        return False
+    if old_n == "null" or new_n == "null":
+        return False
+    if old_n == new_n:
+        return False
+    known = set(_TYPE_ALIASES.values())
+    return old_n in known or new_n in known
 
 
 async def _upsert_drift(
@@ -210,6 +373,199 @@ async def _register_field(
     )
 
 
+async def _upsert_removed_drift(
+    session, *, tenant_id: int, source_type: str, bill_type: str,
+    field_name: str, old_type: str,
+) -> bool:
+    """
+    写一行 `change_type='removed'` 漂移（**不刷新 last_seen**）。
+
+    <p>刻意用 `ON CONFLICT DO NOTHING` 而不是像 added 那样 `DO UPDATE SET last_seen=now()`：
+    `last_seen` 在这张表上的语义是「最后一次**还看得见**这个字段是什么时候」。
+    removed 行如果也刷新它，就看不出"它其实已经几个月没出现、只是告警被去重了"。</p>
+
+    <p>7 天去重靠调用方先查（`_recent_drift_fields`）—— 这里只负责写，
+    以及在唯一键冲突时**什么都不动**（返回 False 表示"已存在、未改动"）。</p>
+
+    Returns:
+        是否真的插入了新行（False = 已有同名 removed 行）
+    """
+    res = await session.execute(
+        text("""
+            INSERT INTO sync_schema_drift
+                (tenant_id, source_type, bill_type, field_name, change_type,
+                 first_seen, last_seen, sample_value, old_type, new_type,
+                 resolved, create_time)
+            VALUES
+                (:tenant_id, :source_type, :bill_type, :field_name, 'removed',
+                 now(), now(), 'missing_in_batch', :old_type, NULL, FALSE, now())
+            ON CONFLICT (tenant_id, source_type, bill_type, field_name, change_type)
+            DO NOTHING
+        """),
+        {
+            "tenant_id": int(tenant_id),
+            "source_type": _truncate(source_type, 32),
+            "bill_type": _truncate(bill_type, 64),
+            "field_name": _truncate(field_name, _FIELD_NAME_MAX),
+            "old_type": _truncate(old_type or "", 32) or None,
+        },
+    )
+    return int(getattr(res, "rowcount", 0) or 0) > 0
+
+
+async def _upsert_type_changed_drift(
+    session, *, tenant_id: int, source_type: str, bill_type: str,
+    field_name: str, old_type: str, new_type: str,
+) -> bool:
+    """
+    写一行 `change_type='type_changed'` 漂移（填 `old_type` / `new_type`）。
+
+    <p>与 removed 同样保留 `last_seen` 不刷新的语义，并同样 7 天去重（调用方查）。
+    `sample_value` 写 `旧类型→新类型`，让不查这两列的人也能在漂移页一眼看懂。</p>
+
+    <p>⚠️ 依赖 V11.761.0 的 `old_type` / `new_type` 两列。老库没跑迁移时这里会抛
+    `undefined_column`，由调用方吞掉并只留 debug —— 不能因为"新功能没迁移"就让
+    added/removed 也一起失效。</p>
+    """
+    res = await session.execute(
+        text("""
+            INSERT INTO sync_schema_drift
+                (tenant_id, source_type, bill_type, field_name, change_type,
+                 first_seen, last_seen, sample_value, old_type, new_type,
+                 resolved, create_time)
+            VALUES
+                (:tenant_id, :source_type, :bill_type, :field_name, 'type_changed',
+                 now(), now(), :sample, :old_type, :new_type, FALSE, now())
+            ON CONFLICT (tenant_id, source_type, bill_type, field_name, change_type)
+            DO NOTHING
+        """),
+        {
+            "tenant_id": int(tenant_id),
+            "source_type": _truncate(source_type, 32),
+            "bill_type": _truncate(bill_type, 64),
+            "field_name": _truncate(field_name, _FIELD_NAME_MAX),
+            "sample": _truncate(f"{old_type}->{new_type}", _SAMPLE_MAX),
+            "old_type": _truncate(old_type, 32) or None,
+            "new_type": _truncate(new_type, 32) or None,
+        },
+    )
+    return int(getattr(res, "rowcount", 0) or 0) > 0
+
+
+async def _recent_drift_fields(
+    session, *, tenant_id: int, source_type: str, bill_type: str,
+    change_type: str, days: int = _DRIFT_DEDUP_DAYS,
+) -> set[str]:
+    """
+    查该 (租户, 平台, 单据类型) 下**最近 `days` 天**已落库过的漂移字段名。
+
+    <p>用途就是「同一字段 7 天内只写一次」：removed / type_changed 在一次同步里可能
+    每批都满足条件，不去重的话漂移表会被同一批噪音灌满 —— 而这张表的用途是
+    "让人看一眼就知道源端哪里变了"，被噪音灌满等于没有。</p>
+
+    <p>判据用 `last_seen`（removed/type_changed 行写入后不再刷新，等于"这条告警的
+    最近一次落库时刻"）。改为按 `create_time` 判会让"历史行被 backfill 过"的库
+    行为不一致，不值得。</p>
+    """
+    rows = (await session.execute(
+        text("""
+            SELECT DISTINCT field_name
+              FROM sync_schema_drift
+             WHERE tenant_id = :tenant_id
+               AND source_type = :source_type
+               AND bill_type = :bill_type
+               AND change_type = :change_type
+               AND COALESCE(last_seen, create_time) > now() - make_interval(days => :days)
+        """),
+        {
+            "tenant_id": int(tenant_id),
+            "source_type": _truncate(source_type, 32),
+            "bill_type": _truncate(bill_type, 64),
+            "change_type": change_type,
+            "days": int(days),
+        },
+    )).scalars().all()
+    return {str(r) for r in rows if r}
+
+
+async def detect_removed_and_type_changed(
+    session,
+    *,
+    tenant_id: int,
+    source_type: str,
+    bill_type: str,
+    catalog: Dict[str, str],
+    union: Dict[str, str],
+) -> Dict[str, List[str]]:
+    """
+    用「目录」与「本批字段并集」对比，检出 removed 与 type_changed 并留痕。
+
+    <p>判定规则（全部是**保守**的，宁可漏报不误报）：</p>
+    <ul>
+      <li><b>removed</b>：目录里有、并集里**完全没有**，且 7 天内没写过同字段的 removed。
+          并集里有 → 说明它还在被返回，不判。</li>
+      <li><b>type_changed</b>：两边都有、目录有 `data_type`、类型归一化后不同，
+          且 7 天内没写过同字段的 type_changed。见 `_type_changed` 的三道闸。</li>
+    </ul>
+
+    <p>每个字段一个 SAVEPOINT：一个字段写失败不影响其它字段，也不影响调用方
+    （added 的处理）之后的 commit。</p>
+
+    Returns:
+        `{"removed": [字段...], "type_changed": [字段...]}`
+    """
+    out: Dict[str, List[str]] = {"removed": [], "type_changed": []}
+    if not catalog or not union:
+        return out
+
+    recent_removed = await _recent_drift_fields(
+        session, tenant_id=tenant_id, source_type=source_type,
+        bill_type=bill_type, change_type="removed")
+    recent_type_changed = await _recent_drift_fields(
+        session, tenant_id=tenant_id, source_type=source_type,
+        bill_type=bill_type, change_type="type_changed")
+
+    for name, old_type in catalog.items():
+        new_hint = union.get(name)
+        if new_hint is None:
+            # ── removed ──
+            if name in recent_removed:
+                continue
+            try:
+                async with session.begin_nested():
+                    if await _upsert_removed_drift(
+                        session, tenant_id=tenant_id, source_type=source_type,
+                        bill_type=bill_type, field_name=name, old_type=old_type,
+                    ):
+                        out["removed"].append(name)
+                        recent_removed.add(name)
+            except Exception as e:                  # noqa: BLE001 - 单字段失败不连累其它
+                logger.debug("removed 漂移留痕失败（已跳过）type={} field={}: {}",
+                             bill_type, name, e)
+            continue
+
+        # ── type_changed ──
+        if name in recent_type_changed:
+            continue
+        if not _type_changed(old_type, new_hint):
+            continue
+        try:
+            async with session.begin_nested():
+                if await _upsert_type_changed_drift(
+                    session, tenant_id=tenant_id, source_type=source_type,
+                    bill_type=bill_type, field_name=name,
+                    old_type=_norm_type(old_type), new_type=_norm_type(new_hint),
+                ):
+                    out["type_changed"].append(name)
+                    recent_type_changed.add(name)
+        except Exception as e:                      # noqa: BLE001 - 单字段失败不连累其它
+            # 老库没跑 V11.761.0（缺 old_type/new_type 列）时走到这里：只 debug
+            logger.debug("type_changed 漂移留痕失败（已跳过，请确认已执行 V11.761.0）"
+                         "type={} field={}: {}", bill_type, name, e)
+
+    return out
+
+
 async def record_source_fields(
     tenant_id: int,
     source_type: str,
@@ -252,13 +608,16 @@ async def record_source_fields(
         if not current:
             return 0
 
+        # 并集只算一次：added 用「首条记录」（保持原语义），removed/type_changed 用并集。
+        # 并集为空说明这批记录结构异常（全不是 dict），此时**不做 removed 判定** ——
+        # 拿空并集去比，会把目录里每个字段都判成"源端删了"。
+        union = field_union(records)
+
         factory = get_session_factory()
         async with factory() as session:
             known = await _known_fields(session, tenant_id, source_type, bill_type)
             new_fields = {k: v for k, v in current.items() if k not in known}
-            if not new_fields:
-                await session.rollback()
-                return 0
+            added_count = 0
 
             for field_name, type_hint in new_fields.items():
                 try:
@@ -278,18 +637,66 @@ async def record_source_fields(
                             bill_type=bill_type, field_name=field_name,
                             data_type=type_hint,
                         )
+                    added_count += 1
                 except Exception as e:  # noqa: BLE001 - 单个字段失败不连累其它字段
                     logger.debug("字段漂移留痕失败（已跳过）type={} field={}: {}",
                                  bill_type, field_name, e)
 
-            await session.commit()
+            # ── removed / type_changed（best-effort，任何失败都只 debug）──
+            # 放在 added 之后：新字段已经补进目录，这一轮的目录是"最新"的；
+            # 而 removed 判定要用 catalog（**本轮开始时**的目录 vs 并集），所以
+            # 这里重新读一次目录，把刚补进去的新字段也算作已知 —— 否则同一批里
+            # 刚 added 的字段会被立刻判成 removed（并集里当然有它，所以实际不会，
+            # 但目录口径统一了以后逻辑更好推）。
+            removed: List[str] = []
+            type_changed: List[str] = []
+            try:
+                if union:
+                    catalog = await _catalog_fields(session, tenant_id, source_type, bill_type)
+                    detected = await detect_removed_and_type_changed(
+                        session,
+                        tenant_id=tenant_id, source_type=source_type,
+                        bill_type=bill_type, catalog=catalog, union=union,
+                    )
+                    removed = detected["removed"]
+                    type_changed = detected["type_changed"]
+            except Exception as e:  # noqa: BLE001 - 新检测挂了不能连累 added
+                code = getattr(getattr(e, "orig", None), "pgcode", None) or getattr(e, "pgcode", None)
+                if code in (_PG_UNDEFINED_TABLE, _PG_UNDEFINED_COLUMN):
+                    logger.debug("漂移表缺列/缺表，跳过 removed/type_changed 检测"
+                                 "（请执行 V11.758.0 + V11.761.0）: {}", e)
+                else:
+                    logger.warning("removed/type_changed 检测失败（不影响同步）: {}", e)
 
-        logger.warning(
-            "源端字段漂移 [{}]: 发现 {} 个新增字段（已留痕，映射未接、数据不会落库）: {}",
-            bill_type, len(new_fields),
-            ", ".join(list(new_fields)[:12]) + ("…" if len(new_fields) > 12 else ""),
-        )
-        return len(new_fields)
+            if added_count or removed or type_changed:
+                await session.commit()
+            else:
+                # 什么都没写：回滚掉只读事务，不占着快照/锁
+                await session.rollback()
+
+        if added_count:
+            logger.warning(
+                "源端字段漂移 [{}]: 发现 {} 个新增字段（已留痕，映射未接、数据不会落库）: {}",
+                bill_type, added_count,
+                ", ".join(list(new_fields)[:12]) + ("…" if len(new_fields) > 12 else ""),
+            )
+        if removed:
+            logger.warning(
+                "源端字段漂移 [{}]: 目录里有 {} 个字段在本批（前 {} 条）的字段并集里**完全没出现**，"
+                "已记 removed（可能被源端删除/改名/按权限裁剪；7 天内同字段只记一次）: {}",
+                bill_type, len(removed), _UNION_SAMPLE,
+                ", ".join(removed[:12]) + ("…" if len(removed) > 12 else ""),
+            )
+        if type_changed:
+            logger.warning(
+                "源端字段漂移 [{}]: {} 个字段的类型与目录不一致，已记 type_changed: {}",
+                bill_type, len(type_changed),
+                ", ".join(type_changed[:12]) + ("…" if len(type_changed) > 12 else ""),
+            )
+        # 返回值保持历史语义：**本次新发现的新增字段数**（调用方按它打日志/告警）。
+        # removed / type_changed 走各自的 WARNING，不改返回签名 —— 避免上游
+        # （adapters/targets/ai_ready/adapter.py）把"3 个字段被删了"读成"3 个新字段"。
+        return added_count
 
     except Exception as e:  # noqa: BLE001 - 巡检绝不影响同步
         code = getattr(getattr(e, "orig", None), "pgcode", None) or getattr(e, "pgcode", None)

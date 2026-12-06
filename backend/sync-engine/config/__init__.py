@@ -122,6 +122,31 @@ class Settings(BaseSettings):
     # 避免「同一个配置连续 4 轮都是零记录」每 15 分钟刷一条机器人消息。
     SYNC_ALERT_DEDUP_MINUTES: int = 60
 
+    # ── 源端删除对账（每日一次，**只告警，绝不自动删数据**）──
+    #
+    # 背景：拉取式同步看不到源端删除 —— 源端作废/删除一张单，本地照旧按它算库存、
+    #   应收应付，要等人手工核对报表才会发现（见 core/reconcile.py / core/deletion.py）。
+    #   这里驱动「每日翻一遍源端主键全集 → 与本地 sync_records.source_id 做差集 →
+    #   有差异就推 webhook」的任务（scheduler 的 `sync_deletion_scan`，id 固定）。
+    #
+    # ⚠️ 三件事必须清楚，改动前先读 core/deletion.py 的模块文档：
+    #   ① 该任务**只读**：不写业务数据、连审计都不写。真正的软删只在
+    #      `POST /api/sync/deletion/soft-delete`（body 带 confirm=SOFT_DELETE）发生，
+    #      而且只按人工显式给出的 source_id 删，没有"删全部缺失"的入口；
+    #   ② 只影响**每日定时**的那一轮（id=sync_deletion_scan）；`POST /api/sync/reconcile-deleted`
+    #      与 `/api/sync/deletion/soft-delete` 是人点的手动入口，不受此开关约束。
+    #      翻全集是重活（每类最多 max_pages × 200 条），且会对源站产生持续请求；
+    #      不想要定时对账的部署把它设成 false 即可。
+    #   ③ 差异的原因远不止删除（权限收窄 / 红冲 / 报表口径变化 / 没翻完），
+    #      所以它只能是"给人看的候选清单"，不能有任何自动动作。
+    SYNC_DELETE_RECONCILE_ENABLED: bool = True
+    # 每日几点跑（本地业务时区 SCHEDULE_TIMEZONE，分钟固定 :20，避开整点同步）
+    SYNC_DELETE_RECONCILE_HOUR: int = 3
+    # 每轮最多扫几类单据（全类一起翻等于又跑一次全量同步）
+    SYNC_DELETE_RECONCILE_MAX_TYPES: int = 5
+    # 每类最多翻几页（防打爆源站；翻不完的类会被标记 truncated，缺失数不计入候选）
+    SYNC_DELETE_RECONCILE_MAX_PAGES: int = 30
+
     # ── 单据来源引用巡检（悬空来源单号）──
     # 周期检查「source_order 有值却解析不到源单」的行：这是「导入顺序错」唯一可观测的量。
     # 间隔单位分钟；告警 webhook 留空时复用 DEAD_LETTER_ALERT_WEBHOOK。

@@ -756,6 +756,14 @@ class AiReadyTargetAdapter(TargetAdapter):
                     )
             except Exception as e:  # noqa: BLE001 - 巡检绝不能挡住同步
                 logger.debug("源端字段漂移巡检跳过（不影响同步）: {}", e)
+            # ⚠️ added 只代表「源端多了字段」；removed / type_changed 由
+            # `record_source_fields` 内部一并检出并写 sync_schema_drift（各自的 WARNING
+            # 也在那里打，见 core/schema_drift.py）。返回值刻意保持"新增字段数"，
+            # 不把"字段被删了 3 个"混进这条日志 —— 那是两种完全不同的事故形态：
+            #   · added   → 数据会**静默丢掉**（映射没接），要尽快补映射；
+            #   · removed → 映射还在、但源端不再给这个字段 ⇒ 业务表那一列会变空/变旧。
+            # 只认 bill_type 一个标记位的理由不变（见 _SCHEMA_DRIFT_DONE 的说明）：
+            # 字段集合首批就能看全，每页都扫等于白烧几百次目录查询。
 
         # 本批开始前先拍一张快照：结束时只报**本批**新丢的列（见 _filter_by_columns）
         dropped_before = dict(_DROPPED_COLUMNS)

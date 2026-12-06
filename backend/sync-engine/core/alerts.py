@@ -24,12 +24,15 @@
   比漏报危险得多。
 * **单条检查失败不影响其它**：每类检查各自 try/except，某个表不存在
   （老库没跑 V11.755 的 `sync_watermark`）就跳过它，不连累剩下三类。
-* **进程内去重**：同一 `(event, key)` 在 `SYNC_ALERT_DEDUP_MINUTES` 内只发一次。
+* **进程内去重 + 跨进程去重**：同一 `(event, key)` 在 `SYNC_ALERT_DEDUP_MINUTES` 内只发一次。
   扫描每 15 分钟一轮，而异常往往持续数小时，不去重就是每 15 分钟刷一条机器人
-  消息 —— 刷屏之后人就开始无视它，告警等于失效。
+  消息 —— 刷屏之后人就开始无视它，告警等于失效。每日一次的低频告警（如删除对账）
+  还要额外扛住「进程每天重启」：那份去重标记落在临时文件里（见 `_dup_marker`）。
 """
 from __future__ import annotations
 
+import hashlib
+import os
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -58,6 +61,11 @@ _DEDUP: Dict[Tuple[str, str], float] = {}
 # 上一次检查时 `sync_dead_letter` 里 status='dead' 的数量（None = 还没比过）。
 # 进程重启后归零：第一轮只判断「>0」，「增长」从第二轮开始生效。
 _last_dead_count: Optional[int] = None
+
+# 同一 (event, key) 的告警在**跨进程**窗口内只发一次，见 `_dup_marker`。
+# 进程内 `_DEDUP` 只解决「同一进程反复刷」，解决不了「容器每天重启、每日对账
+# 每天重新报同一批候选」—— 那种重复不是噪音级别的麻烦，是让人彻底忽略告警。
+_DUP_DIR: Optional[str] = None
 
 
 # ══════════════════════════════════════════════════════════════════
@@ -88,6 +96,59 @@ def _dedup_seconds() -> float:
     return max(0.0, minutes) * 60.0
 
 
+def _dup_marker(event: str, key: str) -> Optional[str]:
+    """
+    跨进程去重：返回一个标记文件的路径；窗口内已发过则返回 None。
+
+    <p>为什么光有进程内 `_DEDUP` 不够：每日删除对账（`deletion_candidates`）一天只有
+    一轮，而容器/进程重启是日常操作 —— 进程内表天天清空，于是同一批候选会**每天**
+    重新推一次。日报级别的重复不是"多几条消息"，是让人形成"这条我见过"的条件反射，
+    以后真的删错数据也不再有人看。</p>
+
+    <p>实现刻意最简（一个 touch 文件，按 event+key 的哈希命名）：</p>
+    <ul>
+      <li>不用数据库：告警模块的既有约束是"绝不写库"，为了去重去开一张表，等于把
+          告警通道变成又一个可能拖垮同步的依赖；</li>
+      <li>不用系统时间戳比对：窗口判断仍走进程内 monotonic 语义（mtime 也来自本机），
+          NTP 校时不至于把窗口算成负数；</li>
+      <li>文件系统不可写时**退回进程内去重**（返回一个假路径），绝不因为去重失败而
+          把告警吞掉 —— 宁可多推一条，不可少推一条。</li>
+    </ul>
+    """
+    global _DUP_DIR
+    window = _dedup_seconds()
+    try:
+        if _DUP_DIR is None:
+            import tempfile
+
+            _DUP_DIR = os.path.join(tempfile.gettempdir(), "ai-ready-sync-alerts")
+            os.makedirs(_DUP_DIR, exist_ok=True)
+        digest = hashlib.sha1(f"{event}|{key}".encode("utf-8")).hexdigest()[:20]
+        path = os.path.join(_DUP_DIR, f"{digest}.ts")
+        if window > 0:
+            try:
+                age = time.time() - os.path.getmtime(path)
+                if 0 <= age < window:
+                    return None
+            except OSError:
+                pass  # 文件还不存在（或已过期被清掉）—— 照常发
+        return path
+    except Exception:                            # noqa: BLE001 - 去重失败不能吞掉告警
+        logger.debug("告警跨进程去重不可用（退回进程内去重）")
+        return os.devnull + f".{event}"          # 写不进去也无害的占位
+
+
+def _touch_marker(path: Optional[str]) -> None:
+    """记下"这条已发"（`_dup_marker` 返回的路径）；失败只 debug。"""
+    if not path:
+        return
+    try:
+        with open(path, "w", encoding="utf-8") as fp:
+            fp.write(str(int(time.time())))
+    except Exception:                            # noqa: BLE001
+        logger.debug("写入告警去重标记失败（不影响告警本身）: {}", path)
+
+
 def _is_duplicate(event: str, key: str) -> bool:
     """按 `(event, key)` 判断是否在去重窗口内已发过"""
     window = _dedup_seconds()
@@ -116,7 +177,12 @@ async def send_alert(event: str, title: str, detail: str) -> bool:
 
     Args:
         event:  事件类型，如 `zero_records` / `watermark_stalled` /
-                `cred_invalid` / `dead_letter_growth`。同时用作去重维度。
+                `cred_invalid` / `dead_letter_growth`。
+                另有一类**不来自本模块**的事件也会走这里：`deletion_candidates`
+                （见 `core/deletion.py` 的 `scan_and_alert_deletions`）——
+                它由调度器的每日 `sync_deletion_scan` 触发，同样按 event+title 去重。
+                统一走同一个函数是为了「去重窗口、通道回退、失败只 warning」这三件事
+                只有一份实现，不为新事件再造一套告警通道。
         title:  标题（一行说清出了什么事）
         detail: 明细（可多行；超过 1500 字截断，避免被接收端拒收或刷屏）
 
@@ -135,11 +201,19 @@ async def send_alert(event: str, title: str, detail: str) -> bool:
     if _is_duplicate(event, key):
         logger.debug("同步异常告警 [{}] 在去重窗口内已发送，跳过: {}", event, key)
         return False
+    # 再挡一道**跨进程**去重：每日对账这类低频告警，进程一重启就会重新推一遍，
+    # 见 `_dup_marker`。返回 None 表示窗口内已经发过。
+    marker = _dup_marker(event, key)
+    if marker is None:
+        logger.debug("同步异常告警 [{}] 在跨进程去重窗口内已发送，跳过: {}", event, key)
+        _mark_sent(event, key)
+        return False
 
     url = _webhook_url()
     if not url:
         # 没配通道：日志已经写了（上面那条 warning），不重复，也不报错。
         _mark_sent(event, key)
+        _touch_marker(marker)
         logger.debug("未配置 SYNC_ALERT_WEBHOOK / DEAD_LETTER_ALERT_WEBHOOK，告警仅落日志")
         return False
 
@@ -167,6 +241,7 @@ async def send_alert(event: str, title: str, detail: str) -> bool:
         return False
 
     _mark_sent(event, key)
+    _touch_marker(marker)
     return True
 
 

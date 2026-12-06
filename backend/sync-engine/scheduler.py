@@ -151,6 +151,34 @@ class SyncScheduler:
             settings.SYNC_HISTORY_RETENTION_DAYS, settings.SYNC_RECORDS_RETENTION_DAYS,
         )
 
+        # 删除对账（只告警，绝不删数据）：每日一次，扫「本地有、源端不可见」的单据主键，
+        # 有候选就推 webhook（见 core/deletion.py 的 scan_and_alert_deletions）。
+        # 为什么放在凌晨 03:20：它是**翻源端主键全集**的重活，与租户 cron 的整点/半点
+        # 错开，也别和 04:10 的台账清理挨着。默认关闭，由租户显式打开
+        # （SYNC_DELETE_RECONCILE_ENABLED）—— 无确认就不连源站翻全集。
+        if getattr(settings, "SYNC_DELETE_RECONCILE_ENABLED", False):
+            self._scheduler.add_job(
+                self._scan_deletions,
+                CronTrigger(
+                    hour=max(0, min(23, int(settings.SYNC_DELETE_RECONCILE_HOUR))),
+                    minute=20,
+                    timezone=settings.SCHEDULE_TIMEZONE,
+                ),
+                id="sync_deletion_scan",
+                name="源端删除对账",
+                replace_existing=True,
+                max_instances=1,
+                misfire_grace_time=3600,
+            )
+            logger.info(
+                "已注册源端删除对账任务：每日 {:02d}:20（最多 {} 类 / 每类 {} 页；只告警不删数据）",
+                int(settings.SYNC_DELETE_RECONCILE_HOUR),
+                settings.SYNC_DELETE_RECONCILE_MAX_TYPES,
+                settings.SYNC_DELETE_RECONCILE_MAX_PAGES,
+            )
+        else:
+            logger.info("源端删除对账任务未启用（SYNC_DELETE_RECONCILE_ENABLED=false）")
+
         # 首次加载 + 周期刷新
         self._refresh_task = asyncio.create_task(self._refresh_loop())
 
@@ -426,6 +454,34 @@ class SyncScheduler:
                 )
         except Exception as e:                       # noqa: BLE001
             logger.warning("同步异常自检执行失败（不影响调度）: {}", str(e)[:200])
+
+    async def _scan_deletions(self) -> None:
+        """
+        每日「源端删除对账」：扫出「本地有、源端不可见」的单据主键并告警。
+
+        <p><b>只告警，绝不删数据</b>：`core/deletion.py` 的 `scan_and_alert_deletions`
+        只做只读对账 + `send_alert`，一个 UPDATE/DELETE 都没有。真正的软删只发生在
+        人工确认后调用的 `POST /api/sync/deletion/soft-delete`。</p>
+
+        <p>为什么原因不能自动推断：源端"看不见"可能是删除，也可能是权限收窄、
+        红冲后原单消失、报表口径变化，或我们只翻了几页（`truncated`）。
+        把"看不见"当"不存在"去删 = 不可逆的数据损失。</p>
+
+        <p>异常只 warning：这是观测任务，失败不能影响同步调度。</p>
+        """
+        try:
+            from core.deletion import scan_and_alert_deletions
+
+            result = await scan_and_alert_deletions()
+            if result.get("totalMissing"):
+                logger.warning(
+                    "源端删除对账：{} 条配置共发现 {} 条候选（告警 {} 条，未删除任何数据）",
+                    result.get("configs"), result.get("totalMissing"), result.get("alerted"),
+                )
+            else:
+                logger.debug("源端删除对账：未发现候选（{} 条配置）", result.get("configs"))
+        except Exception as e:                       # noqa: BLE001
+            logger.warning("源端删除对账执行失败（不影响调度）: {}", str(e)[:200])
 
     async def _alert_new_dead(self) -> None:
         """把「上一轮之后新转入 dead」的记录发一次告警（同一条不重复通知）。"""

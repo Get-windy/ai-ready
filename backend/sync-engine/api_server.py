@@ -31,6 +31,10 @@ from core.pii import redact_text
 # 回滚清空的确认词：必须由调用方显式带上，防止"少传一个参数就把数据清了"
 PURGE_CONFIRM_WORD = "PURGE"
 
+# 删除传播（软删）的确认词：与清库同一个设计——真实删除必须显式带上它。
+# 两个词分开是为了让审计日志一眼看出"这次是清库还是按单号软删"。
+SOFT_DELETE_CONFIRM_WORD = "SOFT_DELETE"
+
 
 def _purgeable_tables(bill_types: list, scope: str = "biz") -> list:
     """回滚清空**允许删的表**。
@@ -461,6 +465,112 @@ async def reconcile_deleted_api(request: web.Request) -> web.Response:
              "result": result},
             status=400)
     return web.json_response(result)
+
+
+async def soft_delete_sources_api(request: web.Request) -> web.Response:
+    """
+    **删除传播（按主键软删）**：`POST /api/sync/deletion/soft-delete`
+
+    Body:
+    ```
+    {"config_id": 7, "bill_type": "601",
+     "source_ids": ["1393425168", "-1755"],   # 必填：源侧 billid（数字字符串）
+     "actor": "zhangsan",                      # 可选：审计操作人
+     "dry_run": true,                          # 可选，默认 true
+     "confirm": "SOFT_DELETE"}                 # 真实执行时必填
+    ```
+
+    <p>它是「对账 → 人工确认 → 执行」闭环的最后一步，但**闸门全部在人手上**：</p>
+    <ul>
+      <li>`source_ids` 必须由调用方**逐个点名的**给出（上限 5000）——
+          没有"把该配置所有缺失都删掉"这种入口，最坏情况是"少删"，不可能是"多删"；</li>
+      <li>不传 `dry_run` 或传 true ⇒ 只统计命中行数，一行都不改；</li>
+      <li>真实删除必须同时满足 `dry_run=false` **且** `confirm=SOFT_DELETE` ——
+          两个条件分开写，是为了让"只想预览却写错参数"的调用在第一步就撞墙；</li>
+      <li>表名只来自引擎白名单（`BILL_TYPE_TABLE_MAPPING[bill_type][0]`），
+          调用方**不能**指定表；删除范围固定带 `tenant_id`（取配置的租户）；</li>
+      <li>只更新 `deleted = 0` 的行（幂等，也绝不"复活"已删行）；</li>
+      <li>真实执行前先写 `sync_deletion_audit`（V11.761.0），写不进去 ⇒ 中止、返回 500。</li>
+    </ul>
+
+    <p>返回 `auditId` / `requested` / `affected` / `dryRun`，可按 `auditId` 去
+    `sync_deletion_audit` 核对；`dropped` 里是非数字/重复而被忽略的主键原值。</p>
+    """
+    try:
+        body = await request.json()
+    except Exception:
+        return web.json_response({"success": False, "message": "请求体必须是 JSON"}, status=400)
+    if not isinstance(body, dict):
+        return web.json_response({"success": False, "message": "请求体必须是 JSON 对象"}, status=400)
+
+    config_id = body.get("config_id")
+    bill_type = body.get("bill_type")
+    source_ids = body.get("source_ids")
+
+    if not config_id:
+        return web.json_response({"success": False, "message": "缺少 config_id"}, status=400)
+    if not bill_type:
+        return web.json_response({"success": False, "message": "缺少 bill_type"}, status=400)
+    if not isinstance(source_ids, list) or not source_ids:
+        # 空列表直接拒：它最可能的成因是上游取错了变量，
+        # 而"空 source_ids 不做任何事却返回成功"会让人误以为处理过了。
+        return web.json_response(
+            {"success": False, "message": "source_ids 必须是非空数组（逐个点名的源主键）"},
+            status=400)
+
+    dry_run = bool(body.get("dry_run", True))
+    confirm = str(body.get("confirm") or "")
+    if not dry_run and confirm != SOFT_DELETE_CONFIRM_WORD:
+        return web.json_response({
+            "success": False,
+            "message": ("真实删除需要确认词：先以 dry_run=true 预览命中行数，"
+                        "确认后带 dry_run=false 且 confirm=%s" % SOFT_DELETE_CONFIRM_WORD),
+            "confirmWord": SOFT_DELETE_CONFIRM_WORD,
+        }, status=400)
+
+    from core.deletion import MAX_SOURCE_IDS, soft_delete_sources
+
+    try:
+        result = await soft_delete_sources(
+            config_id=int(config_id),
+            bill_type=str(bill_type),
+            source_ids=source_ids,
+            actor=str(body.get("actor") or body.get("operator") or ""),
+            dry_run=dry_run,
+        )
+    except Exception as e:                      # noqa: BLE001 - 兜底：删除链路不该 500 掉堆栈
+        logger.exception("软删接口异常: configId={} billType={}", config_id, bill_type)
+        return web.json_response(
+            {"success": False, "dryRun": dry_run,
+             "message": f"软删失败: {redact_text(e)[:300]}"}, status=500)
+
+    if not result.get("success"):
+        status = int(result.get("status") or 400)
+        return web.json_response({
+            "success": False, "dryRun": dry_run,
+            "message": result.get("error") or "软删未执行",
+            "configId": result.get("configId"), "billType": result.get("billType"),
+            "table": result.get("table"), "maxSourceIds": MAX_SOURCE_IDS,
+        }, status=status)
+
+    return web.json_response({
+        "success": True,
+        "dryRun": bool(result.get("dryRun")),
+        "configId": result.get("configId"),
+        "tenantId": result.get("tenantId"),
+        "billType": result.get("billType"),
+        "table": result.get("table"),
+        "requested": int(result.get("requested") or 0),
+        "matched": int(result.get("matched") or 0),
+        "affected": int(result.get("affected") or 0),
+        "dropped": result.get("dropped") or [],
+        "auditId": result.get("auditId"),
+        "actor": result.get("actor"),
+        "message": ("仅预演：未修改任何数据，命中 %d 行" % int(result.get("matched") or 0)
+                    if result.get("dryRun")
+                    else "已软删 %d 行（deleted=1，可按 source_id 人工撤回）"
+                         % int(result.get("affected") or 0)),
+    })
 
 
 async def list_sources(request: web.Request) -> web.Response:
@@ -1923,6 +2033,8 @@ def create_app() -> web.Application:
     app.router.add_get("/metrics", metrics)
     # 源端删除对账（dry-run，只读；差异只告警，绝不自动删数据）
     app.router.add_post("/api/sync/reconcile-deleted", reconcile_deleted_api)
+    # 删除传播（按人工点名的 source_id 软删；真实执行需 dry_run=false + confirm=SOFT_DELETE）
+    app.router.add_post("/api/sync/deletion/soft-delete", soft_delete_sources_api)
     app.router.add_get("/api/sync/sources", list_sources)
     app.router.add_post("/api/sync/trigger", trigger_sync)
     app.router.add_post("/api/sync/master", trigger_master_sync)
