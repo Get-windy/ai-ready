@@ -109,3 +109,18 @@ webpack.config.*
 *.tar.gz
 *.rar
 *.7z
+
+# ── 后端镜像构建（context=.）只需要 backend/ ──
+# 这些目录会让构建上下文从几十 MB 膨胀到数 GB（frontend/node_modules 就 2GB+），
+# 传输本身就要十几分钟，且经常让人误以为构建卡死。
+frontend/
+backups/
+uploads/
+docs/
+tools/
+tool-results/
+scripts/
+deploy/
+.atcode/
+.amoss/
+*.tar.gz
