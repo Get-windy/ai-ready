@@ -499,8 +499,10 @@ def repair_status_from_records(
             has_source_id_col = "source_id" in cols
             select_origin = has_source_id_col and (need_origin or key_is_numeric)
             origin_expr = "source_id::text, " if select_origin else ""
-            # 状态列必须读：无论白名单里有没有 status，审核基线判定都依赖它
-            status_expr = "status, " if has_status_col else ""
+            # sync_records 没有 status 列：状态基线是 mapped_status（上面已单独 SELECT）。
+            # 之前这里按**业务表**是否有 status 决定是否读 sync_records.status，
+            # 导致 repair 直接报 `column "status" does not exist`。
+            status_expr = ""
             # ext_info 只在「有同步来源标记」时才读，没有该列的表跳过这一段
             ext_expr = "ext_info, " if need_origin and "ext_info" in cols else ""
 

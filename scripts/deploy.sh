@@ -79,6 +79,11 @@ for s in ${SERVICES[*]}; do
   docker tag  '$REG_VPC/$PREFIX-'\$s':$VERSION' '$PREFIX-'\$s':$VERSION'
 done
 IMAGE_TAG=$VERSION docker compose up -d --no-build $DEPS_FLAG ${SERVICES[*]}
+# backend 重建后容器 IP 会变，而 frontend 的 nginx 在启动时缓存了上游地址：
+# 不重启前端会出现「后端 healthy、所有 /api 返回 502」（2026-12-06 实报）。
+if [[ " ${SERVICES[*]} " == *" backend "* ]]; then
+  docker restart '$PREFIX-frontend' >/dev/null 2>&1 || true
+fi
 docker compose ps
 REMOTE
 
