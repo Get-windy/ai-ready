@@ -401,10 +401,13 @@ class AiReadyTargetAdapter(TargetAdapter):
             async with self._get_session() as session:
                 cnt = (await session.execute(
                     text("""
-                        SELECT COUNT(*) FROM sync_records
-                         WHERE tenant_id = :tid AND config_id = :cid AND bill_type = :bt
+                        -- 唯一键是 (tenant_id, source_name, source_id)；按 config_id 数会因
+                        -- 配置切换/更新把历史行算丢，导致“核对永远不一致”。跨类型同 source_id
+                        -- 也要按 (source_name, source_id) 去重，不能裸 COUNT(*)。
+                        SELECT COUNT(DISTINCT (source_name, source_id)) FROM sync_records
+                         WHERE tenant_id = :tid AND bill_type = :bt
                     """),
-                    {"tid": tenant_id, "cid": config_id, "bt": bill_type},
+                    {"tid": tenant_id, "bt": bill_type},
                 )).scalar()
             return int(cnt or 0)
         except Exception as e:  # noqa: BLE001 - 核对失败不中断同步

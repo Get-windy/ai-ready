@@ -112,8 +112,39 @@ class SyncScheduler:
         asyncio.create_task(self._reap_stale_runs(force_all=True))
         logger.info("已注册运行看门狗：启动时 + 每 10 分钟一次")
 
+        # 凭据可解性巡检：密钥错位/容器重建后密钥丢失时，所有配置都会“登录失败”，
+        # 但报错指向账号密码，极难定位。启动时先把不可解的口令列出来。
+        asyncio.create_task(self._check_credentials())
+
         # 首次加载 + 周期刷新
         self._refresh_task = asyncio.create_task(self._refresh_loop())
+
+    async def _check_credentials(self) -> None:
+        """启动时检查启用配置里的口令能否用本机密钥解开（只记日志，不改数据）。"""
+        try:
+            from sqlalchemy import text
+
+            from core.crypto import decrypt
+            from core.db import get_session_factory
+
+            async with get_session_factory()() as session:
+                rows = (await session.execute(text(
+                    "SELECT id, source_password FROM sync_data_source "
+                    "WHERE status = 1 AND deleted = 0"))).all()
+            bad = []
+            for cid, pwd in rows:
+                try:
+                    decrypt(pwd)
+                except Exception as e:                  # noqa: BLE001
+                    bad.append((int(cid), str(e)[:80]))
+            if bad:
+                logger.error(
+                    "凭据巡检：{} 条启用配置的口令无法解密（密钥不一致或密文损坏）: {}",
+                    len(bad), bad[:5])
+            else:
+                logger.info("凭据巡检：{} 条启用配置的口令均可解密", len(rows))
+        except Exception as e:                          # noqa: BLE001
+            logger.warning("凭据巡检失败（不影响调度）: {}", str(e)[:160])
 
     async def _reap_stale_runs(self, force_all: bool = False) -> None:
         """收口无活动的 running 运行/步骤（不阻断调度）。"""
@@ -150,7 +181,9 @@ class SyncScheduler:
                 continue  # 无变化
 
             try:
-                trigger = CronTrigger.from_crontab(cron)
+                # 按业务时区解释 cron（容器/服务器通常是 UTC）
+                trigger = CronTrigger.from_crontab(
+                    cron, timezone=settings.SCHEDULE_TIMEZONE)
             except (ValueError, TypeError) as e:
                 logger.warning(
                     "配置 {} 的 cron 表达式非法（{}），跳过调度: {}",

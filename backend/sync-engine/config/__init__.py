@@ -109,6 +109,13 @@ class Settings(BaseSettings):
     SCHEDULE_REFRESH_INTERVAL: int = 60
     # 未单独配置 sync_cron 的租户使用的兜底 cron
     DEFAULT_TENANT_CRON: str = "*/30 * * * *"
+    # 增量水位回看重叠（分钟）：上次同步开始后到结束前的数据可能被漏掉，
+    # 左边界回看一段 + 幂等 upsert，保证不漏数（重复写是安全的）。
+    SYNC_WATERMARK_OVERLAP_MIN: int = 15
+    # 租户 cron 的**业务时区**：引擎容器通常是 UTC，而用户在配置页填的是本地
+    # 业务时间（如「0 2 * * *」= 凌晨 2 点）。不指定时区会被当成 UTC 执行，
+    # 实际跑到本地上午 10 点（2026-12-06 核实）。多地域租户可按需覆盖。
+    SCHEDULE_TIMEZONE: str = "Asia/Shanghai"
 
     # ── HTTP API ──
     SYNC_API_HOST: str = "127.0.0.1"

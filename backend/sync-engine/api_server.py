@@ -1324,6 +1324,23 @@ async def get_state(request: web.Request) -> web.Response:
     })
 
 
+async def reload_mapping_cache(request: web.Request) -> web.Response:
+    """
+    让引擎立即失效字段映射缓存。
+
+    <p>映射缓存 TTL 是 300 秒；发布/回滚后在等 5 分钟会让用户以为“发布没生效”。
+    Java 侧发布成功后调用本端点（best-effort）。</p>
+    """
+    try:
+        from adapters.mapping.ql361_mapping import clear_mapping_cache
+        clear_mapping_cache()
+        logger.info("收到映射重载请求：字段映射缓存已清空")
+        return web.json_response({"success": True})
+    except Exception as e:                          # noqa: BLE001
+        logger.warning("清理映射缓存失败: {}", str(e)[:160])
+        return web.json_response({"success": False, "message": str(e)[:200]}, status=500)
+
+
 def create_app() -> web.Application:
     """创建 aiohttp 应用"""
     app = web.Application()
@@ -1345,6 +1362,7 @@ def create_app() -> web.Application:
     app.router.add_post("/api/sync/update-all", update_all_bill_types)
     app.router.add_get("/api/sync/state", get_state)
     app.router.add_post("/api/sync/verify", verify_counts)
+    app.router.add_post("/api/sync/mapping/reload", reload_mapping_cache)
     app.router.add_post("/api/sync/pause", pause_sync)
     app.router.add_post("/api/sync/resume", resume_sync)
     return app

@@ -23,9 +23,15 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -76,6 +82,9 @@ public class SyncMappingV2ServiceImpl implements SyncMappingV2Service {
     private final SyncMappingRevisionMapper revisionMapper;
     private final SyncValueMappingMapper valueMapMapper;
     private final SyncSourceSchemaFieldMapper schemaFieldMapper;
+
+    @Value("${sync-engine.api-url:http://127.0.0.1:9800}")
+    private String engineApiUrl;
 
     private final TransformEngine engine = new TransformEngine();
 
@@ -865,7 +874,27 @@ public class SyncMappingV2ServiceImpl implements SyncMappingV2Service {
         revisionMapper.insert(revision);
 
         log.info("发布映射方案: profile={} v{} rows={}", profile.getId(), newVersion, published.size());
+        notifyEngineMappingReload();
         return profile;
+    }
+
+    /**
+     * 发布/回滚后主动让引擎失效映射缓存（best-effort）。
+     *
+     * <p>引擎侧缓存 TTL 是 300 秒；不通知的话用户发布后会以为“没生效”。
+     * 引擎没起/网络抖动都不影响发布本身。</p>
+     */
+    private void notifyEngineMappingReload() {
+        try {
+            HttpRequest req = HttpRequest.newBuilder(
+                            URI.create(engineApiUrl + "/api/sync/mapping/reload"))
+                    .timeout(Duration.ofSeconds(3))
+                    .POST(HttpRequest.BodyPublishers.noBody())
+                    .build();
+            HttpClient.newHttpClient().send(req, HttpResponse.BodyHandlers.discarding());
+        } catch (Exception e) {
+            log.warn("通知引擎刷新映射缓存失败（不影响发布）: {}", e.getMessage());
+        }
     }
 
     /** 读某版本快照；实体映射读不到时回退 {@code ::text} 读法并反序列化 */
