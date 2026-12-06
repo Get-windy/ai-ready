@@ -503,8 +503,10 @@ def repair_status_from_records(
             # 之前这里按**业务表**是否有 status 决定是否读 sync_records.status，
             # 导致 repair 直接报 `column "status" does not exist`。
             status_expr = ""
-            # ext_info 只在「有同步来源标记」时才读，没有该列的表跳过这一段
-            ext_expr = "ext_info, " if need_origin and "ext_info" in cols else ""
+            # sync_records 没有 ext_info 列（它属于业务表）——之前按业务表列名
+            # 决定是否从 sync_records 读，导致 repair 报 column "ext_info" does not exist。
+            # 来源校验改用 source_id 与源 billid 比对（_is_synced_row 的主判据）。
+            ext_expr = ""
 
             scanned = mapped_count = updated = 0
             protected = skipped_unverified = would_update = 0
