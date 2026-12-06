@@ -285,27 +285,6 @@ public class SyncConfigController {
                 syncEngineLauncher.updateAllBillTypes(id)));
     }
 
-    @PostMapping("/{id}/repair")
-    @Operation(summary = "本地补齐同步状态（不重拉源系统）")
-    @SaCheckPermission("system:dataimport:sync")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> repairStatus(
-            @PathVariable Long id,
-            @RequestParam(required = false) String billType,
-            @RequestParam(defaultValue = "false") boolean dryRun) {
-        if (syncConfigService.getConfig(id) == null) {
-            return ResponseEntity.ok(ApiResponse.success(Map.of(
-                    "success", false, "message", "同步配置不存在或不属于当前租户")));
-        }
-        if (!syncEngineLauncher.ensureRunning()) {
-            return ResponseEntity.ok(ApiResponse.success(Map.of(
-                    "success", false,
-                    "message", "同步引擎不可用（已尝试自动启动但未就绪）；"
-                            + "请查看 backend/sync-engine/logs/ 下的日志")));
-        }
-        return ResponseEntity.ok(ApiResponse.success(
-                syncEngineLauncher.repairStatus(id, billType, dryRun)));
-    }
-
     /**
      * 同步基础资料（异步）。
      *

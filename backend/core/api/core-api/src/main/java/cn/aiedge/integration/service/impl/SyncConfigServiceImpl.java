@@ -498,9 +498,9 @@ public class SyncConfigServiceImpl implements SyncConfigService {
 
     /**
      * 5 段 crontab 合法性（与引擎 APScheduler 的 {@code from_crontab} 同口径）。
-     * 包级可见是为了单测能直接覆盖，不必启动 Spring 上下文。
+     * public：调度页计算 nextRunAt 时 iapaas 包也要复用同一口径。
      */
-    static boolean isValidCrontab5(String cron) {
+    public static boolean isValidCrontab5(String cron) {
         if (cron == null) {
             return false;
         }

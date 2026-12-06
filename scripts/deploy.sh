@@ -81,7 +81,15 @@ done
 IMAGE_TAG=$VERSION docker compose up -d --no-build $DEPS_FLAG ${SERVICES[*]}
 # backend 重建后容器 IP 会变，而 frontend 的 nginx 在启动时缓存了上游地址：
 # 不重启前端会出现「后端 healthy、所有 /api 返回 502」（2026-12-06 实报）。
+# 必须先等后端真正常（Flyway + Spring 约 100s），否则重启后的 nginx 仍指向
+# 一个还没监听 5655 的容器，窗口期依旧是 502。
 if [[ " ${SERVICES[*]} " == *" backend "* ]]; then
+  echo "==> 等待 backend 健康后再重启 frontend"
+  for i in $(seq 1 60); do
+    st=$(docker inspect -f '{{.State.Health.Status}}' '$PREFIX-backend' 2>/dev/null || echo missing)
+    [ "$st" = "healthy" ] && break
+    sleep 3
+  done
   docker restart '$PREFIX-frontend' >/dev/null 2>&1 || true
 fi
 docker compose ps
