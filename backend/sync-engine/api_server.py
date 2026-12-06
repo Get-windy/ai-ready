@@ -723,7 +723,8 @@ async def repair_status(request: web.Request) -> web.Response:
     只有上线前的一次性存量补齐才允许传 `"allow_unverified": true`。</p>
 
     Body: `{"config_id": N}`，可选
-    `{"bill_type": "905", "dry_run": true, "allow_unverified": false}`。
+    `{"bill_type": "905", "dry_run": true, "allow_unverified": false,
+      "columns": ["status", "total_amount"]}`；`columns` 缺省 `["status"]`。
     """
     try:
         body = await request.json()
@@ -752,6 +753,9 @@ async def repair_status(request: web.Request) -> web.Response:
             body.get("bill_type"),
             bool(body.get("dry_run")),
             allow_unverified=bool(body.get("allow_unverified")),
+            # 列白名单：缺省 ["status"]（保持旧行为）；可传数组或逗号分隔字符串。
+            # 映射修正后只回填受影响的列，避免把本地已改过的其它字段一起覆盖。
+            columns=body.get("columns"),
         )
     except Exception as e:                              # noqa: BLE001
         logger.exception("本地补齐状态失败")

@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SyncMappingPublishSemanticsTest {
 
     private final SyncMappingV2ServiceImpl service = new SyncMappingV2ServiceImpl(
-            null, null, null, null, null, null, null);
+            null, null, null, null, null, null, null, null);
 
     @Test
     @DisplayName("快照 → 草稿行 → 快照：可逆（回滚不会丢关键列）")
