@@ -38,16 +38,20 @@ class SyncCredCipherTest {
     }
 
     @Test
-    @DisplayName("配置密钥 → 密文带 enc:v1: 前缀、能还原，并打印给跨语言校验")
+    @DisplayName("配置密钥 → 密文带 enc:v2:<keyId>: 前缀、能还原，并打印给跨语言校验")
     void encryptsAndRoundTripsWhenKeyConfigured() {
         assumeTrue(SyncCredCipher.isKeyConfigured(), "未配置 SYNC_CRED_KEY：走明文分支，见下一个用例");
 
         String plain = "ql361-跨语言往返-9F3a!@#";
         String cipher = SyncCredCipher.encrypt(plain);
 
-        assertTrue(cipher.startsWith(SyncCredCipher.PREFIX), "密文必须带 enc:v1: 前缀");
-        assertTrue(cipher.substring(SyncCredCipher.PREFIX.length())
-                        .matches("[A-Za-z0-9+/]+={0,2}"), "信封必须是标准 base64");
+        assertTrue(cipher.startsWith(SyncCredCipher.PREFIX_V2), "密文必须带 enc:v2: 前缀");
+        assertTrue(cipher.matches("enc:v2:[0-9a-f]{8}:[A-Za-z0-9+/]+={0,2}"),
+                "v2 信封 = keyId + 标准 base64");
+        assertEquals(SyncCredCipher.currentKeyId(),
+                cipher.substring(SyncCredCipher.PREFIX_V2.length(),
+                        SyncCredCipher.PREFIX_V2.length() + 8),
+                "密文里的 keyId 必须是当前钥");
         assertEquals(plain, SyncCredCipher.decrypt(cipher), "本侧往返必须还原");
 
         // 随机 IV ⇒ 同一明文两次加密不同（GCM 不可复用 nonce）
