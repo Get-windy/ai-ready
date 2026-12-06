@@ -35,6 +35,10 @@ PURGE_CONFIRM_WORD = "PURGE"
 # 两个词分开是为了让审计日志一眼看出"这次是清库还是按单号软删"。
 SOFT_DELETE_CONFIRM_WORD = "SOFT_DELETE"
 
+# 资料（基础资料）软删的确认词：与单据软删**分开**，避免"预览单据却删了客户"这类误用，
+# 也让审计日志一眼看出这次动的是资料还是单据。
+MASTER_SOFT_DELETE_CONFIRM_WORD = "MASTER_SOFT_DELETE"
+
 
 def _purgeable_tables(bill_types: list, scope: str = "biz") -> list:
     """回滚清空**允许删的表**。
@@ -569,6 +573,201 @@ async def soft_delete_sources_api(request: web.Request) -> web.Response:
         "message": ("仅预演：未修改任何数据，命中 %d 行" % int(result.get("matched") or 0)
                     if result.get("dryRun")
                     else "已软删 %d 行（deleted=1，可按 source_id 人工撤回）"
+                         % int(result.get("affected") or 0)),
+    })
+
+
+async def master_deletion_scan_api(request: web.Request) -> web.Response:
+    """
+    **资料删除对账（dry-run，只读）**：`POST /api/sync/master-deletion/scan`
+
+    Body: `{"config_id": 7, "kinds": ["goods", "customer"]}`（`kinds` 可选）
+
+    <p>单据侧的删除对账（`/api/sync/reconcile-deleted`）对的是 `sync_records.source_id`，
+    而**资料**落的是档案表、幂等键是业务编码，根本不进 `sync_records` ——
+    源端删了一个客户/商品，本地档案照旧存在、单据还能继续选到它。
+    这里补上资料的差集：翻源端该类资料的**编码全集**，与本地档案表（`deleted = 0`）
+    逐编码比对，只报告「本地有、源端这次没看见」，**一行都不写**。</p>
+
+    <p>支持的 kind 与目标表/键列见 `core/master_deletion.supported_kinds()`：
+    goods→erp_product.product_code、customer/supplier/logistics→biz_party.party_code
+    （带 roles 过滤）、store→erp_warehouse.warehouse_code、
+    brand→erp_product_brand.brand_name、unit→erp_product_unit_dict.unit_name、
+    region→erp_customer_region.region_code、tag→erp_mall_tag.tag_name（仅供参考）。</p>
+
+    <p><b>差异只告警，人工确认后才处理</b>：`missing` 的原因远不止删除
+    （权限收窄 / 分页截断 `truncated` / 源接口口径变化），删错一次不可逆。
+    确认后调用 `POST /api/sync/master-deletion/soft-delete`。</p>
+    """
+    try:
+        body = await request.json()
+    except Exception:
+        return web.json_response({"success": False, "message": "请求体必须是 JSON"}, status=400)
+    if not isinstance(body, dict):
+        return web.json_response({"success": False, "message": "请求体必须是 JSON 对象"}, status=400)
+
+    config_id = body.get("config_id")
+    if not config_id:
+        return web.json_response({"success": False, "message": "缺少 config_id"}, status=400)
+    try:
+        config_id = int(config_id)
+    except (TypeError, ValueError):
+        return web.json_response({"success": False, "message": "config_id 必须是数字"}, status=400)
+
+    kinds = body.get("kinds")
+    if kinds is not None and (not isinstance(kinds, list) or not kinds):
+        # 空数组 = \"扫什么？\" —— 按全量扫会让人以为\"我指定的那几类\"扫了，语义太危险
+        return web.json_response(
+            {"success": False, "message": "kinds 必须是非空数组（不传表示按默认顺序扫）"},
+            status=400)
+
+    try:
+        max_kinds = int(body.get("max_kinds") or 0) or None
+    except (TypeError, ValueError):
+        max_kinds = None
+
+    from core.db import get_config_by_id
+
+    config = await get_config_by_id(config_id)
+    if config is None:
+        return web.json_response({"success": False, "message": "同步配置不存在"}, status=404)
+
+    from core.master_deletion import scan_master_deletions
+
+    try:
+        # 全程 await（源端 aiohttp、本地 asyncpg），不阻塞事件循环；
+        # 但它会翻源端全集（与一次资料同步等量），调用方要按\"慢接口\"的超时来调。
+        result = await scan_master_deletions(
+            config_id=config_id,
+            kinds=kinds,
+            max_kinds=max_kinds or 8,
+        )
+    except Exception as e:                      # noqa: BLE001 - 兜底：扫描不该 500 掉整条链路
+        logger.exception("资料删除对账失败: configId={}", config_id)
+        return web.json_response(
+            {"success": False, "dryRun": True, "message": f"对账失败: {str(e)[:300]}"}, status=500)
+
+    if not result.get("success"):
+        return web.json_response(
+            {"success": False, "dryRun": True, "message": result.get("error") or "对账未执行",
+             "result": result},
+            status=400)
+    return web.json_response(result)
+
+
+async def master_soft_delete_api(request: web.Request) -> web.Response:
+    """
+    **资料删除传播（按编码软删）**：`POST /api/sync/master-deletion/soft-delete`
+
+    Body:
+    ```
+    {"config_id": 7, "kind": "customer",
+     "codes": ["C001", "C002"],              # 必填：人工点名的资料编码
+     "actor": "zhangsan",                    # 可选：审计操作人
+     "dry_run": true,                        # 可选，默认 true
+     "confirm": "MASTER_SOFT_DELETE"}        # 真实执行时必填
+    ```
+
+    <p>闸门全部在人手上：</p>
+    <ul>
+      <li>`codes` 必须由调用方**逐个点名**（上限 5000）—— 没有\"把该配置所有缺失都删掉\"
+          这种入口，最坏情况是\"少删\"，不可能是\"多删\"；</li>
+      <li>不传 `dry_run` 或传 true ⇒ 只统计命中行数，一行都不改、不写审计；</li>
+      <li>真实删除必须同时 `dry_run=false` **且** `confirm=MASTER_SOFT_DELETE`；</li>
+      <li>表名/键列只来自引擎白名单（`master_sync.TARGETS` + 标识符校验），
+          调用方**不能**指定表；删除范围固定带 `tenant_id`（取配置的租户），
+          客户/供应商/物流额外带 `roles`；</li>
+      <li>只更新 `deleted = 0` 的行（幂等，也绝不\"复活\"已删行）；</li>
+      <li>真实执行前先写 `sync_master_deletion_audit`（V11.762.0），写不进去 ⇒ 中止、返回 500。</li>
+    </ul>
+
+    <p>返回 `auditId` / `requested` / `matched` / `affected` / `dryRun` / `dropped`，
+    可按 `auditId` 去 `sync_master_deletion_audit` 核对。</p>
+    """
+    try:
+        body = await request.json()
+    except Exception:
+        return web.json_response({"success": False, "message": "请求体必须是 JSON"}, status=400)
+    if not isinstance(body, dict):
+        return web.json_response({"success": False, "message": "请求体必须是 JSON 对象"}, status=400)
+
+    config_id = body.get("config_id")
+    kind = body.get("kind")
+    codes = body.get("codes")
+
+    if not config_id:
+        return web.json_response({"success": False, "message": "缺少 config_id"}, status=400)
+    if not kind:
+        return web.json_response({"success": False, "message": "缺少 kind"}, status=400)
+    if not isinstance(codes, list) or not codes:
+        # 空列表直接拒：最可能的成因是上游取错了变量，
+        # 而\"空 codes 什么也没做却返回成功\"会让人误以为处理过了。
+        return web.json_response(
+            {"success": False, "message": "codes 必须是非空数组（逐个点名的资料编码）"},
+            status=400)
+
+    # 只有显式 false 才是真实执行：`body.get("dry_run", True)` 遇到 null 会返回 None，
+    # 沿用 core/master_deletion 的 `is not False` 口径，避免\"传了 null 就真删\"。
+    dry_run = body.get("dry_run", True) is not False
+    confirm = str(body.get("confirm") or "")
+    if not dry_run and confirm != MASTER_SOFT_DELETE_CONFIRM_WORD:
+        return web.json_response({
+            "success": False,
+            "message": ("真实删除需要确认词：先以 dry_run=true 预览命中行数，"
+                        "确认后带 dry_run=false 且 confirm=%s"
+                        % MASTER_SOFT_DELETE_CONFIRM_WORD),
+            "confirmWord": MASTER_SOFT_DELETE_CONFIRM_WORD,
+        }, status=400)
+
+    from core.db import get_config_by_id
+
+    config = await get_config_by_id(int(config_id))
+    if config is None:
+        return web.json_response({"success": False, "message": "同步配置不存在"}, status=404)
+
+    from core.master_deletion import MAX_CODES, soft_delete_master
+
+    try:
+        result = await soft_delete_master(
+            config_id=int(config_id),
+            kind=str(kind),
+            codes=codes,
+            actor=str(body.get("actor") or body.get("operator") or ""),
+            dry_run=dry_run,
+        )
+    except Exception as e:                      # noqa: BLE001 - 删除链路不该 500 掉堆栈
+        logger.exception("资料软删接口异常: configId={} kind={}", config_id, kind)
+        return web.json_response(
+            {"success": False, "dryRun": dry_run,
+             "message": f"资料软删失败: {redact_text(e)[:300]}"}, status=500)
+
+    if not result.get("success"):
+        return web.json_response({
+            "success": False, "dryRun": dry_run,
+            "message": result.get("error") or "资料软删未执行",
+            "configId": result.get("configId"), "kind": result.get("kind"),
+            "table": result.get("table"), "keyCol": result.get("keyCol"),
+            "maxCodes": MAX_CODES,
+        }, status=int(result.get("status") or 400))
+
+    return web.json_response({
+        "success": True,
+        "dryRun": bool(result.get("dryRun")),
+        "configId": result.get("configId"),
+        "tenantId": result.get("tenantId"),
+        "kind": result.get("kind"),
+        "table": result.get("table"),
+        "keyCol": result.get("keyCol"),
+        "roles": result.get("roles"),
+        "requested": int(result.get("requested") or 0),
+        "matched": int(result.get("matched") or 0),
+        "affected": int(result.get("affected") or 0),
+        "dropped": result.get("dropped") or [],
+        "auditId": result.get("auditId"),
+        "actor": result.get("actor"),
+        "message": ("仅预演：未修改任何数据，命中 %d 行" % int(result.get("matched") or 0)
+                    if result.get("dryRun")
+                    else "已软删 %d 行（deleted=1，可按编码人工撤回）"
                          % int(result.get("affected") or 0)),
     })
 
@@ -2035,6 +2234,10 @@ def create_app() -> web.Application:
     app.router.add_post("/api/sync/reconcile-deleted", reconcile_deleted_api)
     # 删除传播（按人工点名的 source_id 软删；真实执行需 dry_run=false + confirm=SOFT_DELETE）
     app.router.add_post("/api/sync/deletion/soft-delete", soft_delete_sources_api)
+    # 资料（基础资料）删除对账（只读）+ 按人工点名编码软删（需 dry_run=false +
+    # confirm=MASTER_SOFT_DELETE）。见 core/master_deletion.py
+    app.router.add_post("/api/sync/master-deletion/scan", master_deletion_scan_api)
+    app.router.add_post("/api/sync/master-deletion/soft-delete", master_soft_delete_api)
     app.router.add_get("/api/sync/sources", list_sources)
     app.router.add_post("/api/sync/trigger", trigger_sync)
     app.router.add_post("/api/sync/master", trigger_master_sync)

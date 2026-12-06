@@ -179,6 +179,35 @@ class SyncScheduler:
         else:
             logger.info("源端删除对账任务未启用（SYNC_DELETE_RECONCILE_ENABLED=false）")
 
+        # 资料（基础资料）删除对账（**只告警，绝不删数据**）：每日一次，扫商品/客户/供应商/
+        # 物流/仓库/品牌/单位/区域/标签的「本地有、源端不可见」编码，有候选就推 webhook
+        # （见 core/master_deletion.py 的 scan_and_alert_master_deletions）。
+        # 为什么和单据对账分开：资料落档案表、幂等键是业务编码，不进 sync_records，
+        # 单据那套对账永远看不到资料（源端删了客户，本地档案照旧、单据还能选到）。
+        # 放在 03:40（默认）：与 03:20 的单据对账错开，也别和 04:10 的台账清理挨着。
+        if getattr(settings, "SYNC_MASTER_DELETE_RECONCILE_ENABLED", False):
+            self._scheduler.add_job(
+                self._scan_master_deletions,
+                CronTrigger(
+                    hour=max(0, min(23, int(settings.SYNC_MASTER_DELETE_RECONCILE_HOUR))),
+                    minute=max(0, min(59, int(settings.SYNC_MASTER_DELETE_RECONCILE_MINUTE))),
+                    timezone=settings.SCHEDULE_TIMEZONE,
+                ),
+                id="sync_master_deletion_scan",
+                name="资料删除对账",
+                replace_existing=True,
+                max_instances=1,
+                misfire_grace_time=3600,
+            )
+            logger.info(
+                "已注册资料删除对账任务：每日 {:02d}:{:02d}（最多 {} 类；只告警不删数据）",
+                int(settings.SYNC_MASTER_DELETE_RECONCILE_HOUR),
+                int(settings.SYNC_MASTER_DELETE_RECONCILE_MINUTE),
+                settings.SYNC_MASTER_DELETE_MAX_KINDS,
+            )
+        else:
+            logger.info("资料删除对账任务未启用（SYNC_MASTER_DELETE_RECONCILE_ENABLED=false）")
+
         # 首次加载 + 周期刷新
         self._refresh_task = asyncio.create_task(self._refresh_loop())
 
@@ -482,6 +511,37 @@ class SyncScheduler:
                 logger.debug("源端删除对账：未发现候选（{} 条配置）", result.get("configs"))
         except Exception as e:                       # noqa: BLE001
             logger.warning("源端删除对账执行失败（不影响调度）: {}", str(e)[:200])
+
+    async def _scan_master_deletions(self) -> None:
+        """
+        每日「资料删除对账」：扫出商品/客户/供应商/物流/仓库/品牌/单位/区域/标签里
+        「本地有、源端不可见」的编码并告警。
+
+        <p><b>只告警，绝不删数据</b>：`core/master_deletion.py` 的
+        `scan_and_alert_master_deletions` 只做只读差集 + `send_alert`，一个 UPDATE 都没有。
+        真正的软删只发生在人工确认后调用的
+        `POST /api/sync/master-deletion/soft-delete`（需 dry_run=false +
+        confirm=MASTER_SOFT_DELETE）。</p>
+
+        <p>为什么资料不能自动删：源端\"看不见\"可能是删除，也可能是权限收窄、分页截断、
+        源接口口径变化。把\"看不见\"当\"不存在\"去删 = 不可逆的数据损失（档案被软删后，
+        历史单据的引用会一起\"消失\"）。</p>
+
+        <p>异常只 warning：这是观测任务，失败不能影响同步调度。</p>
+        """
+        try:
+            from core.master_deletion import scan_and_alert_master_deletions
+
+            result = await scan_and_alert_master_deletions()
+            if result.get("totalMissing"):
+                logger.warning(
+                    "资料删除对账：{} 条配置共发现 {} 条候选（告警 {} 条，未删除任何数据）",
+                    result.get("configs"), result.get("totalMissing"), result.get("alerted"),
+                )
+            else:
+                logger.debug("资料删除对账：未发现候选（{} 条配置）", result.get("configs"))
+        except Exception as e:                       # noqa: BLE001
+            logger.warning("资料删除对账执行失败（不影响调度）: {}", str(e)[:200])
 
     async def _alert_new_dead(self) -> None:
         """把「上一轮之后新转入 dead」的记录发一次告警（同一条不重复通知）。"""

@@ -147,6 +147,27 @@ class Settings(BaseSettings):
     # 每类最多翻几页（防打爆源站；翻不完的类会被标记 truncated，缺失数不计入候选）
     SYNC_DELETE_RECONCILE_MAX_PAGES: int = 30
 
+    # ── 资料（基础资料）删除对账（每日一次，**只告警，绝不自动删数据**）──
+    #
+    # 背景：上面那组只管**单据**（对账 sync_records.source_id）。而商品/客户/供应商/
+    #   物流/仓库/品牌/单位/区域/标签落的是**档案表**、幂等键是业务编码，不进 sync_records，
+    #   所以源端删了一个客户/商品，本地档案照旧存在、单据还能继续选到它
+    #   （见 core/master_deletion.py）。
+    #
+    # ⚠️ 与单据侧同口径的三条：
+    #   ① 定时任务**只读**：翻源端编码全集做差集，命中就推 webhook，一个 UPDATE 都不做；
+    #   ② 真正的软删只在 `POST /api/sync/master-deletion/soft-delete` 发生，且必须
+    #      `dry_run=false` + `confirm=MASTER_SOFT_DELETE`，只按人工点名的编码删；
+    #   ③ 差异原因远不止删除（权限收窄 / 分页截断 / 源接口口径变化），
+    #      所以它只能是"给人看的候选清单"。
+    SYNC_MASTER_DELETE_RECONCILE_ENABLED: bool = True
+    # 每日几点几分跑（本地业务时区 SCHEDULE_TIMEZONE）。放在 03:40：与 03:20 的单据对账
+    # 错开，也别和 04:10 的台账清理挨着（都是翻源站的重活）。
+    SYNC_MASTER_DELETE_RECONCILE_HOUR: int = 3
+    SYNC_MASTER_DELETE_RECONCILE_MINUTE: int = 40
+    # 每轮最多扫几类资料（9 类全翻等于又跑一次资料全量同步）
+    SYNC_MASTER_DELETE_MAX_KINDS: int = 8
+
     # ── 单据来源引用巡检（悬空来源单号）──
     # 周期检查「source_order 有值却解析不到源单」的行：这是「导入顺序错」唯一可观测的量。
     # 间隔单位分钟；告警 webhook 留空时复用 DEAD_LETTER_ALERT_WEBHOOK。
