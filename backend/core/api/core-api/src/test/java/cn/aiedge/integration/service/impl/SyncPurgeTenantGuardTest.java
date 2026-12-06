@@ -87,7 +87,8 @@ class SyncPurgeTenantGuardTest {
         // 引擎按需启停：清库前会 ensureRunning，本测试默认引擎可用（不可用那条路另一个用例覆盖）
         when(engineLauncher.ensureRunning()).thenReturn(true);
 
-        service = new SyncConfigServiceImpl(configMapper, engineLauncher);
+        // 新增的审计/漂移/用户 Mapper 与清库路径无关，测试里传 null 即可
+        service = new SyncConfigServiceImpl(configMapper, engineLauncher, null, null, null);
         ReflectionTestUtils.setField(service, "syncEngineApiUrl",
                 "http://127.0.0.1:" + fakeEngine.getAddress().getPort());
     }
