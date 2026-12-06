@@ -88,6 +88,26 @@ public class SyncMappingV2Controller {
         return Result.ok(mappingService.listRevisions(id));
     }
 
+    /**
+     * 方案发布/回滚审计（新→旧，分页）。
+     *
+     * <p>回答「这个方案是谁在什么时候发布/回滚的、发了多少行、涉及哪些单据类型」——
+     * 版本记录（{@code /revisions}）只给内容快照，不给动作与操作人。审计只读，
+     * 写入在发布流程里（{@code SyncMappingV2ServiceImpl#doPublish}）。</p>
+     *
+     * <p>返回 {@code records/total/current/size/pages}；{@code id} / {@code profileId} /
+     * {@code tenantId} / {@code actorId} 均为字符串（雪花号，见 Controller 里的说明）。</p>
+     */
+    @SaCheckPermission("system:dataimport:list")
+    @GetMapping("/profiles/{id}/audit")
+    @Operation(summary = "方案发布/回滚审计记录（分页）")
+    public Result<Map<String, Object>> listAudits(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "1") Integer pageNum,
+            @RequestParam(defaultValue = "20") Integer pageSize) {
+        return Result.ok(mappingService.listAudits(id, pageNum, pageSize));
+    }
+
     // ══════════════════════════ 映射行 ══════════════════════════
 
     @SaCheckPermission("system:dataimport:list")

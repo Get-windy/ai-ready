@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -414,5 +415,235 @@ public class SyncConfigController {
     public ResponseEntity<ApiResponse<Map<String, Object>>> purge(
             @RequestBody(required = false) Map<String, Object> body) {
         return ResponseEntity.ok(ApiResponse.success(syncConfigService.purgeSyncData(body)));
+    }
+
+    // ==================== 按配置暂停 / 取消 / 对账 / 回填 ====================
+    // 这几个端点把引擎已有的生产级能力补到 Java 管理端。注意与上面 `/engine/*` 的全局
+    // 暂停/继续**并存且不互相影响**：那是「重启应用前先停稳全部」，这里是「这一条配置停一下」。
+
+    /**
+     * **按配置暂停**同步（转发引擎 {@code POST /api/sync/pause}，body {@code {"config_id": id}}）。
+     *
+     * <p>与全局暂停的区别：全局那处发的是空体，引擎按「全部配置」处理 ——
+     * 「暂停一条」和「暂停全部」是两种意图，不能让一条配置的操作波及别的租户。</p>
+     *
+     * <p>语义（引擎侧）：当前页处理完才停（不留半个单据），断点落库，之后「立即同步」从断点续传。</p>
+     */
+    @PostMapping("/{id}/pause")
+    @Operation(summary = "暂停该配置的同步（页边界平滑停车，保留断点）")
+    @SaCheckPermission("system:dataimport:sync")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> pauseConfig(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(syncConfigService.pauseConfig(id, true)));
+    }
+
+    /** **按配置继续**（清除该配置的暂停标志，下次同步从断点续传） */
+    @PostMapping("/{id}/resume")
+    @Operation(summary = "继续该配置的同步（清除暂停标志，从断点续传）")
+    @SaCheckPermission("system:dataimport:sync")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> resumeConfig(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(syncConfigService.pauseConfig(id, false)));
+    }
+
+    /**
+     * **取消任务**（body {@code {"jobId": "..."}} → 引擎 {@code POST /api/sync/cancel}）。
+     *
+     * <p>「暂停」是优雅停车（当前页跑完）；「取消」是直接把这次任务停掉，作业记
+     * {@code cancelled}。作业已经结束时引擎回「没有可取消的任务」，这里原样透传，
+     * 前端据此提示而不是显示成失败。</p>
+     */
+    @PostMapping("/cancel")
+    @Operation(summary = "取消同步任务（按 jobId；与暂停不同，立即停止本次作业）")
+    @SaCheckPermission("system:dataimport:sync")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> cancelJob(
+            @RequestBody(required = false) Map<String, Object> body) {
+        Object raw = body == null ? null : body.get("jobId");
+        if (raw == null && body != null) {
+            raw = body.get("job_id");
+        }
+        return ResponseEntity.ok(ApiResponse.success(
+                syncConfigService.cancelJob(raw == null ? null : String.valueOf(raw))));
+    }
+
+    /**
+     * **源端删除对账**（body {@code {"configId":N,"billType?":"601","maxPages?":50}}）。
+     *
+     * <p>拉取式同步看不到源端删除：源端删了单，本地照旧按它算库存和应收应付。
+     * 本接口把源端单号全集翻一遍与本地台账求差集，**只报告、绝不删改** —— 差异必须先人工确认
+     * （「看不见」的原因不止删除：权限收窄 / 红冲 / 只翻了几页）。</p>
+     *
+     * <p>⚠️ 前端必须按「慢接口」处理（可能翻几百页，后端超时给了 15 分钟），并优先展示
+     * {@code truncated}：为 true 表示该类没翻完，missing 数不能当删除依据。</p>
+     */
+    @PostMapping("/reconcile-deleted")
+    @Operation(summary = "源端删除对账（只报告差异，不删改任何数据）")
+    @SaCheckPermission("system:dataimport:sync")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> reconcileDeleted(
+            @RequestBody(required = false) Map<String, Object> body) {
+        Map<String, Object> in = body == null ? Map.of() : body;
+        Long configId = toLong(in, "configId", "config_id");
+        if (configId == null) {
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
+                    "success", false, "message", "configId 不能为空")));
+        }
+        String billType = toText(in, "billType", "bill_type");
+        Long maxPages = toLong(in, "maxPages", "max_pages");
+        return ResponseEntity.ok(ApiResponse.success(
+                syncConfigService.reconcileDeleted(configId, billType,
+                        maxPages == null ? null : maxPages.intValue())));
+    }
+
+    /**
+     * **本地回填**（body {@code {"billType?","dryRun?","allowUnverified?","columns?":["status"]}}）。
+     *
+     * <p>路径 {@code /{id}/repair} 与 query 参数版**同一个 URL**：Spring 允许「query 参数版」与
+     * 「JSON 体版」共存，按请求是否带 body 各自落到对应方法 —— 老调用方（query 参数）行为不变，
+     * 新调用方可以带 {@code columns} / {@code allowUnverified}。</p>
+     *
+     * <p>⚠️ {@code allowUnverified=true} 会绕过「只回写本地没改过的行」的安全闸门，
+     * 前端必须是显式勾选 + 二次确认，不能默认带上。</p>
+     */
+    @PostMapping("/{id}/repair")
+    @Operation(summary = "本地补齐/回填（不重拉源系统；可按列、可试跑）")
+    @SaCheckPermission("system:dataimport:sync")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> repairByBody(
+            @PathVariable Long id,
+            @RequestBody(required = false) Map<String, Object> body) {
+        if (body == null || body.isEmpty()) {
+            // 空体 = 老调用方（无 body）或误发：退回 query 参数语义（恒安全模式）
+            return ResponseEntity.ok(ApiResponse.success(
+                    syncConfigService.repairLocal(id, null, false, false, null)));
+        }
+        String billType = toText(body, "billType", "bill_type");
+        boolean dryRun = toBool(body, "dryRun", "dry_run");
+        boolean allowUnverified = toBool(body, "allowUnverified", "allow_unverified");
+        List<String> columns = toTextList(body, "columns");
+        return ResponseEntity.ok(ApiResponse.success(
+                syncConfigService.repairLocal(id, billType, dryRun, allowUnverified, columns)));
+    }
+
+    // ==================== 引擎就绪 ====================
+
+    /**
+     * **引擎就绪快照**（透传 {@code GET /health} 的 {@code readiness}）。
+     *
+     * <p>「进程活着」与「依赖是好的」是两件事：引擎的 /health 在 DB 不可用时仍是 200，
+     * 只有 {@code readiness.db=false} 才说明它是「活着但干不了活」。前端状态栏用它区分
+     * 「引擎没起来」与「引擎在跑但数据库/死信有问题」。</p>
+     *
+     * <p>引擎不可达时返回 {@code reachable=false} + message（HTTP 仍是 200，不是 500）——
+     * 这是「现在没有引擎」，不是「这个接口坏了」。</p>
+     */
+    @GetMapping("/engine/readiness")
+    @Operation(summary = "引擎就绪快照（DB 连通性 / 待处理死信 / 最老 running 作业）")
+    @SaCheckPermission("system:dataimport:list")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> engineReadiness() {
+        return ResponseEntity.ok(ApiResponse.success(syncConfigService.engineReadiness()));
+    }
+
+    // ==================== 字段漂移 / 配置变更审计 ====================
+
+    /**
+     * **源端字段漂移列表**（{@code sync_schema_drift}，按会话租户过滤、分页）。
+     *
+     * <p>回答「源系统新增了哪些字段我们还没接」—— 不接的字段在业务表里会静默丢失，
+     * 同步日志却全绿。{@code resolved} 不传 = 不过滤；传 false = 只看待处理。</p>
+     */
+    @GetMapping("/schema-drift")
+    @Operation(summary = "源端字段漂移列表（引擎巡检发现的新字段，分页）")
+    @SaCheckPermission("system:dataimport:list")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> schemaDrift(
+            @RequestParam(required = false) String sourceType,
+            @RequestParam(required = false) Boolean resolved,
+            @RequestParam(defaultValue = "1") Integer pageNum,
+            @RequestParam(defaultValue = "20") Integer pageSize) {
+        return ResponseEntity.ok(ApiResponse.success(
+                syncConfigService.listSchemaDrift(sourceType, resolved, pageNum, pageSize)));
+    }
+
+    /**
+     * **配置变更审计**（{@code sync_config_audit}，按会话租户过滤、分页）。
+     *
+     * <p>记录 {@code phase / sync_cron / auto_sync_enabled / status / bill_types} 五个字段的
+     * 字段级变更：谁、什么时候、把哪个字段从什么改成了什么。{@code configId} 不传 = 本租户全部配置。</p>
+     */
+    @GetMapping("/audit")
+    @Operation(summary = "同步配置变更审计（高影响字段的字段级变更记录，分页）")
+    @SaCheckPermission("system:dataimport:list")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> configAudit(
+            @RequestParam(required = false) Long configId,
+            @RequestParam(defaultValue = "1") Integer pageNum,
+            @RequestParam(defaultValue = "20") Integer pageSize) {
+        return ResponseEntity.ok(ApiResponse.success(
+                syncConfigService.listConfigAudit(configId, pageNum, pageSize)));
+    }
+
+    // ==================== 请求体解析辅助（兼容驼峰/下划线） ====================
+
+    /** 取字符串值：多个候选键名按顺序取第一个非 null 的 */
+    private static String toText(Map<String, Object> body, String... keys) {
+        for (String key : keys) {
+            Object v = body.get(key);
+            if (v != null) {
+                String text = String.valueOf(v).trim();
+                return text.isEmpty() ? null : text;
+            }
+        }
+        return null;
+    }
+
+    /** 取数值：雪花号按字符串解析，避免前端 number 精度已丢时再出错 */
+    private static Long toLong(Map<String, Object> body, String... keys) {
+        String text = toText(body, keys);
+        if (text == null) {
+            return null;
+        }
+        try {
+            return Long.valueOf(text);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** 取布尔值：接受 true/false 与 1/0（JSON 里两种写法都常见），缺省 false */
+    private static boolean toBool(Map<String, Object> body, String... keys) {
+        for (String key : keys) {
+            Object v = body.get(key);
+            if (v instanceof Boolean b) {
+                return b;
+            }
+            if (v != null) {
+                String text = String.valueOf(v).trim();
+                return "true".equalsIgnoreCase(text) || "1".equals(text);
+            }
+        }
+        return false;
+    }
+
+    /** 取字符串列表（数组或逗号串都接住） */
+    private static List<String> toTextList(Map<String, Object> body, String key) {
+        Object v = body.get(key);
+        if (v == null) {
+            return List.of();
+        }
+        if (v instanceof List<?> list) {
+            List<String> out = new ArrayList<>();
+            for (Object item : list) {
+                if (item != null && !String.valueOf(item).isBlank()) {
+                    out.add(String.valueOf(item).trim());
+                }
+            }
+            return out;
+        }
+        String text = String.valueOf(v).trim();
+        if (text.isEmpty()) {
+            return List.of();
+        }
+        List<String> out = new ArrayList<>();
+        for (String part : text.split(",")) {
+            if (!part.isBlank()) {
+                out.add(part.trim());
+            }
+        }
+        return out;
     }
 }

@@ -34,6 +34,17 @@ public interface SyncMappingV2Service {
     /** 方案的全部版本记录（新→旧） */
     List<MappingDtos.RevisionVO> listRevisions(Long profileId);
 
+    /**
+     * 方案发布/回滚**审计**记录（新→旧，分页）。
+     *
+     * <p>只读：审计行的写入在 {@link #publish} / {@link #rollback} 的发布流程里（本方法不碰写路径）。
+     * 方案可见性校验与 {@link #listRevisions} 同口径 —— 平台通用方案（{@code tenant_id=0}
+     * 且 {@code profile_code=default}）的审计对租户可读，别人的方案一律 404。</p>
+     *
+     * @return {@code records/total/current/size/pages} 五键固定结构（前端表格按这套读）
+     */
+    Map<String, Object> listAudits(Long profileId, Integer pageNum, Integer pageSize);
+
     // ══════════════════════════ 映射行 ══════════════════════════
 
     /** 查询映射行（{@code mappingStatus} 缺省取已发布；单据类型可空） */

@@ -131,4 +131,65 @@ public interface SyncConfigService {
      * 必须带 {@code confirm=PURGE} 才真删。实现侧不做删数逻辑，只转发 + 兜底"引擎不可达"。</p>
      */
     Map<String, Object> purgeSyncData(Map<String, Object> body);
+
+    // ==================== 管理端：按配置操作 / 审计 / 漂移 ====================
+
+    /**
+     * **按配置**暂停 / 继续同步（转发引擎 {@code POST /api/sync/pause|resume}，body {@code {config_id}}）。
+     *
+     * <p>与 {@code POST /api/v1/sync-config/engine/pause}（全局暂停，body 为空）并存、互不影响：
+     * 全局暂停用于「重启应用前先停稳」，按配置暂停用于「这个租户这条配置先停一下」。</p>
+     *
+     * @return 引擎原始回执（{@code success/paused/message/scope/configId}）；
+     *         配置不属于当前租户或引擎不可达时返回 {@code success=false} + 明确 message
+     */
+    Map<String, Object> pauseConfig(Long configId, boolean paused);
+
+    /**
+     * **取消任务**（转发引擎 {@code POST /api/sync/cancel}，body {@code {"job_id": ...}}）。
+     *
+     * @return 引擎回执；作业已结束时引擎回 400，这里原样透传 {@code success=false} + message
+     */
+    Map<String, Object> cancelJob(String jobId);
+
+    /**
+     * **源端删除对账**（转发引擎 {@code POST /api/sync/reconcile-deleted}，只读 dry-run）。
+     *
+     * @param billType 只对账这一类；{@code null}/空 = 按配置清单
+     * @param maxPages 每类最多翻多少页
+     */
+    Map<String, Object> reconcileDeleted(Long configId, String billType, Integer maxPages);
+
+    /**
+     * **本地回填**（转发引擎 {@code POST /api/sync/repair}）：用 {@code sync_records} 的原始行
+     * 重放最新映射，只回写不一致的列；不访问源系统、不重拉。
+     *
+     * @param allowUnverified 绕过「只回写本地没改过的行」的安全闸门 —— 只允许一次性存量补齐时显式打开
+     * @param columns         列白名单（缺省由引擎按 {@code ["status"]} 处理）
+     */
+    Map<String, Object> repairLocal(Long configId, String billType, boolean dryRun,
+                                    boolean allowUnverified, List<String> columns);
+
+    /**
+     * 引擎**就绪快照**（透传 {@code GET /health} 的 {@code readiness}）。
+     *
+     * @return {@code reachable/engineUrl/status/version/mode/runningJobs/readiness}；
+     *         引擎不可达时 {@code reachable=false} + 明确 message（不抛 500）
+     */
+    Map<String, Object> engineReadiness();
+
+    /**
+     * **源端字段漂移**列表（直接查 {@code sync_schema_drift}，按会话租户过滤、分页）。
+     *
+     * @return {@code records/total/current/size/pages}
+     */
+    Map<String, Object> listSchemaDrift(String sourceType, Boolean resolved, Integer pageNum, Integer pageSize);
+
+    /**
+     * **配置变更审计**列表（查 {@code sync_config_audit}，按会话租户过滤、分页）。
+     *
+     * @param configId 只看这条配置；{@code null} = 本租户全部配置
+     * @return {@code records/total/current/size/pages}
+     */
+    Map<String, Object> listConfigAudit(Long configId, Integer pageNum, Integer pageSize);
 }

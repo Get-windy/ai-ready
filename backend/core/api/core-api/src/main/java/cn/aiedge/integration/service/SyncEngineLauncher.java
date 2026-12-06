@@ -448,6 +448,228 @@ public class SyncEngineLauncher {
     }
 
     /**
+     * **按配置**暂停 / 继续（{@code POST /api/sync/pause|resume}，body {@code {"config_id": N}}）。
+     *
+     * <p>与 {@link #setPaused(boolean)} 的区别：那个发的是**空体**，引擎按「全部配置」处理
+     * ——「暂停一个租户等于暂停所有租户」。管理端按配置操作时，必须把 {@code config_id} 带上，
+     * 引擎（{@code core/pause.py}）才会把停点收敛到这一条配置。</p>
+     *
+     * <p>响应结构沿用引擎给的 {@code success/paused/message}，另带 {@code scope}/{@code configId}
+     * 两个说明位；引擎不可达时返回 {@code success=false} + 明确 message（绝不抛异常）。</p>
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> setPausedForConfig(Long configId, boolean paused) {
+        String path = paused ? "/api/sync/pause" : "/api/sync/resume";
+        try {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("config_id", configId);
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(apiUrl + path))
+                    .header("Content-Type", "application/json")
+                    .timeout(Duration.ofSeconds(10))
+                    .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            Map<String, Object> result = objectMapper.readValue(response.body(), Map.class);
+            if (response.statusCode() != 200) {
+                log.warn("{}配置同步返回 HTTP {}: configId={} body={}",
+                        paused ? "暂停" : "继续", response.statusCode(), configId, response.body());
+            }
+            return result;
+        } catch (Exception e) {
+            log.warn("{}配置同步失败: configId={} err={}", paused ? "暂停" : "继续", configId, e.getMessage());
+            return Map.of("success", false,
+                    "message", "同步引擎不可达，无法" + (paused ? "暂停" : "继续") + "该配置：" + e.getMessage());
+        }
+    }
+
+    /**
+     * **取消任务**（{@code POST /api/sync/cancel}，body {@code {"job_id": "..."}}）。
+     *
+     * <p>引擎侧直接把这次 {@code asyncio.Task} 停掉，作业记 {@code cancelled}；
+     * 作业已经结束（success/partial/failed/cancelled/skipped）时引擎回 400，这里原样透传
+     * {@code success/message}，让前端能把原因显示出来。</p>
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> cancelJob(String jobId) {
+        try {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("job_id", jobId);
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(apiUrl + "/api/sync/cancel"))
+                    .header("Content-Type", "application/json")
+                    .timeout(Duration.ofSeconds(15))
+                    .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            Map<String, Object> result = objectMapper.readValue(response.body(), Map.class);
+            if (response.statusCode() != 200) {
+                // 400 = 作业已结束，没有可取消的任务；这不是「引擎坏了」，如实转述
+                log.warn("取消同步任务返回 HTTP {}: jobId={} body={}",
+                        response.statusCode(), jobId, response.body());
+                Map<String, Object> out = new LinkedHashMap<>(result);
+                out.putIfAbsent("success", false);
+                return out;
+            }
+            log.warn("已请求取消同步任务: jobId={}", jobId);
+            return result;
+        } catch (Exception e) {
+            log.warn("取消同步任务失败: jobId={} err={}", jobId, e.getMessage());
+            return Map.of("success", false, "message", "同步引擎不可达，无法取消任务：" + e.getMessage());
+        }
+    }
+
+    /**
+     * **源端删除对账**（{@code POST /api/sync/reconcile-deleted}，只读 dry-run）。
+     *
+     * <p>引擎会逐类翻一遍源端单号全集，与本地 {@code sync_records.source_id} 求差集，
+     * **只报告、绝不删改**；可能翻几百页，所以超时按「慢接口」给足。</p>
+     *
+     * @param billType 只对账这一类；{@code null}/空 = 按配置清单
+     * @param maxPages 每类最多翻多少页（引擎默认 50）
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> reconcileDeleted(Long configId, String billType, Integer maxPages) {
+        try {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("config_id", configId);
+            if (billType != null && !billType.isBlank()) {
+                body.put("bill_type", billType.trim());
+            }
+            if (maxPages != null && maxPages > 0) {
+                body.put("max_pages", maxPages);
+            }
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(apiUrl + "/api/sync/reconcile-deleted"))
+                    .header("Content-Type", "application/json")
+                    .timeout(Duration.ofMinutes(15))
+                    .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            Map<String, Object> result = objectMapper.readValue(response.body(), Map.class);
+            if (response.statusCode() != 200) {
+                log.warn("源端删除对账返回 HTTP {}: configId={} body={}",
+                        response.statusCode(), configId, response.body());
+                Map<String, Object> out = new LinkedHashMap<>(result);
+                out.putIfAbsent("success", false);
+                return out;
+            }
+            return result;
+        } catch (Exception e) {
+            log.warn("源端删除对账失败: configId={} err={}", configId, e.getMessage());
+            return Map.of("success", false, "dryRun", true,
+                    "message", "同步引擎不可达或对账超时：" + e.getMessage());
+        }
+    }
+
+    /**
+     * **本地回填**（{@code POST /api/sync/repair}）：用 {@code sync_records} 里的原始行 JSON
+     * 重放最新映射，只回写不一致的列；**不访问源系统、不重拉**。
+     *
+     * <p>与 {@link #repairStatus(Long, String, boolean)} 的区别：这里把引擎支持的
+     * {@code allow_unverified} 与 {@code columns}（列白名单）也透传出去 ——
+     * 管理端要按列精修时，前端必须能指定列；缺省（{@code columns} 为空）时引擎按
+     * {@code ["status"]} 处理，与旧行为一致。</p>
+     *
+     * <p>⚠️ {@code allowUnverified=true} 会绕过「只回写本地没改过的行」这道安全闸门，
+     * 只允许在一次性存量补齐时由人显式勾选（见 {@code core/repair.py}）。</p>
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> repair(Long configId, String billType, boolean dryRun,
+                                      boolean allowUnverified, List<String> columns) {
+        try {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("config_id", configId);
+            body.put("dry_run", dryRun);
+            body.put("allow_unverified", allowUnverified);
+            if (billType != null && !billType.isBlank()) {
+                body.put("bill_type", billType.trim());
+            }
+            if (columns != null && !columns.isEmpty()) {
+                body.put("columns", columns);
+            }
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(apiUrl + "/api/sync/repair"))
+                    .header("Content-Type", "application/json")
+                    .timeout(Duration.ofMinutes(15))
+                    .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            Map<String, Object> result = objectMapper.readValue(response.body(), Map.class);
+            if (response.statusCode() != 200) {
+                log.warn("本地回填返回 HTTP {}: configId={} body={}",
+                        response.statusCode(), configId, response.body());
+                Map<String, Object> out = new LinkedHashMap<>(result);
+                out.putIfAbsent("success", false);
+                return out;
+            }
+            return result;
+        } catch (Exception e) {
+            log.warn("本地回填失败: configId={} err={}", configId, e.getMessage());
+            return Map.of("success", false, "message", "同步引擎不可达或回填超时：" + e.getMessage());
+        }
+    }
+
+    /**
+     * 引擎**就绪快照**（{@code GET /health} 里的 {@code readiness}）。
+     *
+     * <p>引擎的 {@code /health} 是「liveness 为准、readiness 附加」：DB 挂掉 HTTP 仍是 200，
+     * 但要靠 {@code readiness.db} 区分「进程活着」与「依赖是好的」。管理端据此展示
+     * DB 连通性、待处理死信数、最老的 running 作业年龄。</p>
+     *
+     * <p>与 {@link #isHealthy()} 分开：那个只判 200，不解析响应；这里要把 body 读出来。
+     * 超时同样给 2 秒 —— 它挂在页面状态栏上，不能因为引擎卡住把接口拖垮。</p>
+     *
+     * @return 引擎可达时返回 {@code /health} 的完整响应（含 {@code readiness}）；
+     *         不可达返回 {@code reachable=false} + message（**不抛异常**，也不是 500）
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> readiness() {
+        try {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(apiUrl + "/health"))
+                    .timeout(Duration.ofSeconds(2))
+                    .GET()
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) {
+                return Map.of("reachable", false,
+                        "message", "同步引擎健康检查返回 HTTP " + response.statusCode());
+            }
+            Map<String, Object> body = objectMapper.readValue(response.body(), Map.class);
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("reachable", true);
+            out.put("engineUrl", apiUrl);
+            // 原有字段（status/version/mode/runningJobs）原样带出，便于对版本
+            if (body.get("status") != null) {
+                out.put("status", body.get("status"));
+            }
+            if (body.get("version") != null) {
+                out.put("version", body.get("version"));
+            }
+            if (body.get("mode") != null) {
+                out.put("mode", body.get("mode"));
+            }
+            if (body.get("runningJobs") != null) {
+                out.put("runningJobs", body.get("runningJobs"));
+            }
+            Object readiness = body.get("readiness");
+            if (readiness instanceof Map<?, ?> map) {
+                out.put("readiness", map);
+            } else {
+                // 引擎是旧版本（没有 readiness）：如实说明，别假装 DB 正常
+                out.put("readiness", null);
+                out.put("message", "同步引擎版本较旧，未提供 readiness 明细（请升级引擎）");
+            }
+            return out;
+        } catch (Exception e) {
+            log.debug("读取同步引擎就绪状态失败: {}", e.getMessage());
+            return Map.of("reachable", false, "engineUrl", apiUrl,
+                    "message", "同步引擎不可达（" + apiUrl + "）：" + e.getMessage());
+        }
+    }
+
+    /**
      * **核对总数**：让引擎对每个单据类型同时报「一次全量的源总数」「按年切片累加的总数」
      * 「本地实际落库行数」，三者互相对账（用户口径 2026-10-15：爬虫核实完整性的基本功）。
      *

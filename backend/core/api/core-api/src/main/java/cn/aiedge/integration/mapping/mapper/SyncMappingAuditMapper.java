@@ -31,4 +31,32 @@ public interface SyncMappingAuditMapper extends BaseMapper<SyncMappingAudit> {
                 .orderByDesc(SyncMappingAudit::getCreateTime)
                 .orderByDesc(SyncMappingAudit::getId));
     }
+
+    /**
+     * 某方案审计行的**分页**读法（管理端「映射审计」列表用）。
+     *
+     * <p>为什么另起方法而不是给 {@link #selectByProfile} 加参数：那个方法已有调用方且语义是
+     * 「全量倒序」，改动它的签名等于把不要分页的地方也拖进来。这里用 LIMIT/OFFSET 显式分页，
+     * 与全仓其它手写分页（{@code IpaasPaging}）口径一致。</p>
+     *
+     * <p>排序键与 {@link #selectByProfile} 保持一致（时间倒序、同秒按 id 倒序），
+     * 否则「翻页时同一行出现两次/漏掉一行」会在前端表现为列表抖动。</p>
+     *
+     * <p>⚠️ 归属校验仍是调用方的责任：本表不按 tenant_id 过滤（那是数据归属列，
+     * 0 = 平台通用方案），调用方必须先校验方案可见性。</p>
+     */
+    default List<SyncMappingAudit> selectByProfilePage(Long profileId, long offset, long limit) {
+        return selectList(Wrappers.<SyncMappingAudit>lambdaQuery()
+                .eq(SyncMappingAudit::getProfileId, profileId)
+                .orderByDesc(SyncMappingAudit::getCreateTime)
+                .orderByDesc(SyncMappingAudit::getId)
+                .last("LIMIT " + Math.max(0, limit) + " OFFSET " + Math.max(0, offset)));
+    }
+
+    /** 某方案审计行总数（与 {@link #selectByProfilePage} 同条件，供分页回执用） */
+    default long countByProfile(Long profileId) {
+        Long count = selectCount(Wrappers.<SyncMappingAudit>lambdaQuery()
+                .eq(SyncMappingAudit::getProfileId, profileId));
+        return count == null ? 0L : count;
+    }
 }

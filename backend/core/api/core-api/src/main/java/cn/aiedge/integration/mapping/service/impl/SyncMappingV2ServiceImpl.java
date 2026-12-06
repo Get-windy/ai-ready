@@ -23,6 +23,7 @@ import cn.aiedge.integration.mapping.service.MappingRules;
 import cn.aiedge.integration.mapping.service.SyncMappingTemplates;
 import cn.aiedge.integration.mapping.service.SyncMappingV2Service;
 import cn.aiedge.integration.mapping.service.TransformEngine;
+import cn.aiedge.integration.ipaas.service.IpaasPaging;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -252,6 +253,52 @@ public class SyncMappingV2ServiceImpl implements SyncMappingV2Service {
             vo.setPublishedBy(r.getPublishedBy());
             return vo;
         }).collect(Collectors.toList());
+    }
+
+    /**
+     * 方案发布/回滚审计（分页，新→旧）。
+     *
+     * <p><b>只读</b>：本方法不参与发布流程，也不改任何写路径 —— 发布时写审计行的逻辑
+     * 原样留在 {@link #doPublish} 里。</p>
+     *
+     * <p>可见性：先 {@code requireVisibleProfile}（本租户自有 + 平台通用可读，别人的 404），
+     * 再按 {@code profile_id} 查 —— 审计表本身**没有**会话租户过滤列（{@code tenant_id} 是
+     * 数据归属列，0 = 平台通用），所以归属校验只能靠这一步，不能省。</p>
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public Map<String, Object> listAudits(Long profileId, Integer pageNum, Integer pageSize) {
+        SyncMappingProfile profile = requireVisibleProfile(profileId, currentTenantId());
+        long total = auditMapper.countByProfile(profile.getId());
+        List<SyncMappingAudit> rows = auditMapper.selectByProfilePage(profile.getId(),
+                IpaasPaging.offset(pageNum, pageSize),
+                IpaasPaging.normalizePageSize(pageSize));
+        List<Map<String, Object>> records = rows.stream().map(this::toAuditRow).collect(Collectors.toList());
+        return IpaasPaging.page(records, total, pageNum, pageSize);
+    }
+
+    /**
+     * 审计行 → 前端可直接渲染的 map。
+     *
+     * <p>⚠️ {@code id} / {@code profileId} / {@code tenantId} / {@code actorId} 一律转**字符串**：
+     * 它们是 61 位雪花号，走 JSON number 到前端会被 double 截断（同
+     * {@code SyncDataSourceConfig#tenantId} 那处的坑），前端按 id 比对会永远不相等。</p>
+     */
+    private Map<String, Object> toAuditRow(SyncMappingAudit a) {
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("id", a.getId() == null ? null : String.valueOf(a.getId()));
+        row.put("profileId", a.getProfileId() == null ? null : String.valueOf(a.getProfileId()));
+        row.put("tenantId", a.getTenantId() == null ? null : String.valueOf(a.getTenantId()));
+        row.put("version", a.getVersion());
+        row.put("action", a.getAction());
+        row.put("actorId", a.getActorId() == null ? null : String.valueOf(a.getActorId()));
+        row.put("actorName", a.getActorName());
+        row.put("rowCount", a.getRowCount());
+        row.put("billTypes", a.getBillTypes());
+        row.put("remark", a.getRemark());
+        row.put("diff", a.getDiffJsonb());
+        row.put("createTime", a.getCreateTime());
+        return row;
     }
 
     // ══════════════════════════════════════════════════════════════════════

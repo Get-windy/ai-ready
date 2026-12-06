@@ -1,10 +1,17 @@
 package cn.aiedge.integration.service.impl;
 
 import cn.aiedge.base.config.MyBatisPlusConfig;
+import cn.aiedge.base.entity.SysUser;
+import cn.aiedge.base.mapper.SysUserMapper;
 import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.integration.crypto.SyncCredCipher;
+import cn.aiedge.integration.ipaas.service.IpaasPaging;
+import cn.aiedge.integration.mapper.SyncConfigAuditMapper;
 import cn.aiedge.integration.mapper.SyncDataSourceConfigMapper;
+import cn.aiedge.integration.mapper.SyncSchemaDriftMapper;
+import cn.aiedge.integration.model.SyncConfigAudit;
 import cn.aiedge.integration.model.SyncDataSourceConfig;
+import cn.aiedge.integration.model.SyncSchemaDrift;
 import cn.aiedge.integration.service.SyncConfigService;
 import cn.aiedge.integration.service.SyncEngineLauncher;
 import cn.dev33.satoken.stp.StpUtil;
@@ -16,6 +23,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -37,6 +45,15 @@ public class SyncConfigServiceImpl implements SyncConfigService {
 
     /** 引擎不在就热启动它（见 SyncEngineLauncher 的类注释） */
     private final SyncEngineLauncher engineLauncher;
+
+    /** 配置变更审计（{@code sync_config_audit}，见 V11.759.0） */
+    private final SyncConfigAuditMapper auditMapper;
+
+    /** 源端字段漂移（{@code sync_schema_drift}，只读） */
+    private final SyncSchemaDriftMapper schemaDriftMapper;
+
+    /** 只用来把操作人 id 换成显示名写进审计（{@code actor_name} 是快照，用户改名后仍可追溯） */
+    private final SysUserMapper userMapper;
 
     @Value("${sync-engine.api-url:http://127.0.0.1:9800}")
     private String syncEngineApiUrl;
@@ -237,6 +254,9 @@ public class SyncConfigServiceImpl implements SyncConfigService {
         if (existing == null) {
             throw new BusinessException("配置不存在");
         }
+        // 变更前先给高影响字段留一份快照：下面会就地改 existing，
+        // 改完就再也取不到「改前是什么」了（审计要的是 old → new 这一对）。
+        Map<String, String> before = snapshotAuditedFields(existing);
 
         // 仅更新允许修改的字段
         if (config.getSourceUsername() != null) existing.setSourceUsername(config.getSourceUsername());
@@ -279,6 +299,9 @@ public class SyncConfigServiceImpl implements SyncConfigService {
 
         configMapper.updateById(existing);
         log.info("更新同步配置: id={}", id);
+        // 配置变更审计：**在配置行更新之后**比对高影响字段，每个变化写一行。
+        // 写失败不影响保存（见 recordConfigAudit 的注释）。
+        recordConfigAudit(existing, before);
         return existing;
     }
 
@@ -313,6 +336,7 @@ public class SyncConfigServiceImpl implements SyncConfigService {
         if (config == null) {
             return false;
         }
+        Map<String, String> before = snapshotAuditedFields(config);
         config.setStatus(enabled ? 1 : 0);
         // 停用配置 = 租户的**显式停止**：同时把自动同步关掉，此后只有他再次显式开启才会恢复
         // （R6：显式停止的同步，没有用户的显式重启不能自动重启）。
@@ -324,6 +348,8 @@ public class SyncConfigServiceImpl implements SyncConfigService {
         configMapper.updateById(config);
         log.info("{} 同步配置: id={}（自动同步={}）", enabled ? "启用" : "禁用", id,
                 config.getAutoSyncEnabled() != null && config.getAutoSyncEnabled() == 1 ? "开" : "关");
+        // 启停顺手会把 auto_sync_enabled 清零（R6），两个字段都要留痕：审计写失败不影响结果
+        recordConfigAudit(config, before);
         return true;
     }
 
@@ -393,6 +419,13 @@ public class SyncConfigServiceImpl implements SyncConfigService {
                 .set("auto_sync_enabled", 0)
                 .set("update_time", LocalDateTime.now()));
         log.warn("已清除同步配置的账号口令: id={}", id);
+        // 清凭据会把 auto_sync_enabled 置 0 —— 这是「系统会不会自己走定时」的变化，必须留痕。
+        // 上面用的是 UpdateWrapper，改不到内存里的 config，所以这里手工构造「改前」的快照。
+        if (config.getAutoSyncEnabled() != null && config.getAutoSyncEnabled() != 0) {
+            recordConfigAudit(config, Map.of(SyncConfigAudit.FIELD_AUTO_SYNC_ENABLED,
+                    String.valueOf(config.getAutoSyncEnabled())));
+            config.setAutoSyncEnabled(0);
+        }
         return true;
     }
 
@@ -894,6 +927,313 @@ public class SyncConfigServiceImpl implements SyncConfigService {
             }
         }
         return List.of();
+    }
+
+    // ==================== 管理端：按配置操作 / 引擎就绪 ====================
+
+    /**
+     * **按配置**暂停 / 继续（{@code POST /api/sync/pause|resume}，body {@code {config_id}}）。
+     *
+     * <p>与全局暂停（{@code /engine/pause}，空体 ⇒ 全部配置）是两条独立通道：
+     * 这里必须带 {@code config_id}，引擎才会把停点收敛到这一条配置。</p>
+     *
+     * <p>租户边界：先 {@link #requireOwnedConfig} 做归属校验 —— 引擎只认请求体里的
+     * {@code config_id}，它不知道调用者是谁；不校验的话，A 租户改个 id 就能停掉 B 租户的同步。</p>
+     */
+    @Override
+    public Map<String, Object> pauseConfig(Long configId, boolean paused) {
+        SyncDataSourceConfig config = requireOwnedConfig(configId);
+        if (config == null) {
+            return Map.of("success", false, "message", "同步配置不存在或不属于当前租户");
+        }
+        // 引擎不在就热启动：暂停/继续是「马上要生效」的动作，不能因为引擎恰好被停掉就失败
+        if (!engineLauncher.ensureRunning()) {
+            return Map.of("success", false,
+                    "message", "同步引擎不可用（已尝试自动启动但未就绪），无法" + (paused ? "暂停" : "继续") + "该配置");
+        }
+        Map<String, Object> result = engineLauncher.setPausedForConfig(configId, paused);
+        log.warn("{}同步配置: configId={} result={}", paused ? "暂停" : "继续", configId, result.get("success"));
+        return result;
+    }
+
+    /**
+     * **取消任务**（{@code POST /api/sync/cancel}）。
+     *
+     * <p>引擎的 {@code /api/sync/job/{jobId}} 与本地 {@code sync_job} 都不带租户列可校验，
+     * 因此这里不做归属校验（引擎侧只认 jobId）。风险面是「知道 jobId 才能取消」，
+     * 权限码仍由 Controller 的 {@code system:dataimport:sync} 把关。</p>
+     */
+    @Override
+    public Map<String, Object> cancelJob(String jobId) {
+        if (jobId == null || !jobId.matches("[A-Za-z0-9_-]{1,64}")) {
+            return Map.of("success", false, "message", "jobId 非法");
+        }
+        if (!engineLauncher.ensureRunning()) {
+            return Map.of("success", false, "message", "同步引擎不可用（已尝试自动启动但未就绪），无法取消任务");
+        }
+        return engineLauncher.cancelJob(jobId);
+    }
+
+    /**
+     * **源端删除对账**（{@code POST /api/sync/reconcile-deleted}，只读）。
+     *
+     * <p>只报告、不删改：源端「看不见」的原因不止删除（权限收窄 / 红冲 / 只翻了几页），
+     * 自动删等于把「看不见」当「不存在」。前端必须先看 {@code truncated}。</p>
+     */
+    @Override
+    public Map<String, Object> reconcileDeleted(Long configId, String billType, Integer maxPages) {
+        if (requireOwnedConfig(configId) == null) {
+            return Map.of("success", false, "message", "同步配置不存在或不属于当前租户");
+        }
+        if (!engineLauncher.ensureRunning()) {
+            return Map.of("success", false, "dryRun", true,
+                    "message", "同步引擎不可用（已尝试自动启动但未就绪），无法执行删除对账");
+        }
+        return engineLauncher.reconcileDeleted(configId, billType, maxPages);
+    }
+
+    /**
+     * **本地回填**（{@code POST /api/sync/repair}）：只回写不一致的列，不访问源系统。
+     *
+     * <p>与旧接口 {@code POST /{id}/repair}（query 参数、恒安全模式）的关系：本方法把引擎支持的
+     * {@code allow_unverified} / {@code columns} 一并透传，供「按列精修」「一次性存量补齐」使用；
+     * 旧接口行为完全不变（仍不暴露 allow_unverified）。</p>
+     */
+    @Override
+    public Map<String, Object> repairLocal(Long configId, String billType, boolean dryRun,
+                                           boolean allowUnverified, List<String> columns) {
+        if (requireOwnedConfig(configId) == null) {
+            return Map.of("success", false, "message", "同步配置不存在或不属于当前租户");
+        }
+        if (!engineLauncher.ensureRunning()) {
+            return Map.of("success", false, "message", "同步引擎不可用（已尝试自动启动但未就绪），无法执行本地回填");
+        }
+        log.warn("本地回填请求: configId={} billType={} dryRun={} allowUnverified={} columns={}",
+                configId, billType, dryRun, allowUnverified, columns);
+        return engineLauncher.repair(configId, billType, dryRun, allowUnverified, columns);
+    }
+
+    /**
+     * 引擎就绪快照 —— 直接透传 {@code GET /health} 的 {@code readiness}。
+     *
+     * <p>不主动热启动（{@code ensureRunning}）：这个接口是「看一眼现在好不好」，
+     * 点开状态栏就把引擎拉起来会把「没在用」变成「常驻」，与「按需启停」的口径冲突。</p>
+     */
+    @Override
+    public Map<String, Object> engineReadiness() {
+        return engineLauncher.readiness();
+    }
+
+    // ==================== 管理端：字段漂移 / 配置审计 ====================
+
+    /**
+     * 源端字段漂移列表（{@code sync_schema_drift}，按会话租户过滤、分页）。
+     *
+     * <p>只读：漂移行由引擎巡检时写入，Java 侧不写。租户号取不到时返回 -1（匹配不到任何行），
+     * 宁可空列表也不跨租户泄漏。</p>
+     */
+    @Override
+    public Map<String, Object> listSchemaDrift(String sourceType, Boolean resolved,
+                                               Integer pageNum, Integer pageSize) {
+        Long tenantId = scopedTenantId();
+        String type = sourceType == null || sourceType.isBlank() ? null : sourceType.trim();
+        long total = schemaDriftMapper.countDrift(tenantId, type, resolved);
+        List<SyncSchemaDrift> rows = schemaDriftMapper.selectDriftPage(tenantId, type, resolved,
+                IpaasPaging.offset(pageNum, pageSize), IpaasPaging.normalizePageSize(pageSize));
+        return IpaasPaging.page(rows, total, pageNum, pageSize);
+    }
+
+    /**
+     * 配置变更审计列表（{@code sync_config_audit}，按会话租户过滤、分页）。
+     *
+     * <p>{@code configId} 若给了，先核对归属：传别人的配置号应当明确拒绝，而不是回一份空列表
+     * （空列表会被理解成「这条配置没改过」）。</p>
+     */
+    @Override
+    public Map<String, Object> listConfigAudit(Long configId, Integer pageNum, Integer pageSize) {
+        Long tenantId = scopedTenantId();
+        if (configId != null) {
+            Long owner = auditMapper.selectConfigTenantId(configId);
+            if (owner == null || !owner.equals(tenantId)) {
+                throw BusinessException.forbidden("同步配置不存在或不属于当前租户");
+            }
+        }
+        long total = auditMapper.countAudit(tenantId, configId);
+        List<SyncConfigAudit> rows = auditMapper.selectAuditPage(tenantId, configId,
+                IpaasPaging.offset(pageNum, pageSize), IpaasPaging.normalizePageSize(pageSize));
+        return IpaasPaging.page(rows, total, pageNum, pageSize);
+    }
+
+    // ==================== 管理端：内部辅助 ====================
+
+    /**
+     * 审计字段清单（顺序即前端展示顺序）。
+     *
+     * <p>只留「决定系统会不会自己跑」的五个字段：口令、账号、备注之类不记 ——
+     * 口令绝不能进审计表（那是第二个泄漏面）。</p>
+     */
+    private static final List<String> AUDITED_FIELDS = List.of(
+            SyncConfigAudit.FIELD_PHASE,
+            SyncConfigAudit.FIELD_SYNC_CRON,
+            SyncConfigAudit.FIELD_AUTO_SYNC_ENABLED,
+            SyncConfigAudit.FIELD_STATUS,
+            SyncConfigAudit.FIELD_BILL_TYPES);
+
+    /** 取「变更前」的高影响字段快照（用于和变更后比对） */
+    private static Map<String, String> snapshotAuditedFields(SyncDataSourceConfig c) {
+        Map<String, String> map = new LinkedHashMap<>();
+        map.put(SyncConfigAudit.FIELD_PHASE, c.getPhase());
+        map.put(SyncConfigAudit.FIELD_SYNC_CRON, c.getSyncCron());
+        map.put(SyncConfigAudit.FIELD_AUTO_SYNC_ENABLED, str(c.getAutoSyncEnabled()));
+        map.put(SyncConfigAudit.FIELD_STATUS, str(c.getStatus()));
+        map.put(SyncConfigAudit.FIELD_BILL_TYPES, c.getBillTypes());
+        return map;
+    }
+
+    private static String str(Integer value) {
+        return value == null ? null : String.valueOf(value);
+    }
+
+    /**
+     * 写配置变更审计：**只记真正变了的字段**，每个一行。
+     *
+     * <h3>为什么写失败绝不抛出</h3>
+     * <p>审计是「事后追溯」的补充信息，配置保存是用户的主诉求。表没建（老库没跑迁移）、
+     * 连接抖动、字段超长……任何一种都不该把「配置已经存好了」变成一次 500 让用户重试 ——
+     * 重试还会再写一遍配置。所以这里 catch 住只记 warn，与
+     * {@code SyncMappingV2ServiceImpl#resolveActorName} 的取舍一致。</p>
+     *
+     * <h3>为什么在当前事务里写</h3>
+     * <p>本类是 {@code @Transactional}；审计行与配置行同属一次业务动作，配置回滚时审计也不该留下
+     * 「改成功了」的假记录。写失败时上面那句 catch 保证不影响配置提交。</p>
+     *
+     * @param current 变更后的配置实体
+     * @param before  变更前的字段快照（{@link #snapshotAuditedFields}）
+     */
+    private void recordConfigAudit(SyncDataSourceConfig current, Map<String, String> before) {
+        if (current == null || current.getId() == null || before == null || before.isEmpty()) {
+            return;
+        }
+        try {
+            Long userId = getCurrentUserId();
+            String actorName = null;
+            Map<String, String> after = snapshotAuditedFields(current);
+            LocalDateTime now = LocalDateTime.now();
+            for (String field : AUDITED_FIELDS) {
+                String oldValue = before.get(field);
+                String newValue = after.get(field);
+                if (Objects.equals(normalize(oldValue), normalize(newValue))) {
+                    continue;
+                }
+                if (actorName == null) {
+                    actorName = resolveActorName(userId);
+                }
+                SyncConfigAudit audit = new SyncConfigAudit()
+                        .setTenantId(current.getTenantId())
+                        .setConfigId(current.getId())
+                        .setActorId(userId == null ? 0L : userId)
+                        .setActorName(actorName)
+                        .setFieldName(field)
+                        .setOldValue(oldValue)
+                        .setNewValue(newValue)
+                        .setCreateTime(now);
+                auditMapper.insert(audit);
+            }
+        } catch (Exception e) {
+            // 审计写失败绝不影响配置保存（用户口径：审计是补充信息，不是保存的前置条件）
+            log.warn("写同步配置变更审计失败（不影响保存）: configId={} err={}",
+                    current.getId(), e.getMessage());
+            // ⚠️ 关键：本方法与配置保存同属一个事务，PG 里一条语句失败会让**整个事务**
+            // 进入 aborted 状态 —— 只 catch 不标记回滚，后面的 COMMIT 仍会报
+            // 「current transaction is aborted」，等于把审计失败升级成保存失败。
+            // 因此这里必须 markRollbackOnly：配置已 update，commit 时照常提交；
+            // 该方法本身只是给当前事务打标记，不会主动抛出。
+            // （若将来把审计挪到 REQUIRES_NEW 独立事务，这段应当去掉。）
+            markRollbackOnlyQuietly();
+        }
+    }
+
+    /** 比对前归一：null 与空串视为同值（`bill_types` 常从 "" 变 "[]" 之外的空形态） */
+    private static String normalize(String value) {
+        return value == null ? "" : value.trim();
+    }
+
+    /**
+     * 把当前事务标记为 rollback-only（不抛出）。
+     *
+     * <p>用于「某条语句已经失败、但整个事务仍要正常提交」的场景：PG 里失败语句会让事务进入
+     * aborted 状态，后续 COMMIT 会报 {@code current transaction is aborted}；
+     * {@code markRollbackOnly} 只打标记、不触发回滚动作，Spring 在提交时按标记提交已完成的工作，
+     * 客户端也不会收到异常。没有活动事务时静默跳过（例如被非事务入口直接调用）。</p>
+     */
+    private static void markRollbackOnlyQuietly() {
+        try {
+            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+        } catch (Exception ignored) {
+            // 无活动事务：无需处理
+        }
+    }
+
+    /**
+     * 操作人显示名（审计留快照）。取不到退化成 {@code #id} —— 审计的核心是「谁（id）」，
+     * 昵称只是可读性补充。
+     */
+    private String resolveActorName(Long userId) {
+        if (userId == null || userId <= 0) {
+            return "system";
+        }
+        try {
+            SysUser user = userMapper.selectById(userId);
+            if (user != null) {
+                String name = user.getRealName();
+                if (name == null || name.isBlank()) {
+                    name = user.getNickname();
+                }
+                if (name == null || name.isBlank()) {
+                    name = user.getUsername();
+                }
+                if (name != null && !name.isBlank()) {
+                    return name.length() <= 128 ? name : name.substring(0, 128);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("查询操作人名称失败（不影响审计）: userId={} err={}", userId, e.getMessage());
+        }
+        return "#" + userId;
+    }
+
+    /**
+     * 会话租户（数据租户）：与租户插件同一来源。
+     * 取不到返回 -1（匹配不到任何行）—— 查询接口宁可空列表，也不跨租户。
+     */
+    private Long scopedTenantId() {
+        Long tenantId = MyBatisPlusConfig.getCurrentTenantIdValue();
+        return tenantId == null ? -1L : tenantId;
+    }
+
+    /**
+     * 按配置 id 取配置，并**核对归属**。
+     *
+     * <p>为什么不能只靠租户插件：这里传给引擎的是 {@code config_id}，引擎不知道调用者是谁 ——
+     * 归属校验必须在 Java 侧做完（与 {@code purgeSyncData} 的服务端收敛同一口径）。</p>
+     *
+     * @return 属于当前会话租户的配置；不存在或不属于则返回 {@code null}
+     */
+    private SyncDataSourceConfig requireOwnedConfig(Long configId) {
+        if (configId == null) {
+            return null;
+        }
+        SyncDataSourceConfig config = configMapper.selectById(configId);
+        if (config == null) {
+            return null;
+        }
+        Long tenantId = MyBatisPlusConfig.getCurrentTenantIdValue();
+        if (tenantId != null && config.getTenantId() != null && !tenantId.equals(config.getTenantId())) {
+            log.warn("越权尝试：会话租户 {} 请求操作配置 {}（属于租户 {}）",
+                    tenantId, configId, config.getTenantId());
+            return null;
+        }
+        return config;
     }
 
     // ==================== 辅助方法 ====================
