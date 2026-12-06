@@ -306,6 +306,9 @@ SOURCES["contact"] = SOURCES["customer"]
 # 往来单位分类树：真正的方法/参数按 `PARTY_CATEGORY_ROOTS` 逐类型取（客户、供应商两套），
 # 这里登记只为通过 run_master_sync 的 `kind not in SOURCES` 校验。
 SOURCES["partycategory"] = SOURCES["customer"]
+# 商品图片本地化：数据源就是已同步的商品主档（不调 ql361 接口），
+# 登记在这里只是为了「同步此项」能通过 kind 校验。
+SOURCES["image"] = SOURCES["goods"]
 
 # 执行顺序（**依赖决定**，别按直觉排）：
 #   · 客户档案要引用客户等级的 id ⇒ grade 必须排在 customer **之前**
@@ -2457,6 +2460,22 @@ async def run_master_sync(client, db_dsn: str, tenant_id: int,
                     msg = await _sync_account_balance(client, cur, conn, tenant_id)
                 elif kind == "stock":
                     msg = await _sync_stock(client, cur, conn, tenant_id)
+                elif kind == "image":
+                    # 显式点名要刷图片时才走同步路径（默认由 goods 同步后丢后台）
+                    def _img_progress(done: int, _log_id=log_id) -> None:
+                        try:
+                            cur.execute(
+                                "UPDATE sync_history SET records_synced = %s, "
+                                "last_activity_at = now() WHERE id = %s", (done, _log_id))
+                            conn.commit()
+                        except Exception:               # noqa: BLE001
+                            conn.rollback()
+                    stats = await _localize_master_images(tenant_id, on_progress=_img_progress)
+                    ok = int(stats.get("downloaded") or 0) + int(stats.get("reused") or 0)
+                    failed = int(stats.get("failed") or 0) + int(stats.get("errors") or 0)
+                    skipped = int(stats.get("skipped") or 0)
+                    msg = (f"image 商品图片本地化 源 {stats.get('total', 0)} 张 → "
+                           f"写入 {ok} / 跳过 {skipped} / 失败 {failed}")
                 elif kind == "productunit":
                     msg = await _sync_product_unit(client, cur, conn, tenant_id)
                 elif kind == "pricerule":
@@ -2479,8 +2498,8 @@ async def run_master_sync(client, db_dsn: str, tenant_id: int,
         #     （2026-12-06 实报「点了立即同步，好久 1 条都没成功」）。
         # 而且放到后台跑，绝不再占用同步主链路。
         goods_msg = str(results.get("goods") or "")
-        if goods_msg and not goods_msg.startswith(("跳过", "失败")):
-            _schedule_image_localization(tenant_id)
+        if goods_msg and not goods_msg.startswith(("跳过", "失败")) and ctx:
+            _schedule_image_localization(tenant_id, ctx)
         cur.close()
         conn.close()
     return results
@@ -2490,20 +2509,28 @@ async def run_master_sync(client, db_dsn: str, tenant_id: int,
 _bg_image_tasks: set = set()
 
 
-def _schedule_image_localization(tenant_id: int) -> None:
+def _schedule_image_localization(tenant_id: int, history_ctx: Dict[str, Any]) -> None:
     """把商品图片本地化丢到后台，不阻塞基础资料/单据同步。"""
     try:
-        task = asyncio.create_task(_localize_master_images_bg(tenant_id))
+        # create_task 会复制当前 contextvars，所以后台行仍能挂到同一个 job_id 上
+        task = asyncio.create_task(
+            _localize_master_images_bg(tenant_id, dict(history_ctx)))
     except RuntimeError:
-        # 没有运行中的事件循环（脚本直跑）→ 退化为同步执行
-        logger.warning("无事件循环，商品图片本地化改为同步执行")
+        logger.warning("无事件循环，商品图片本地化本次跳过")
         return
     _bg_image_tasks.add(task)
     task.add_done_callback(_bg_image_tasks.discard)
 
 
-async def _localize_master_images_bg(tenant_id: int) -> None:
-    """后台执行图片本地化，并用 task_begin/task_end 防止引擎“空闲”自动退出。"""
+async def _localize_master_images_bg(tenant_id: int,
+                                     history_ctx: Dict[str, Any]) -> None:
+    """
+    后台执行图片本地化，并**像其它同步项一样记一条 `master:image` 台账**。
+
+    <p>用户口径（2026-12-06）：图片本地化也是同步项之一，要能看见进度，
+    但**不能阻塞**单据同步。所以它跑在后台，同时每处理若干张就刷新
+    `records_synced` / `last_activity_at`，前端「同步历史」能看到「已本地化 X / 共 N」。</p>
+    """
     begin = end = None
     try:
         from api_server import task_begin, task_end
@@ -2512,17 +2539,81 @@ async def _localize_master_images_bg(tenant_id: int) -> None:
         pass
     if begin:
         begin()
+
+    conn = None
+    cur = None
+    log_id: Optional[int] = None
     try:
-        await _localize_master_images(tenant_id)
+        import psycopg2
+        from config import settings
+
+        conn = psycopg2.connect(settings.db_url_sync)
+        cur = conn.cursor()
+        cur.execute("SET lock_timeout = '10s'")
+        cur.execute(
+            "SELECT count(*) FROM erp_product WHERE tenant_id = %s AND image_url LIKE 'http%%'",
+            (tenant_id,))
+        total = int(cur.fetchone()[0] or 0)
+        if total <= 0:
+            logger.info("商品图片本地化: 没有待处理的外链图")
+            return
+
+        log_id = _history_start(cur, conn, history_ctx, "image")
+
+        def _on_progress(done: int) -> None:
+            """每处理若干张刷新一次台账，让前端进度不是死的。"""
+            try:
+                cur.execute(
+                    "UPDATE sync_history SET records_synced = %s, last_activity_at = now() "
+                    "WHERE id = %s", (done, log_id))
+                conn.commit()
+            except Exception:                           # noqa: BLE001
+                try:
+                    conn.rollback()
+                except Exception:                       # noqa: BLE001
+                    pass
+
+        stats = await _localize_master_images(tenant_id, on_progress=_on_progress)
+        ok = int(stats.get("downloaded") or 0) + int(stats.get("reused") or 0)
+        failed = int(stats.get("failed") or 0) + int(stats.get("errors") or 0)
+        skipped = int(stats.get("skipped") or 0)
+        msg = (f"image 商品图片本地化 源 {stats.get('total', total)} 张 → "
+               f"写入 {ok} / 跳过 {skipped} / 失败 {failed}")
+        _history_finish(cur, conn, log_id, msg)
     except Exception as e:                              # noqa: BLE001
         logger.warning("商品图片本地化后台任务失败: {}", str(e)[:160])
+        if conn is not None and cur is not None and log_id is not None:
+            try:
+                conn.rollback()
+                _history_finish(cur, conn, log_id,
+                                f"失败: {str(e).splitlines()[0][:150]}")
+            except Exception:                           # noqa: BLE001
+                pass
     finally:
+        if cur is not None:
+            try:
+                cur.close()
+            except Exception:                           # noqa: BLE001
+                pass
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:                           # noqa: BLE001
+                pass
         if end:
             end()
 
 
 
-async def _localize_master_images(tenant_id: int) -> None:
+async def _localize_master_images(
+    tenant_id: int,
+    on_progress=None,
+) -> Dict[str, int]:
+    """
+    Returns:
+        {total, downloaded, reused, skipped, failed, errors}
+        `on_progress(done)` 每处理若干张回调一次（用于写同步台账进度）。
+    """
     """
     把**商品主档里还是外链**的图片下载到本地并关联（用户口径 2026-10-16：
     「外链同步的图片应该同步的时候下载到本地再关联」）。
@@ -2543,7 +2634,8 @@ async def _localize_master_images(tenant_id: int) -> None:
         from core.image_localizer import ImageLocalizer
     except Exception as e:                               # noqa: BLE001
         logger.warning("图片本地化组件不可用，本次跳过: {}", str(e)[:120])
-        return
+        return {"total": 0, "downloaded": 0, "reused": 0, "skipped": 0,
+                "failed": 0, "errors": 0}
 
     # 待处理清单（只取外链；本地地址 / 空值跳过）
     try:
@@ -2557,11 +2649,13 @@ async def _localize_master_images(tenant_id: int) -> None:
         conn.close()
     except Exception as e:                               # noqa: BLE001
         logger.warning("取商品外链图片清单失败，本次跳过本地化: {}", str(e)[:120])
-        return
+        return {"total": 0, "downloaded": 0, "reused": 0, "skipped": 0,
+                "failed": 0, "errors": 0}
 
     if not pending:
         logger.info("商品图片本地化: 没有待处理的外链图")
-        return
+        return {"total": 0, "downloaded": 0, "reused": 0, "skipped": 0,
+                "failed": 0, "errors": 0}
     logger.info("商品图片本地化开始: 待处理 {} 张（后台执行，不影响单据同步）", len(pending))
 
     fail = 0
@@ -2575,6 +2669,7 @@ async def _localize_master_images(tenant_id: int) -> None:
             max_bytes=settings.IMAGE_MAX_BYTES,
         )
         try:
+            done = 0
             for product_id, url in pending:
                 try:
                     await _localize_image_columns(
@@ -2584,11 +2679,17 @@ async def _localize_master_images(tenant_id: int) -> None:
                     fail += 1
                     if fail <= 3:
                         logger.warning("商品图片本地化失败 [{}]: {}", product_id, str(e)[:120])
+                done += 1
+                # 每 5 张刷一次台账：2021 张图也能看到"已本地化 X / 共 N"
+                if on_progress and (done % 5 == 0 or done == len(pending)):
+                    on_progress(done)
             await session.commit()
-            st = localizer.stats or {}
+            st = dict(localizer.stats or {})
+            st.update({"total": len(pending), "errors": fail})
             logger.info(
                 "商品图片本地化: 待处理 {} 张 / 新下载 {} / 复用 {} / 失败 {} / 跳过 {}",
                 len(pending), st.get("downloaded"), st.get("reused"),
                 st.get("failed"), st.get("skipped"))
+            return st
         finally:
             await localizer.close()

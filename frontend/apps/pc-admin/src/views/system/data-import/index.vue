@@ -1565,6 +1565,7 @@ const MASTER_TYPE_LABELS: Record<string, string> = {
   'master:barcode': '商品条码',
   'master:productunit': '商品多单位',
   'master:productprice': '商品等级价',
+  'master:image': '商品图片本地化',
   'master:grade': '客户等级',
   'master:pricegrade': '价格等级',
   'master:gradeprice': '等级价格关联',
