@@ -7,8 +7,9 @@
 #
 # 用法：
 #   ./scripts/deploy.sh                 # 版本取 backend/pom.xml 的 revision
-#   ./scripts/deploy.sh 0.4.6           # 指定版本
-#   ./scripts/deploy.sh 0.4.6 frontend  # 只部署某一个服务（backend/frontend/sync-engine）
+#   ./scripts/deploy.sh 0.4.6                        # 指定版本
+#   ./scripts/deploy.sh 0.4.6 frontend               # 只部署某一个服务
+#   ./scripts/deploy.sh 0.4.6 backend sync-engine    # 一次部署多个（可传多个服务名）
 #
 # 说明：ACR 与 ECS 同地域（杭州），服务器 pull 走阿里云内网，快且不计公网流量。
 
@@ -16,7 +17,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 VERSION="${1:-$(grep -o '<revision>[^<]*' backend/pom.xml | sed 's/<revision>//')}"
-ONLY_SVC="${2:-}"
+# 第 2 个参数起都是服务名（可传多个）；一个都不传 = 全量。
+# 之前只取 $2，`deploy.sh 0.6.19 backend sync-engine` 会静默只部署 backend。
+ONLY_SVCS=("${@:2}")
 
 # 个人版 ACR：公网域名用于本地 push，VPC 域名用于服务器拉取（同地域内网、免公网流量）
 REG_PUBLIC="crpi-8g954babi0edzbz2.cn-hangzhou.personal.cr.aliyuncs.com/aiready"
@@ -27,8 +30,8 @@ SSH_KEY="${SSH_KEY:-$HOME/.ssh/ai-ready-ed25519}"
 SERVER="${SERVER:-root@120.27.207.158}"
 REMOTE_DIR="${REMOTE_DIR:-/opt/ai-ready}"
 
-if [ -n "$ONLY_SVC" ]; then
-  SERVICES=("$ONLY_SVC")
+if [ ${#ONLY_SVCS[@]} -gt 0 ]; then
+  SERVICES=("${ONLY_SVCS[@]}")
 else
   SERVICES=(backend frontend sync-engine)
 fi
@@ -65,7 +68,7 @@ done
 # 把 backend 一起重建（frontend depends_on backend），后端重启 90 秒期间
 # nginx 全部 /api 返回 502（2026-12-06 实报：前端发版把后端带重启了）。
 DEPS_FLAG=""
-[ -n "$ONLY_SVC" ] && DEPS_FLAG="--no-deps"
+[ ${#ONLY_SVCS[@]} -gt 0 ] && DEPS_FLAG="--no-deps"
 
 echo "==> [3/3] 服务器拉取并重启"
 ssh -p "$SSH_PORT" -i "$SSH_KEY" "$SERVER" "bash -s" <<REMOTE
