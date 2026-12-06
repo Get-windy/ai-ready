@@ -1166,23 +1166,52 @@ async def _sync_category(client, cur, conn, tenant_id: int) -> str:
     return f"category   erp_product_category   源 {len(rows):5} → 写入 {ok:5}；回填商品 {linked} 条"
 
 
+# ql361 商品档案只有 **8 个自定义价格位**（presaleprice1~8）。零售价/批发价不在这 8 个里：
+# 零售价=retailprice、批发价=presaleprice（无编号）。8 个位的名称来自客户等级
+# defaultprice 里的“价格等级名”（源用户可改名），顺序按源端价格维护页的列顺序
+# （见 docs/Yh-Spec/手动整理对标开发文档/资料模块/商品价格管理开发文档.md）：
+#   食堂团餐 / 外围餐饮店 / 餐饮店 / 大团餐 / 重点|vip01 / 连锁|vip / 特价客户 / 自助vip
+# 括号内是对应的 salepricetype（5~12，其中 3/4 未被使用）。
+_PRICE_SLOT_TYPES = (6, 7, 5, 9, 10, 11, 12, 8)
+
+
 async def _sync_pricegrade(client, cur, conn, tenant_id: int) -> str:
-    """价格等级：从客户等级的 salepricetype(1~12) 去重得到（ql361 没有独立的价格等级表）"""
+    """
+    价格等级 = 商品档案的 8 个自定义价格位（不是客户等级的 1~12 全量去重）。
+
+    之前按 salepricetype 去重得到 10 个等级（含零售价/批发价），
+    又因 3/4 位没有客户等级而缺号 —— 商品 presetprice1~8 只能对上 6 个，
+    用户实报“应该是 8 个，且名字是源系统自己改的”。
+    """
     rows = await _fetch_all(client, "grade")
-    plans: Dict[int, str] = {}
+    names: Dict[int, str] = {}
     for row in rows:
         ptype = row.get("salepricetype")
+        if ptype is None:
+            continue
         plan, _rate = _parse_default_price(str(row.get("defaultprice") or ""))
-        if ptype is not None:
-            plans.setdefault(int(ptype), plan)
+        if plan:
+            names.setdefault(int(ptype), plan)
+
+    # slot(1~8) -> 显示名；缺配置时给可辨识的兜底名
+    plans: Dict[int, str] = {
+        idx: names.get(ptype) or f"价格等级{idx}"
+        for idx, ptype in enumerate(_PRICE_SLOT_TYPES, start=1)
+    }
+
     cols = _cols(cur, "erp_product_grade")
+    # 清掉历史误建的 9~12 等非价格位行，保证最终正好 8 个
+    cur.execute(
+        "DELETE FROM erp_product_grade WHERE tenant_id = %s "
+        "AND grade_code NOT IN ('1','2','3','4','5','6','7','8')", (tenant_id,))
+    removed = cur.rowcount
     ok = 0
-    for ptype, plan in sorted(plans.items()):
-        data: Dict[str, Any] = {"grade_code": str(ptype), "grade_name": plan}
+    for slot, plan in sorted(plans.items()):
+        data: Dict[str, Any] = {"grade_code": str(slot), "grade_name": plan}
         if "grade_level" in cols:
-            data["grade_level"] = ptype
+            data["grade_level"] = slot
         if "sort_order" in cols:
-            data["sort_order"] = ptype
+            data["sort_order"] = slot
         if "status" in cols:
             data["status"] = 1
         try:
@@ -1192,12 +1221,12 @@ async def _sync_pricegrade(client, cur, conn, tenant_id: int) -> str:
             conn.rollback()
             logger.warning("价格等级写入失败 [{}]: {}", plan, str(e).splitlines()[0][:110])
     conn.commit()
-    detail = ", ".join(f"{p}={n}" for p, n in sorted(plans.items()))
+    detail = ", ".join(f"{slot}={name}" for slot, name in sorted(plans.items()))
     # 计数列（source_total / records_synced）靠 `源 N` / `写入 N` 解析，见
-    # _MASTER_COUNT_PATTERNS —— 这句缺了它们，台账就会把"实际写了 13 个等级"
+    # _MASTER_COUNT_PATTERNS —— 这句缺了它们，台账就会把"实际写了 8 个等级"
     # 显示成 0 条（2026-12-06 用户实报「价格等级同步 0 条」）。
     return (f"pricegrade erp_product_grade   源 {len(rows)} 个客户等级 → "
-            f"写入 {ok} 个（{detail}）")
+            f"写入 {ok} 个 / 清理旧等级 {removed}（{detail}）")
 
 
 async def _sync_gradeprice(client, cur, conn, tenant_id: int) -> str:
