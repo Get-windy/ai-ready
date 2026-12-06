@@ -453,7 +453,7 @@
             :pagination="pagination"
             row-key="_key"
             size="small"
-            :scroll="{ x: 'max-content' }"
+            :scroll="{ x: 'max-content', y: 480 }"
             :row-class-name="rowClassName"
           >
             <template #bodyCell="{ column, record, index }">
