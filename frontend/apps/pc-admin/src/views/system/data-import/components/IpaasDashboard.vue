@@ -99,10 +99,11 @@
         <a-table
           v-if="metrics.length > 0"
           :columns="trendColumns"
-          :data-source="metrics"
+          :data-source="trendData"
           :pagination="false"
           size="small"
           row-key="date"
+          :scroll="{ x: 760, y: 280 }"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'date'">
@@ -168,11 +169,11 @@
             <a-table
               v-if="recentJobs.length > 0"
               :columns="jobColumns"
-              :data-source="recentJobs"
+              :data-source="recentJobsData"
               :pagination="false"
               size="small"
               row-key="id"
-              :scroll="{ x: 720 }"
+              :scroll="{ x: 720, y: 320 }"
             >
               <template #bodyCell="{ column, record }">
                 <template v-if="column.key === 'status'">
@@ -312,6 +313,18 @@ const simpleImage = Empty.PRESENTED_IMAGE_SIMPLE
 
 const recentJobs = computed(() => dashboard.value?.recentJobs || [])
 const recentErrors = computed(() => dashboard.value?.recentErrors || [])
+
+/** 趋势表按日期倒序：最新一天在最上面（后端返回顺序不做假设） */
+const trendData = computed(() =>
+  [...metrics.value].sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))))
+
+/** 最近运行按开始时间倒序，时间相同再按 id 倒序 */
+const recentJobsData = computed(() =>
+  [...recentJobs.value].sort((a, b) => {
+    const ta = String(a.startedAt || '')
+    const tb = String(b.startedAt || '')
+    return tb.localeCompare(ta) || (Number(b.id || 0) - Number(a.id || 0))
+  }))
 
 const healthText = computed(() => {
   const h = health.value
@@ -532,6 +545,7 @@ defineExpose({ reload })
 .trend-bars :deep(.ant-progress-inner) { border-radius: 2px; }
 .trend-bars :deep(.ant-progress-bg) { height: 6px !important; border-radius: 2px; }
 
+.error-list { max-height: 320px; overflow-y: auto; }
 .error-list :deep(.ant-list-item) { padding: 8px 0; align-items: flex-start; }
 .error-item { display: flex; flex-direction: column; gap: 4px; width: 100%; }
 .error-item-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; }

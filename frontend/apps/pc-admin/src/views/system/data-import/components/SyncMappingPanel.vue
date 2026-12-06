@@ -290,6 +290,15 @@
           {{ billType }}
         </a-tag>
 
+        <a-input
+          v-model:value="rowSearch"
+          size="small"
+          allow-clear
+          placeholder="搜索源/目标字段"
+          style="width: 180px"
+          :disabled="!billType"
+        />
+
         <a-divider type="vertical" />
 
         <a-radio-group
@@ -478,6 +487,17 @@
         style="padding: 48px 0"
       />
       <template v-else>
+        <a-alert
+          v-if="rowsLoaded && rows.length === 0"
+          type="info"
+          show-icon
+          style="margin-bottom: 8px"
+          message="该单据类型还没有映射行"
+        >
+          <template #description>
+            可点右上角「生成默认映射」按平台字段清单生成一套，或切到「已发布」查看线上版本。
+          </template>
+        </a-alert>
         <div class="smp-table-wrap">
           <ArVxeTable
             :columns="columns"
@@ -1101,6 +1121,10 @@ const profiles = ref<MappingProfile[]>([])
 const selectedProfileId = ref<number | string | null>(null)
 
 const billType = ref<string>('')
+/** 从当前方案已有映射行里发现的单据类型（注册表给不全时兜底） */
+const discoveredBillTypes = ref<string[]>([])
+/** 映射行搜索（源字段/标签/目标字段） */
+const rowSearch = ref('')
 const mappingStatus = ref<MappingRowStatus>('DRAFT')
 
 const rows = ref<MappingRow[]>([])
@@ -1213,6 +1237,8 @@ const billTypeOptions = computed(() => {
     labelMap.set(c, name && name !== c ? `${name}（${c}）` : c)
   }
   for (const bt of props.billTypes || []) push(bt.code, bt.name)
+  // 方案里实际维护过的类型优先补进来（注册表可能没给全）
+  for (const code of discoveredBillTypes.value) push(code)
   if (billType.value) push(billType.value, labelMap.get(billType.value))
   for (const r of rows.value) push(r.billType)
   return seen.map(v => ({ value: v, label: labelMap.get(v) || v }))
@@ -1229,8 +1255,17 @@ function onBillTypeSearch(v: string) {
   billTypeSearch.value = v
 }
 
-const headerRows = computed(() => rows.value.filter(r => (r.scope || 'HEADER') === 'HEADER'))
-const detailRows = computed(() => rows.value.filter(r => r.scope === 'DETAIL'))
+function rowMatchesSearch(r: any): boolean {
+  const kw = rowSearch.value.trim().toLowerCase()
+  if (!kw) return true
+  return [r?.sourceField, r?.sourceLabel, r?.targetField, r?.targetLabel, r?.billType]
+    .some(v => String(v ?? '').toLowerCase().includes(kw))
+}
+
+const headerRows = computed(() => rows.value.filter(
+  r => (r.scope || 'HEADER') === 'HEADER' && rowMatchesSearch(r)))
+const detailRows = computed(() => rows.value.filter(
+  r => r.scope === 'DETAIL' && rowMatchesSearch(r)))
 
 // ══════════════════════ 表格列 ══════════════════════
 
@@ -1387,8 +1422,10 @@ async function loadProfiles() {
   try {
     const res = await syncMappingProfileApi.list(sourceType.value)
     profiles.value = Array.isArray(res) ? res : []
-    // 选中策略：保持当前选中 → 默认方案 → 第一个
+    // 选中策略：保持当前选中 → 上次使用过的方案 → 默认方案 → 第一个
+    const stored = localStorage.getItem(`sync_mapping_profile_${sourceType.value}`)
     const keep = profiles.value.find(p => String(p.id) === String(selectedProfileId.value))
+      || (stored ? profiles.value.find(p => String(p.id) === stored) : undefined)
     const picked = keep
       || profiles.value.find(p => p.isDefault)
       || profiles.value[0]
@@ -1548,8 +1585,11 @@ async function onSourceChange(value: any) {
   rows.value = []
   dirty.value = false
   billType.value = ''
+  discoveredBillTypes.value = []
   validateResult.value = null
   await loadProfiles()
+  await discoverBillTypes()
+  ensureBillTypeSelection()
   await Promise.all([loadSchemaFields(), loadValueMaps()])
   await refreshDraftCount()
   applyDefaultView()
@@ -1573,6 +1613,11 @@ async function onProfileChange(value: any) {
   selectedProfileId.value = value ?? null
   validateResult.value = null
   rows.value = []
+  billType.value = ''
+  discoveredBillTypes.value = []
+  // 换方案后重新发现该方案维护过的单据类型，并默认选中一个，避免空表。
+  await discoverBillTypes()
+  ensureBillTypeSelection()
   await refreshDraftCount()
   // 没有草稿时默认看已发布，避免生产环境一进来就看到空表。
   applyDefaultView()
@@ -2302,8 +2347,69 @@ async function onValueMapsChanged() {
  * 这里优先用「映射行里出现过的 billType」；若一条都没有，则由用户在上方手工选择/输入。
  * 父页面传入的平台清单只用于源平台下拉。
  */
+/** 从方案已有映射行发现单据类型（注册表不全/为空时兜底） */
+async function discoverBillTypes() {
+  const p = selectedProfile.value
+  if (!p) {
+    discoveredBillTypes.value = []
+    return
+  }
+  try {
+    const [published, draft] = await Promise.all([
+      syncMappingRowApi.list(p.id, { mappingStatus: 'PUBLISHED' }),
+      syncMappingRowApi.list(p.id, { mappingStatus: 'DRAFT' }),
+    ])
+    const codes: string[] = []
+    for (const r of [...(Array.isArray(published) ? published : []),
+                     ...(Array.isArray(draft) ? draft : [])]) {
+      const code = String((r as any)?.billType ?? '').trim()
+      if (code && !codes.includes(code)) codes.push(code)
+    }
+    discoveredBillTypes.value = codes
+  } catch {
+    discoveredBillTypes.value = []
+  }
+}
+
+/**
+ * 默认选中一个单据类型，避免用户一进页面看到空白表格。
+ *
+ * 优先级：上次用过的（同平台） → 方案里已有映射行的类型 → 注册表第一个。
+ * 下拉仍保留，用户随时可切；这里只负责“进来就有内容”。
+ */
+function ensureBillTypeSelection(): boolean {
+  const opts = billTypeOptions.value
+  if (!opts.length) return false
+  const key = `sync_mapping_billtype_${sourceType.value}`
+  const stored = localStorage.getItem(key)
+  if (stored && opts.some(o => String(o.value) === stored)) {
+    billType.value = stored
+    return true
+  }
+  if (billType.value && opts.some(o => String(o.value) === billType.value)) {
+    return true
+  }
+  const pick = discoveredBillTypes.value[0] || String(opts[0].value)
+  billType.value = pick
+  return true
+}
+
+watch(billType, (v) => {
+  if (sourceType.value && v) {
+    localStorage.setItem(`sync_mapping_billtype_${sourceType.value}`, String(v))
+  }
+})
+
+watch(selectedProfileId, (v) => {
+  if (sourceType.value && v != null) {
+    localStorage.setItem(`sync_mapping_profile_${sourceType.value}`, String(v))
+  }
+})
+
 async function bootstrap() {
   await loadProfiles()
+  await discoverBillTypes()
+  ensureBillTypeSelection()
   await Promise.all([loadSchemaFields(), loadValueMaps()])
   if (selectedProfile.value) {
     await refreshDraftCount()
@@ -2320,6 +2426,7 @@ watch(
       sourceType.value = v
       selectedProfileId.value = null
       billType.value = ''
+      discoveredBillTypes.value = []
       rows.value = []
       await bootstrap()
     }
