@@ -1,6 +1,6 @@
 {
   "name": "driver-delivery",
-  "version": "0.6.30",
+  "version": "0.6.31",
   "description": "司机配送端 - 配送司机专用应用",
   "type": "module",
   "scripts": {
