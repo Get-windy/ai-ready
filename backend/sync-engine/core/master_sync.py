@@ -2570,6 +2570,11 @@ async def _localize_master_images_bg(tenant_id: int,
             return
 
         log_id = _history_start(cur, conn, history_ctx, "image")
+        # 运行中就写上总张数，前端才能显示“已本地化 X / 共 N”（否则分母是 ?）
+        if log_id is not None:
+            cur.execute("UPDATE sync_history SET source_total = %s WHERE id = %s",
+                        (total, log_id))
+            conn.commit()
 
         def _on_progress(done: int) -> None:
             """每处理若干张刷新一次台账，让前端进度不是死的。"""
