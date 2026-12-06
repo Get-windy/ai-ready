@@ -10,6 +10,7 @@ Java 后端通过此端口通信。
 from __future__ import annotations
 
 import asyncio
+import json
 import time
 import uuid
 from collections import OrderedDict
@@ -24,6 +25,8 @@ from adapters.mapping import BILL_TYPE_TABLE_MAPPING
 from config import settings
 from core.db import get_session_factory
 from core.job_recorder import TRIGGER_API
+# 审计只记「谁清了哪张表、多少行」，不含行内容；redact_text 用于擦掉异常文本里可能带的口令
+from core.pii import redact_text
 
 # 回滚清空的确认词：必须由调用方显式带上，防止"少传一个参数就把数据清了"
 PURGE_CONFIRM_WORD = "PURGE"
@@ -1945,6 +1948,90 @@ def create_app() -> web.Application:
     return app
 
 
+async def _purge_audit_begin(
+    *,
+    tenant_ids: List[int],
+    actor: str,
+    scope: str,
+    tables: List[str],
+    row_counts: Dict[str, int],
+    request_summary: Dict[str, Any],
+) -> int:
+    """
+    （内部）在**执行删除之前**写一条 purge 审计行，返回 auditId。
+
+    <p><b>为什么必须在删除之前写</b>：审计的用途是回答"这次不可逆的删除是谁做的、
+    动了多少行"。如果等删除成功再写，进程在删除中途崩溃/被 kill 时就什么都不剩 ——
+    恰恰是最需要留痕的那种情况没有痕迹。所以先落一行"意图"，再删，最后回填结果。</p>
+
+    <p><b>调用方必须"写不进去就不删"</b>：本函数把异常向上抛，由 handler 转成 500。
+    合规优先：宁可这次清不了库，也不能清了库却没有审计。</p>
+
+    <p>`tenant_id` 列取第一个租户（purge 一般按当前租户调用）；多租户时完整列表在
+    `request_summary.tenantIds` 里。</p>
+    """
+    async with get_session_factory()() as session:
+        audit_id = (await session.execute(
+            text("""
+                INSERT INTO sync_purge_audit
+                    (tenant_id, actor, scope, tables, row_counts, dry_run, request_summary)
+                VALUES
+                    (:tenant_id, :actor, :scope, :tables, CAST(:row_counts AS jsonb),
+                     FALSE, CAST(:summary AS jsonb))
+                RETURNING id
+            """),
+            {
+                "tenant_id": tenant_ids[0] if tenant_ids else None,
+                "actor": (actor or "unknown")[:128],
+                "scope": (scope or "")[:32],
+                "tables": ",".join(tables),
+                "row_counts": json.dumps(row_counts, ensure_ascii=False, default=str),
+                "summary": json.dumps(request_summary, ensure_ascii=False, default=str),
+            },
+        )).scalar_one()
+        await session.commit()
+    return int(audit_id)
+
+
+async def _purge_audit_finish(
+    audit_id: int,
+    *,
+    row_counts: Dict[str, int],
+    request_summary: Dict[str, Any],
+) -> None:
+    """
+    （内部）删除完成后**回填同一行**审计（实际删除行数 + 结果摘要）。
+
+    <p>选择"更新同一行"而不是"再插一条结果行"：一次操作 = 一条审计记录。
+    拆两行的话，中途崩溃会留下一条孤零零的"意图行"，读的人还得自己判断到底删没删；
+    更新同一行时，`request_summary` 里缺 `finished` 就明确表示"这次清空没走完"。
+    这样既不会漏记，也不会因为两行去重而看不清关联。</p>
+
+    <p>回填失败**不影响响应**（数据已经删了，不能因为补记账失败就说删除失败），
+    但必须 ERROR 留痕：审计行仍是"未完成"状态，它本身就是一个待人工核对的红旗。</p>
+    """
+    merged = {**request_summary, "finished": True}
+    try:
+        async with get_session_factory()() as session:
+            await session.execute(
+                text("""
+                    UPDATE sync_purge_audit
+                       SET row_counts = CAST(:row_counts AS jsonb),
+                           request_summary = CAST(:summary AS jsonb)
+                     WHERE id = :id
+                """),
+                {
+                    "id": audit_id,
+                    "row_counts": json.dumps(row_counts, ensure_ascii=False, default=str),
+                    "summary": json.dumps(merged, ensure_ascii=False, default=str),
+                },
+            )
+            await session.commit()
+    except Exception as e:  # noqa: BLE001 - 数据已删，补记账失败只能告警
+        logger.error("purge 审计回填失败（auditId={}，数据已删除，审计行仍是「未完成」状态）: {}",
+                     audit_id, redact_text(e))
+
+
 async def purge_business_data(request: web.Request) -> web.Response:
     """回滚清空：删除**外链同步导入的业务数据**（2026-10-03，平台开发期回滚测试脏数据用）。
 
@@ -1958,6 +2045,13 @@ async def purge_business_data(request: web.Request) -> web.Response:
         回滚数据不该把事故现场也一起抹掉；
       · 不删配置表 / `sys_*` / 号段；
       · 单表出错（表不存在、没有 tenant_id 列）只记入 skipped，不阻断其余表。
+
+    审计（`sync_purge_audit`，V11.760.0）：
+      · 计数 dry-run 阶段已经算出每张表"将删多少行"（也就是 `plan`），正式删除**复用这份计数**
+        作为审计的 `row_counts`，不为了审计再扫一遍表；
+      · **删除前**写一行审计（含 actor / scope / tables / row_counts / request_summary），
+        写不进去就 **不删**，直接返回 500（合规优先）；删除成功后**回填同一行**。
+      · 响应里返回 `auditId`，出问题可按它去 `sync_purge_audit` 核对。
     """
     try:
         body = await request.json()
@@ -1975,6 +2069,8 @@ async def purge_business_data(request: web.Request) -> web.Response:
     # `scope=all` 时连**基础资料表**一起清（开发阶段"从零重跑"要用），见 _purgeable_tables
     scope = str(body.get("scope") or "biz").lower()
     tenant_ids = [int(x) for x in (body.get("tenant_ids") or [])]
+    # 审计操作人：取自请求体（引擎无登录会话，调用方 Java 侧负责传真实操作人）
+    actor = str(body.get("actor") or body.get("operator") or "").strip()
 
     # ⚠️ **租户必填**（2026-10-15 改）：原先不传就"清全部租户"，而这是一次不可逆的删除 ——
     # 多租户环境下一次误点会把别人的数据一起抹掉。前端「清空同步数据」永远带当前租户，
@@ -2026,6 +2122,38 @@ async def purge_business_data(request: web.Request) -> web.Response:
                 "message": "缺少确认词：先 dry_run 预览，确认后带 confirm=%s" % PURGE_CONFIRM_WORD,
             }, status=400)
 
+        # ── 审计①：删除**之前**先落一行意图（合规优先，写不进去就不删）──
+        # 复用上面算好的 plan（= 计数 dry-run 的结果）作为 row_counts，
+        # 不再为了审计重扫一遍表：几十张表各 COUNT 一次的成本没理由付两遍。
+        planned_counts = {p["table"]: int(p["rows"]) for p in plan}
+        audit_summary: Dict[str, Any] = {
+            "billTypes": wanted,
+            "tenantIds": tenant_ids,
+            "plannedRowCounts": planned_counts,
+            "plannedTotalRows": sum(planned_counts.values()),
+            # 计数阶段就被跳过的表（不存在/无 tenant_id 列）—— 一并留痕，别让异常悄悄消失
+            "countSkipped": errors,
+            "engine": "sync-engine",
+        }
+        try:
+            audit_id = await _purge_audit_begin(
+                tenant_ids=tenant_ids,
+                actor=actor,
+                scope=scope,
+                tables=tables,
+                row_counts=planned_counts,
+                request_summary=audit_summary,
+            )
+        except Exception as e:                          # noqa: BLE001
+            # ⚠️ 审计写不进去 ⇒ **中止删除**。清库是不可逆的，没有痕迹的删除不能发生。
+            logger.error("purge 审计写入失败，已中止清空（未删除任何数据）: {}", redact_text(e))
+            return web.json_response({
+                "success": False,
+                "message": ("审计写入失败，已中止清空（未删除任何数据）。"
+                            "请确认已执行 V11.760.0 迁移且 sync_purge_audit 可写: %s"
+                            % str(e)[:200]),
+            }, status=500)
+
         deleted = []
         for p in plan:
             t = p["table"]
@@ -2062,6 +2190,24 @@ async def purge_business_data(request: web.Request) -> web.Response:
     failed = len(errors)
     logger.warning("回滚清空已执行: scope={} billTypes={} tenants={} 共删 {} 行（{} 表）+ {} 个图片文件，跳过 {} 项",
                    scope, wanted, tenant_ids, total, len(deleted), img_files, failed)
+
+    # ── 审计②：回填**同一行**（实际删除行数 + 结果摘要 + finished 标记）──
+    # 计划行数与实际行数可能不同（期间有新数据进来/并发删除），两者都留在审计里便于核对。
+    actual_counts = {d["table"]: int(d["deleted"]) for d in deleted}
+    await _purge_audit_finish(
+        audit_id,
+        row_counts=actual_counts,
+        request_summary={
+            **audit_summary,
+            "deleted": deleted,
+            "totalDeleted": total,
+            "imagesDeleted": img_files,
+            "skipped": errors,
+            "partial": failed > 0 and total > 0,
+            "actor": actor or "unknown",
+        },
+    )
+
     body = {
         "success": failed == 0, "dryRun": False, "scope": scope, "billTypes": wanted,
         "tenants": tenant_ids,
@@ -2069,6 +2215,8 @@ async def purge_business_data(request: web.Request) -> web.Response:
         "skipped": errors,
         # 部分成功：有表清了、也有表没清 —— 界面要能分别说清，别只说"失败"
         "partial": failed > 0 and total > 0,
+        # 审计行 id：本次清空的留痕，可按它回查 sync_purge_audit
+        "auditId": audit_id,
     }
     if failed:
         body["message"] = ("有 %d 张表未能清理（已清理 %d 行）；逐表原因见 skipped"

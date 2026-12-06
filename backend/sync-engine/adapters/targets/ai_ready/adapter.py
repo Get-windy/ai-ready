@@ -24,7 +24,9 @@ from loguru import logger
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from config import settings
 from core.ids import next_id
+from core.pii import mask_payload, redact_text
 from core.target import TargetAdapter
 
 from .models import SyncBase, SyncHistory, SyncRecord
@@ -168,14 +170,19 @@ class AiReadyTargetAdapter(TargetAdapter):
                             "source_id": source_id,
                             "bill_type": bill_type,
                             "sync_id": sync_id,
-                            "data": json.dumps(self._to_json(record), ensure_ascii=False),
+                            # ⚠️ 入库副本先掩码（core/pii.py），**只作用于这条 JSONB 副本**：
+                            # 上面的 mapped_status 与 pipeline 的业务映射用的都是内存里的原
+                            # `record`，掩码返回新对象、不就地修改，业务表写入不受影响。
+                            # 为什么掩：台账是全库备份/运维也能看的地方，明文口令等于交出源账号。
+                            "data": json.dumps(self._to_json(_masked_for_storage(record)), ensure_ascii=False),
                             "mapped_status": mapped_status,
                         },
                     )
                     success += 1
                 except Exception as e:
                     failed += 1
-                    error_messages.append(f"写入失败 {source_id}: {e}")
+                    # 错误摘要会进日志/前端，先把报文里的口令之类擦掉（见 core/pii.py）
+                    error_messages.append(f"写入失败 {source_id}: {redact_text(e)}")
 
             await session.commit()
 
@@ -1557,6 +1564,34 @@ class AiReadyTargetAdapter(TargetAdapter):
 
 
 # ==================== 模块级辅助 ====================
+
+def _masked_for_storage(record: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    产出「写进 sync_records.data」的**掩码副本**（见 core/pii.py 与 SYNC_RECORD_MASK_MODE）。
+
+    <p>为什么在写入前才掩：</p>
+    <ul>
+      <li>业务映射（`import_to_business_tables` / `_upsert_main`）用的是内存里的原 `record`，
+          掩码只作用于入库副本 —— 业务表字段值一个字符都不能变（`mask_payload` 返回新对象，
+          <b>不就地修改</b>，所以这里不需要 deepcopy 也不会污染调用方）；</li>
+      <li>台账 `sync_records.data` 是全库备份/运维也能看的地方，明文口令等于交出源账号。</li>
+    </ul>
+
+    <p><b>失败策略</b>：掩码出任何异常都退回**原数据**并记 warning —— 掩码是合规加固，
+    不该让同步整批失败（漏掩的后果由这条告警兜住，且 data 只是台账副本，不是事实源）。</p>
+    """
+    try:
+        mode = getattr(settings, "SYNC_RECORD_MASK_MODE", "secrets")
+        masked = mask_payload(record, mode)
+        if isinstance(masked, dict):
+            return masked
+        logger.warning("台账掩码返回了非 dict（{}），退回原数据", type(masked).__name__)
+        return record
+    except Exception as e:  # noqa: BLE001 - 掩码失败不能挡住落库
+        logger.warning("台账掩码失败，已退回原数据（sync_records.data 可能含敏感字段）: {}",
+                       redact_text(e))
+        return record
+
 
 # 主表业务唯一键（用于 UPSERT 与回查主键）；键 = 目标表名
 # ⚠️ **每张三标都必须在这里登记**：没有唯一键时 `_upsert_main` 无法查重，

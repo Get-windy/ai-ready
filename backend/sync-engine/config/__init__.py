@@ -152,6 +152,22 @@ class Settings(BaseSettings):
     # 单批删除行数：分批删，避免一次性大事务长时间持锁挡住同步写入。
     SYNC_RETENTION_BATCH: int = 5000
 
+    # ── 台账落库掩码（core/pii.py）──
+    # `sync_records.data` 存的是源端**全字段 JSONB** 原始报文，里面有口令、身份证、银行卡号之类。
+    # 可选值：
+    #   · off      —— 不掩（只做深拷贝；掩码逻辑本身出问题时的应急开关）；
+    #   · secrets  —— **默认**：只掩密钥类字段（password/pwd/token/secret/authorization/cookie…），
+    #                 手机/身份证/卡号等业务 PII 原样保留；
+    #   · pii（或 secrets+pii / all）—— 密钥 + 业务 PII 一起掩（保留前 3 后 4）。
+    #
+    # ⚠️ 掩码会降低 repair 对对应列的还原能力：`core/repair.py` 用 `sync_records.data` 回写
+    #    业务表，被掩掉的字符**永远还原不回来**（写入的是 `***`）。因此默认只掩密钥、
+    #    不掩业务 PII —— 密钥类字段同步链路根本用不到，掩掉零成本；而手机号/身份证是
+    #    对账、开票、联系客户要用的，掩了会直接损伤业务可用性。
+    #    只有在合规明确要求「台账里不得出现明文 PII」时，才改成 pii。
+    # 非法值不会让同步失败：`core/pii.py` 会把不认识的模式当成 secrets 处理（失败安全侧）。
+    SYNC_RECORD_MASK_MODE: str = "secrets"
+
     # ── HTTP API ──
     SYNC_API_HOST: str = "127.0.0.1"
     SYNC_API_PORT: int = 9800
