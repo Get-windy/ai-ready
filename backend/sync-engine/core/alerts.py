@@ -320,6 +320,8 @@ _STALLED_WATERMARK_SQL = text(
        AND EXISTS (
            SELECT 1 FROM sync_data_source c
             WHERE c.id = w.config_id AND c.status = 1 AND c.deleted = 0
+              -- 手动同步配置没有“自动推进”的承诺，拿 SLA 判它停滞只会制造假告警
+              AND c.auto_sync_enabled = 1
        )
      ORDER BY w.last_success_at ASC
      LIMIT 20
