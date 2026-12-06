@@ -279,6 +279,52 @@
                 <div class="detail-header">
                   <h3>{{ selectedConfig.displayName || getSystemName(selectedConfig.sourceType) }}</h3>
                   <a-space>
+                    <!--
+                      按**配置**暂停 / 继续（不是引擎级）。
+                      工具条那个「暂停同步」停的是整个引擎，一个租户跑多个平台时会把别的平台一起停住；
+                      这里只停自己这条：跑完当前页才停，断点保留，继续后从断点续传。
+                    -->
+                    <a-button
+                      v-if="!isConfigPaused(selectedConfig)"
+                      size="small"
+                      :loading="configPauseBusyId === selectedConfig.id"
+                      @click="toggleConfigPause(selectedConfig, true)"
+                    >
+                      <template #icon>
+                        <PauseCircleOutlined />
+                      </template>
+                      暂停此配置
+                    </a-button>
+                    <a-button
+                      v-else
+                      size="small"
+                      type="primary"
+                      ghost
+                      :loading="configPauseBusyId === selectedConfig.id"
+                      @click="toggleConfigPause(selectedConfig, false)"
+                    >
+                      <template #icon>
+                        <PlayCircleOutlined />
+                      </template>
+                      继续此配置
+                    </a-button>
+                    <!--
+                      取消当前任务：任务已经跑起来（或卡住）时的「强行下车」。
+                      jobId 从 `/engine/active` 或正在跟踪的作业里取；取不到就引导去「任务运行」页 ——
+                      引擎是全局单飞的，盲发一个空 jobId 后端也无从取消。
+                    -->
+                    <a-button
+                      v-if="engineHasActiveJob"
+                      size="small"
+                      danger
+                      :loading="cancelJobBusy"
+                      @click="cancelCurrentJob()"
+                    >
+                      <template #icon>
+                        <StopOutlined />
+                      </template>
+                      取消当前任务
+                    </a-button>
                     <a-button
                       size="small"
                       @click="editConfig(selectedConfig)"
@@ -835,6 +881,24 @@
             @navigate="mappingIpaasNavigate"
           />
         </a-tab-pane>
+
+        <!--
+          ────────────── 运维诊断 ──────────────
+          同步跑不动 / 数据对不上时，不登服务器也能定位：引擎就绪度、Schema 漂移、
+          映射与配置的变更审计、删除对账（只告警不删数据）、本地列回填（默认 dry-run）。
+          同样是懒挂载：这里一进就要打 4 个诊断接口，不该在外链同步页加载时就付这笔开销。
+        -->
+        <a-tab-pane
+          key="ops"
+          tab="运维诊断"
+        >
+          <SyncOpsPanel
+            v-if="opsTabLoaded"
+            ref="opsPanelRef"
+            :configs="ipaasConfigOptions"
+            :sources="sourceDetails"
+          />
+        </a-tab-pane>
       </PageTabs>
 
       <!-- 新建/编辑配置抽屉 -->
@@ -1207,20 +1271,25 @@ import IpaasConnectors from './components/IpaasConnectors.vue'
 import IpaasJobs from './components/IpaasJobs.vue'
 import IpaasErrors from './components/IpaasErrors.vue'
 import IpaasSchedules from './components/IpaasSchedules.vue'
+// 运维诊断（引擎就绪 / Schema 漂移 / 审计 / 删除对账 / 本地回填）
+import SyncOpsPanel from './components/SyncOpsPanel.vue'
 import { message, Modal } from 'ant-design-vue'
 import type { RuleObject } from 'ant-design-vue/es/form'
 import {
   PlusOutlined, EditOutlined, DeleteOutlined, ReloadOutlined,
   ApiOutlined, CloudOutlined,
-  SyncOutlined, PlayCircleOutlined, PauseCircleOutlined,
+  SyncOutlined, PlayCircleOutlined, PauseCircleOutlined, StopOutlined,
 } from '@ant-design/icons-vue'
 import request from '@/utils/request'
+import { syncOpsApi } from '@/api/syncOps'
 
 // ── 主Tab ──
 /**
  * 页签顺序按「配置 → 可观测」推进：
- *   前四个是老的配置/映射/历史/死信链路，后五个是 iPaaS 控制台（新接口 /v1/sync-ipaas）。
- * 两组并存是**刻意的**：老链路负责"怎么同步"，iPaaS 负责"同步得怎么样"。
+ *   前四个是老的配置/映射/历史/死信链路，中间五个是 iPaaS 控制台（新接口 /v1/sync-ipaas），
+ *   最后一个是运维诊断（引擎就绪 / 漂移 / 审计 / 对账 / 回填）。
+ * 三组并存是**刻意的**：老链路负责"怎么同步"，iPaaS 负责"同步得怎么样"，
+ * 运维诊断负责"坏了怎么查、怎么补"。
  */
 const PAGE_TABS = [
   { key: 'config', label: '同步配置' },
@@ -1232,14 +1301,17 @@ const PAGE_TABS = [
   { key: 'ipaas-jobs', label: '任务运行' },
   { key: 'ipaas-errors', label: '错误队列' },
   { key: 'ipaas-schedules', label: '调度' },
+  { key: 'ops', label: '运维诊断' },
 ]
 /**
- * 支持 `?tab=history|deadletter` 深链：平台「同步任务」页只到「已投递」为止，
- * 它链到本页看同步结果/异常单据（见 admin/data/sync/index.vue 顶部提示条）。
+ * 支持 `?tab=history|deadletter|ops` 深链：平台「同步任务」页只到「已投递」为止，
+ * 它链到本页看同步结果/异常单据（见 admin/data/sync/index.vue 顶部提示条）；
+ * 运维诊断同理需要能直接指过来（贴给同事的排查链接）。
  */
 const MAIN_TAB_KEYS = [
   'config', 'mapping', 'history', 'deadletter',
   'ipaas-overview', 'ipaas-connectors', 'ipaas-jobs', 'ipaas-errors', 'ipaas-schedules',
+  'ops',
 ]
 const route = useRoute()
 const router = useRouter()
@@ -1272,6 +1344,17 @@ watch(() => route.query.tab, (tab) => {
 const ipaasTabLoaded = ref(mainTab.value.startsWith('ipaas-'))
 watch(mainTab, (tab) => {
   if (tab.startsWith('ipaas-')) ipaasTabLoaded.value = true
+})
+
+/**
+ * 运维诊断面板是否已挂载（同 iPaaS 的懒挂载策略）。
+ *
+ * 它一进来就要打 4 个诊断接口（就绪度 / 漂移 / 配置审计 / 方案列表），
+ * 这些数据只在排障时才看 —— 不该成为外链同步页的常规加载成本。
+ */
+const opsTabLoaded = ref(mainTab.value === 'ops')
+watch(mainTab, (tab) => {
+  if (tab === 'ops') opsTabLoaded.value = true
 })
 
 /**
@@ -1653,8 +1736,16 @@ function gotoFieldMapping() {
   pendingMappingSourceType.value = configForm.sourceType
 }
 
+/**
+ * 运维诊断面板实例（用于让页头的「刷新」顺带刷新诊断数据）。
+ * 面板未挂载（没进过「运维诊断」tab）时是 null，此时不刷新 —— 没什么可刷的。
+ */
+const opsPanelRef = ref<any>(null)
+
 function handleRefresh() {
   refreshLoading.value = true
+  // 诊断面板已挂载时一并刷新：排障期间用户点「刷新」就是想把这一屏的数都拉一遍
+  opsPanelRef.value?.reload?.()
   Promise.all([loadConfigs(), loadDeadLetters()]).finally(() => { refreshLoading.value = false })
 }
 
@@ -2202,6 +2293,142 @@ async function togglePause(pause: boolean) {
  */
 const syncPaused = ref(false)
 const pauseBusy = ref(false)
+
+// ── **按配置**暂停 / 继续 + 取消当前任务 ──
+
+/**
+ * 暂停是按**配置**的，不是一个全局布尔。
+ *
+ * <p>工具条上的「暂停同步」停的是整个引擎（一个租户跑多个平台时会把别人一起停住），
+ * 而配置详情里的按钮只停自己这条。后端对暂停的持久化形态未定（可能落在配置行，
+ * 也可能只在引擎注册表里），所以这里**先以接口回执为准，回执没给再看配置行上的
+ * paused 标记，都没有才退回本地记忆**。</p>
+ */
+const configPauseBusyId = ref<any>(null)
+/** 本次会话内已暂停的配置 id（接口没回可读状态时的兜底，刷新页面后以配置字段为准） */
+const locallyPausedConfigIds = ref<Set<any>>(new Set())
+/** 取消任务请求进行中 */
+const cancelJobBusy = ref(false)
+
+function configPausedFlag(cfg: any): boolean {
+  const raw = cfg?.paused ?? cfg?.syncPaused
+  return raw === true || raw === 1 || raw === '1' || raw === 'true'
+}
+
+function isConfigPaused(cfg: any): boolean {
+  if (!cfg) return false
+  return configPausedFlag(cfg) || locallyPausedConfigIds.value.has(String(cfg.id))
+}
+
+function markConfigPaused(id: any, paused: boolean) {
+  const next = new Set(locallyPausedConfigIds.value)
+  if (paused) next.add(String(id))
+  else next.delete(String(id))
+  locallyPausedConfigIds.value = next
+}
+
+/**
+ * 暂停 / 继续**这一条配置**。
+ *
+ * 平滑停车语义与引擎级暂停一致：当前页跑完才停，批次标 paused、断点保留；
+ * 继续后从断点续传。成功与否以接口回执为准 —— 回执 success=false 时不能改按钮态，
+ * 否则界面显示「已暂停」而引擎还在跑，比不显示更糟。
+ */
+async function toggleConfigPause(cfg: any, pause: boolean) {
+  if (!cfg?.id) return
+  configPauseBusyId.value = cfg.id
+  try {
+    const res = pause
+      ? await syncOpsApi.pauseConfig(cfg.id)
+      : await syncOpsApi.resumeConfig(cfg.id)
+    if (res?.success === false) {
+      message.error(res?.message || (pause ? '暂停失败' : '继续失败'))
+      return
+    }
+    // 回执里给了 paused 就用它，否则按本次意图
+    const next = typeof res?.paused === 'boolean' ? res.paused : pause
+    markConfigPaused(cfg.id, next)
+    message.success(res?.message || (next ? '已请求暂停此配置（当前页跑完即停，断点已保留）' : '已继续此配置，将从断点续传'))
+    // 回读一次引擎 active：暂停后按钮态与「正在同步」标签要一起变
+    await loadEngineActive()
+  } catch {
+    // 不弹原始堆栈：request 层已把 5xx 收敛成一句通用提示
+    message.error(pause ? '暂停失败，请稍后重试' : '继续失败，请稍后重试')
+  } finally {
+    configPauseBusyId.value = null
+  }
+}
+
+/**
+ * 取「当前正在跑的那个任务的 jobId」。
+ *
+ * 引擎是全局单飞的，同一个 jobId 在 `/engine/active` 的每一条里都是同一个值
+ * （该接口按配置分行返回）。本页正在跟踪的作业（`syncJob`）优先，因为它一定是最新的；
+ * 都取不到就返回空串，由调用方引导去「任务运行」页取消。
+ */
+function currentRunningJobId(): string {
+  if (syncJob.value?.status === 'running' && syncJob.value?.jobId) {
+    return String(syncJob.value.jobId)
+  }
+  for (const item of engineActiveConfigs.value) {
+    const id = item?.jobId || item?.job_id || item?.id
+    if (id !== undefined && id !== null && String(id) !== '') return String(id)
+  }
+  return ''
+}
+
+/**
+ * 取消当前任务。
+ *
+ * <p>为什么要二次确认：取消是**中断**，已落库的数据不会丢、但这一轮不会跑完，
+ * 断点虽在却要重跑一次。用户点了按钮就要知道自己按下去会损失什么。</p>
+ *
+ * <p>为什么取不到 jobId 时不发请求：后端 `POST /v1/sync-config/cancel` 要的是具体作业号，
+ * 空值只会换回一个「参数错误」，然后用户会以为"取消失败"而不是"这里取消不了"。
+ * 所以直接引导去「任务运行」页 —— 那里列表里有 jobId，能取消。</p>
+ */
+async function cancelCurrentJob() {
+  const jobId = currentRunningJobId()
+  if (!jobId) {
+    Modal.confirm({
+      title: '这里取不到任务号',
+      content: '引擎侧暂无返回任务号，无法在此取消。请到「任务运行」页找到正在跑的任务，在那一行取消。',
+      okText: '去任务运行页',
+      cancelText: '知道了',
+      onOk: () => { mainTab.value = 'ipaas-jobs' },
+    })
+    return
+  }
+  const ok = await new Promise<boolean>((resolve) => {
+    Modal.confirm({
+      title: '确认取消当前任务？',
+      content: `作业 ${jobId} 会被中断（已落库的数据不会丢），本轮同步不会跑完。确定取消？`,
+      okText: '取消任务',
+      okType: 'danger',
+      cancelText: '再等等',
+      onOk: () => resolve(true),
+      onCancel: () => resolve(false),
+    })
+  })
+  if (!ok) return
+  cancelJobBusy.value = true
+  try {
+    const res = await syncOpsApi.cancelJob(jobId)
+    if (res?.success === false) {
+      message.error(res?.message || '取消失败')
+      return
+    }
+    message.success(res?.message || '已请求取消当前任务')
+    // 作业是异步收敛的：停掉对它的轮询，避免一直显示"正在执行"
+    stopSyncJobWatch()
+    syncJob.value = null
+    setTimeout(loadEngineActive, 800)
+  } catch {
+    message.error('取消失败，请到「任务运行」页确认任务状态')
+  } finally {
+    cancelJobBusy.value = false
+  }
+}
 
 /**
  * 速率输入框的值（请求/秒）。

@@ -1,0 +1,357 @@
+/**
+ * 外链同步 —— 运维 / 诊断类接口
+ *
+ * 这一组接口覆盖「同步跑坏了怎么办」的场景：单条配置的暂停与取消、删除对账、
+ * 本地回填、Schema 漂移、映射审计、引擎就绪度、配置变更审计。
+ *
+ * 约定：
+ *  · `request` 的 baseURL 已是 `/api`，这里不要再写 `/api` 前缀；
+ *  · `request` 已解包统一响应（拿到的是 data）；分页接口的 data 形如
+ *    `{ records, total, current, size }`，本模块统一归一成 {@link SyncPage}，
+ *    后端若直接返回数组（未分页）也会被包成单页，调用方不必分支处理；
+ *  · 本模块只封装路径与类型，不做业务判断；文案与颜色放在组件层。
+ *
+ * ⚠️ 这些端点由同步引擎 / Java 管理端并行补齐，**最终以 Java 实现为准**；
+ *    字段读取处一律给了兜底（同义字段兼容），后端字段一改不至于整块空白。
+ */
+import request from '@/utils/request'
+
+/** 运维接口根路径（与同步配置同源） */
+const BASE = '/v1/sync-config'
+/** 映射 v2 接口根路径 */
+const MAPPING_BASE = '/v1/sync-mapping'
+
+// ────────────────────────── 通用类型 ──────────────────────────
+
+/** 归一后的分页结果 */
+export interface SyncPage<T> {
+  records: T[]
+  total: number
+  current: number
+  size: number
+}
+
+/** 分页查询参数 */
+export interface SyncPageQuery {
+  pageNum?: number
+  pageSize?: number
+}
+
+// ────────────────────────── 引擎就绪度 ──────────────────────────
+
+/**
+ * 引擎就绪度。
+ *
+ * 排查「同步为什么不动」时的第一站：数据库通不通、死信堆了多少、有没有
+ * running 任务已经卡了很久。字段全部宽松（后端可能给 db/database、conn/connected
+ * 等同义名），组件层按顺序兜底。
+ */
+export interface EngineReadiness {
+  /** 数据库是否可用 */
+  dbOk?: boolean
+  db?: boolean | string
+  database?: boolean | string
+  dbStatus?: string
+  /** 待处理（未恢复）死信条数 */
+  pendingDeadLetters?: number
+  deadLetterPending?: number
+  deadLetters?: number
+  /** 最老 running 任务已运行分钟数 */
+  oldestRunningMinutes?: number
+  runningMinutes?: number
+  /** 当前 running 任务数 */
+  activeJobs?: number
+  runningJobs?: number
+  /** 引擎自身是否就绪 */
+  ready?: boolean
+  /** 后端附带的说明（未就绪原因等） */
+  message?: string
+  /** 允许后端透传额外字段 */
+  [key: string]: any
+}
+
+// ────────────────────────── Schema 漂移 ──────────────────────────
+
+/** 一条 Schema 漂移记录（源端字段与本地登记的字段/类型不一致） */
+export interface SchemaDriftItem {
+  id?: number | string
+  sourceType?: string
+  billType?: string
+  /** 字段名（后端可能叫 fieldName / sourceField） */
+  field?: string
+  fieldName?: string
+  sourceField?: string
+  /** 本地已登记的类型 */
+  localType?: string
+  expectedType?: string
+  /** 首次发现时间 */
+  firstSeenAt?: string
+  firstSeen?: string
+  /** 最近发现时间 */
+  lastSeenAt?: string
+  lastSeen?: string
+  /** 漂移种类（新增字段 / 类型变化 / 字段消失…），后端可能只给编码 */
+  driftType?: string
+  resolved?: boolean | number
+  [key: string]: any
+}
+
+/** 漂移列表查询 */
+export interface SchemaDriftQuery extends SyncPageQuery {
+  sourceType?: string
+  /** 是否只看已处理；不传 = 全部 */
+  resolved?: boolean | string
+}
+
+// ────────────────────────── 映射审计 ──────────────────────────
+
+/** 一条映射变更审计 */
+export interface MappingAuditItem {
+  id?: number | string
+  profileId?: number | string
+  version?: number
+  /** 动作：publish / rollback / save / delete… */
+  action?: string
+  operator?: string
+  operatorName?: string
+  /** 影响行数 */
+  rowCount?: number
+  affectedRows?: number
+  createdAt?: string
+  operatedAt?: string
+  remark?: string
+  [key: string]: any
+}
+
+// ────────────────────────── 配置变更审计 ──────────────────────────
+
+/** 一条同步配置的变更审计 */
+export interface ConfigAuditItem {
+  id?: number | string
+  configId?: number | string
+  /** 变更字段 */
+  field?: string
+  fieldName?: string
+  oldValue?: any
+  newValue?: any
+  operator?: string
+  operatorName?: string
+  createdAt?: string
+  operatedAt?: string
+  [key: string]: any
+}
+
+// ────────────────────────── 删除对账 ──────────────────────────
+
+/** 删除对账请求体 */
+export interface ReconcilePayload {
+  configId: number | string
+  billType?: string
+  maxPages?: number
+}
+
+/**
+ * 删除对账结果。
+ *
+ * ⚠️ 这是**只告警、不删数据**的诊断：源端已经查不到的单据会在这里列出来，
+ * 由人判断要不要处理。后端不会因为这份结果删任何行。
+ */
+export interface ReconcileResult {
+  success?: boolean
+  message?: string
+  configId?: number | string
+  billType?: string
+  /** 源端条数 */
+  sourceCount?: number
+  sourceTotal?: number
+  /** 本地条数 */
+  localCount?: number
+  localTotal?: number
+  /** 本地有、源端没有（缺失/疑似已删）的条数 */
+  missingCount?: number
+  /** 缺失样例（单据号或整条记录） */
+  missingSamples?: any[]
+  samples?: any[]
+  /** 后端可能按单据类型分组返回 */
+  details?: Array<Record<string, any>>
+  [key: string]: any
+}
+
+// ────────────────────────── 本地回填 ──────────────────────────
+
+/** 本地回填请求体 */
+export interface RepairPayload {
+  billType?: string
+  dryRun?: boolean
+  /** 允许回填未经核实的映射列 */
+  allowUnverified?: boolean
+  /** 列白名单；不传时后端默认回填 status */
+  columns?: string[]
+}
+
+/**
+ * 本地回填结果。
+ *
+ * 语义：用 `sync_records` 里已下载的原始 JSON 重放映射，补本地表缺的列。
+ * `dryRun=true` 只统计不写库；`columnsIgnored` 是本次被忽略的列（不在白名单 /
+ * 未核实 / 本地无此列），必须显示出来，否则用户会以为「填了就一定生效」。
+ */
+export interface RepairResult {
+  success?: boolean
+  message?: string
+  dryRun?: boolean
+  /** 扫描行数 */
+  scanned?: number
+  /** 实际更新（dryRun 下为「将更新」）行数 */
+  updated?: number
+  /** 跳过的行数（无需回填 / 未核实） */
+  skipped?: number
+  /** 被忽略的列 */
+  columnsIgnored?: string[]
+  /** 实际生效的列 */
+  columnsApplied?: string[]
+  [key: string]: any
+}
+
+// ────────────────────────── 操作结果 ──────────────────────────
+
+/** 暂停 / 继续 / 取消这类操作的回执（宽形状，后端实现各异） */
+export interface SyncActionAck {
+  success?: boolean
+  message?: string
+  /** 暂停类接口会回读引擎真值 */
+  paused?: boolean
+  jobId?: string
+  [key: string]: any
+}
+
+// ────────────────────────── 归一化工具 ──────────────────────────
+
+/**
+ * 把后端返回的分页体归一成 {@link SyncPage}。
+ *
+ * 后端历史上有三种形状：`{records,total}`（MyBatis-Plus）、`{list,total}`（PageHelper）、
+ * 直接数组。这里统一收口，组件层不再判断。
+ */
+export function normalizePage<T>(res: any): SyncPage<T> {
+  if (Array.isArray(res)) {
+    return { records: res as T[], total: res.length, current: 1, size: res.length || 0 }
+  }
+  const records = Array.isArray(res?.records)
+    ? res.records
+    : Array.isArray(res?.list)
+      ? res.list
+      : Array.isArray(res?.data)
+        ? res.data
+        : []
+  return {
+    records: records as T[],
+    total: Number(res?.total ?? records.length) || 0,
+    current: Number(res?.current ?? res?.pageNum ?? 1) || 1,
+    size: Number(res?.size ?? res?.pageSize ?? records.length) || 0,
+  }
+}
+
+/** 过滤空查询参数（空串会被后端当成「等值匹配空」，把结果筛成 0 条） */
+function compact<T extends object>(params?: T): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  if (!params) return out
+  for (const [k, v] of Object.entries(params)) {
+    if (v === undefined || v === null || v === '') continue
+    out[k] = v
+  }
+  return out
+}
+
+/** 取第一个有值的键（同义字段兼容） */
+export function pickField(row: any, keys: string[]): any {
+  for (const k of keys) {
+    const v = row?.[k]
+    if (v !== undefined && v !== null && v !== '') return v
+  }
+  return undefined
+}
+
+// ────────────────────────── 接口 ──────────────────────────
+
+export const syncOpsApi = {
+  // ── 单条配置的暂停 / 继续 ──
+
+  /**
+   * 暂停**这一条配置**的同步。
+   *
+   * 与页面工具条的「暂停同步」（引擎级，对所有配置生效）不同：这是按配置维度的
+   * 平滑停车，跑完当前页才停，断点保留。多平台同时同步时，只停自己那条。
+   */
+  pauseConfig(id: number | string): Promise<SyncActionAck> {
+    return request.post(`${BASE}/${id}/pause`)
+  },
+
+  /** 继续**这一条配置**（从断点续传） */
+  resumeConfig(id: number | string): Promise<SyncActionAck> {
+    return request.post(`${BASE}/${id}/resume`)
+  },
+
+  /**
+   * 取消当前任务。
+   *
+   * 引擎是全局单飞的，所以 jobId 是必填 —— 前端从 `/engine/active` 取不到时
+   * 应当引导用户去「任务运行」页取消，而不是盲发一个空 jobId。
+   */
+  cancelJob(jobId: string): Promise<SyncActionAck> {
+    return request.post(`${BASE}/cancel`, { jobId })
+  },
+
+  // ── 删除对账 / 本地回填 ──
+
+  /**
+   * 删除对账（dry-run 语义）。
+   *
+   * 只能「报警」：把源端查不到、本地还留着的单据列出来。**不会删任何数据**。
+   */
+  reconcileDeleted(payload: ReconcilePayload): Promise<ReconcileResult> {
+    return request.post(`${BASE}/reconcile-deleted`, payload)
+  },
+
+  /**
+   * 本地回填：用已下载的原始数据重放映射，补齐本地表缺的列（默认 status）。
+   *
+   * `dryRun=true`（默认）只统计不写库 —— 这个动作会改业务表，先看数字再落地。
+   */
+  repair(id: number | string, payload: RepairPayload): Promise<RepairResult> {
+    return request.post(`${BASE}/${id}/repair`, payload)
+  },
+
+  // ── 诊断查询 ──
+
+  /** Schema 漂移列表（源端字段/类型变化） */
+  async schemaDrift(query: SchemaDriftQuery): Promise<SyncPage<SchemaDriftItem>> {
+    const res: any = await request.get(`${BASE}/schema-drift`, compact(query))
+    return normalizePage<SchemaDriftItem>(res)
+  },
+
+  /** 映射方案变更审计（版本 / 动作 / 操作人 / 影响行数） */
+  async mappingAudit(
+    profileId: number | string,
+    query: SyncPageQuery,
+  ): Promise<SyncPage<MappingAuditItem>> {
+    const res: any = await request.get(
+      `${MAPPING_BASE}/profiles/${profileId}/audit`,
+      compact(query),
+    )
+    return normalizePage<MappingAuditItem>(res)
+  },
+
+  /** 引擎就绪度（DB / 待处理死信 / 最老 running 分钟） */
+  engineReadiness(): Promise<EngineReadiness> {
+    return request.get(`${BASE}/engine/readiness`)
+  },
+
+  /** 同步配置变更审计（字段 / 旧值 / 新值 / 操作人 / 时间） */
+  async configAudit(
+    query: SyncPageQuery & { configId?: number | string },
+  ): Promise<SyncPage<ConfigAuditItem>> {
+    const res: any = await request.get(`${BASE}/audit`, compact(query))
+    return normalizePage<ConfigAuditItem>(res)
+  },
+}
