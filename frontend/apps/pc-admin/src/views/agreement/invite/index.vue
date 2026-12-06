@@ -317,7 +317,7 @@ onMounted(initFromQuery)
 .ao-actions { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
 .ao-fail { line-height: 1.7; }
 .ao-fail-text { font-size: 13px; color: #a8071a; font-weight: 600; }
-.ao-fail-hint { font-size: 12px; color: #8c4a1f; margin-top: 6px; line-height: 1.8; }
+.ao-fail-hint { font-size: 12px; color: var(--warning-600); margin-top: 6px; line-height: 1.8; }
 .ao-fail-actions { margin-top: 8px; display: flex; gap: 8px; }
 .ao-usage { margin-top: 10px; font-size: 12px; color: var(--text-2); line-height: 1.7; }
 </style>

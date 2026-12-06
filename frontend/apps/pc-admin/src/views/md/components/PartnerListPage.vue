@@ -1504,49 +1504,59 @@ onUnmounted(() => {
 
 /* ── Tab 标签栏：浅色胶囊，与其他列表页一致 ── */
 .tab-bar {
-  background: var(--surface);
-  border-bottom: 1px solid var(--border-subtle);
-  padding: 6px var(--space-4);
+  background: var(--workspace-band-bg);
+  padding: 0;
   flex-shrink: 0;
   position: relative;
   z-index: 3;
 }
 .tab-items {
   display: flex;
-  justify-content: flex-start;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 0;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 4px;
+  height: 38px;
+  width: 100%;
+  padding: 0 20px;
+  box-sizing: border-box;
 }
 .tab-item {
-  display: inline-flex;
-  align-items: center;
-  height: 30px;
-  padding: 0 14px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-2);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius-pill);
+  padding: 6px 22px;
+  font-size: 14px;
+  color: var(--workspace-band-text);
   cursor: pointer;
+  transition: color 0.2s;
   user-select: none;
   white-space: nowrap;
-  transition: color var(--motion-fast) var(--ease-standard),
-    background var(--motion-fast) var(--ease-standard),
-    border-color var(--motion-fast) var(--ease-standard);
+  position: relative;
+  border-radius: 6px 6px 0 0;
+  border: 1px solid var(--workspace-band-border);
+  border-bottom: none;
 }
 .tab-item:hover:not(.active) {
-  color: var(--text-1);
-  background: var(--surface-hover);
+  color: var(--workspace-band-text-active);
+  background: var(--workspace-band-hover);
 }
 .tab-item.active {
-  color: var(--brand-600);
-  background: var(--brand-50);
-  border-color: var(--brand-100);
-  font-weight: 600;
+  color: var(--text-1);
+  background: var(--surface);
+  font-weight: 500;
+  border-color: var(--workspace-tab-active-border);
+  padding-bottom: 8px;
+  margin-bottom: -1px;
+  z-index: 2;
 }
+.tab-item.active::before,
+.tab-item.active::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 9999px;
+  height: 1px;
+  background: var(--workspace-band-border);
+}
+.tab-item.active::before { right: 100%; }
+.tab-item.active::after { left: 100%; }
 
 /* ── 工具栏 ── */
 .toolbar-section {
@@ -1666,12 +1676,12 @@ onUnmounted(() => {
 }
 /* 根节点整行浅色底 + 加粗：与一级、二级拉开第一层区分 */
 :deep(.ant-tree-treenode:first-child) > .ant-tree-node-content-wrapper {
-  background: #fff8e6;
+  background: var(--brand-50);
   border-radius: var(--radius-xs);
   font-weight: 600;
 }
 :deep(.ant-tree-treenode:first-child) > .ant-tree-node-content-wrapper:hover {
-  background: #fff1cc;
+  background: var(--brand-100);
 }
 .tree-node-name {
   display: inline-block;
@@ -1729,7 +1739,7 @@ onUnmounted(() => {
   padding: 4px 8px;
   font-size: 12px;
   line-height: 18px;
-  color: #fff;
+  color: var(--text-on-solid);
   text-align: center;
   background: var(--brand-500);
   border-radius: var(--radius-xs);
@@ -1738,7 +1748,7 @@ onUnmounted(() => {
   font-weight: 600;
   font-size: 14px;
   color: var(--text-1);
-  background: #fff8e6;
+  background: var(--brand-50);
   border-radius: var(--radius-xs);
   padding: 0 4px;
 }
@@ -1814,18 +1824,19 @@ onUnmounted(() => {
   font-size: 12px;
   color: var(--text-3);
 }
-.breadcrumb-text { color: #888; }
+.breadcrumb-text { color: var(--text-3); }
 .breadcrumb-path { color: var(--brand-500); }
 
 /* ── 分类折叠 ── */
 .category-collapse-bar {
-  width: 28px;
+  width: 32px;
   background: var(--surface);
-  border-right: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding-top: 4px;
+  padding-top: 6px;
   flex-shrink: 0;
 }
 .collapse-toggle-btn {
@@ -1873,10 +1884,11 @@ onUnmounted(() => {
 
 /* ── 分类树选中高亮 ── */
 :deep(.ant-tree-node-selected) {
-  background: #fff3e0 !important;
+  background: var(--brand-50) !important;
+  color: var(--brand-600);
 }
 :deep(.ant-tree-node-selected:hover) {
-  background: #ffe0b2 !important;
+  background: var(--brand-100) !important;
 }
 
 /* ── 列设置菜单 ─ */
@@ -1896,6 +1908,18 @@ onUnmounted(() => {
 :deep(.ant-picker-small),
 :deep(.ant-btn-sm) {
   height: 28px;
-  line-height: 28px;
+  line-height: 26px;
+  font-size: 13px;
+}
+
+/* ── 表格样式：与全站列表统一 ── */
+:deep(.ss-grid th) {
+  background: var(--surface-sunken) !important;
+  color: var(--text-2) !important;
+  font-weight: 600 !important;
+}
+
+:deep(.ss-row:hover td) {
+  background: var(--surface-hover) !important;
 }
 </style>

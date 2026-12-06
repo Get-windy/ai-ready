@@ -1123,7 +1123,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
   color: var(--text-3);
   margin-top: 4px;
 }
-.field-help { margin-left: 4px; color: #b0b0b0; font-size: 12px; }
+.field-help { margin-left: 4px; color: var(--text-4); font-size: 12px; }
 .protocol-link { color: var(--warning-600); margin-left: 8px; }
 .phone-preview {
   width: 280px;

@@ -507,7 +507,7 @@ watch(() => props.agreementId, reload)
 .ainv-copy-input { width: 380px; max-width: 100%; }
 .ainv-code { font-family: Consolas, Monaco, monospace; letter-spacing: 2px; width: 220px; }
 .ainv-qr-note {
-  margin-top: 10px; font-size: 12px; color: #8c4a1f; line-height: 1.7;
+  margin-top: 10px; font-size: 12px; color: var(--warning-600); line-height: 1.7;
   background: var(--warning-50); border: 1px solid color-mix(in srgb, var(--warning-500) 35%, transparent); border-radius: var(--radius-xs); padding: 6px 8px;
 }
 .ainv-usage { margin-top: 8px; font-size: 12px; color: var(--text-2); line-height: 1.7; }

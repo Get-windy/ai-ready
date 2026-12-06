@@ -1946,7 +1946,7 @@ function confirmPermDiff(added: string[], removed: string[]): Promise<boolean> {
   const renderBlock = (title: string, items: string[], color: string) =>
     h('div', { style: { marginBottom: '10px' } }, [
       h('div', { style: { fontWeight: 600, color, marginBottom: '2px' } }, `${title} ${items.length} 项`),
-      h('div', { style: { fontSize: '12px', color: '#595959', maxHeight: '120px', overflowY: 'auto' } },
+      h('div', { style: { fontSize: '12px', color: 'var(--text-2)', maxHeight: '120px', overflowY: 'auto' } },
         items.slice(0, MAX).join('、') + (items.length > MAX ? ` … 等共 ${items.length} 项` : '')),
     ])
   return new Promise(resolve => {

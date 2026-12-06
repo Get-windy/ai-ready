@@ -128,6 +128,8 @@
   --text-3: var(--ink-500);
   --text-4: var(--ink-400);
   --text-inverse: #fff;
+  /* 实心品牌/语义色块上的文字（按钮、状态徽标），暗色下仍保持白色 */
+  --text-on-solid: #fff;
   --border-subtle: var(--ink-100);
   --border-default: var(--ink-200);
   --border-strong: var(--ink-300);
@@ -195,6 +197,30 @@
   --z-dropdown: 1000;
   --z-modal: 1050;
   --z-toast: 1080;
+
+  /* ══════════ 深色导航（侧栏）══════════
+   * 语义化命名：改导航整体配色只改这里，不要在 BasicLayout 里写死颜色。
+   * 布局尺寸（140/60、45px 行高、28px 左内边距）仍由 BasicLayout 控制。 */
+  --nav-bg: #001529;
+  --nav-border: rgb(255 255 255 / 0.08);
+  --nav-text: rgb(255 255 255 / 0.65);
+  --nav-text-active: #fff;
+  --nav-hover-bg: rgb(255 255 255 / 0.08);
+  --nav-active-bg: rgb(24 144 255 / 0.14);
+  --nav-active-bar: var(--danger-500);
+  --nav-logo-text: var(--brand-500);
+  --nav-scrollbar: rgb(255 255 255 / 0.15);
+  --nav-scrollbar-hover: rgb(255 255 255 / 0.3);
+
+  /* ══════════ 工作流 Tab 带（订单处理中心）══════════
+   * 布局（38px 高度、居中、6px 22px、白色激活页签）由 DocCenterLayout 控制；
+   * 这里只提供颜色，方便整体换肤。 */
+  --workspace-band-bg: #4a4a4a;
+  --workspace-band-text: rgb(255 255 255 / 0.7);
+  --workspace-band-text-active: #fff;
+  --workspace-band-hover: rgb(255 255 255 / 0.08);
+  --workspace-band-border: rgb(255 255 255 / 0.15);
+  --workspace-tab-active-border: var(--surface);
 
   /* ══════════ 布局 ══════════ */
   --sidebar-width: 148px;

@@ -1123,12 +1123,12 @@ const clearAllFavorites = () => {
 }
 
 .mega-sidebar-items::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
+  background: var(--nav-scrollbar);
   border-radius: 2px;
 }
 
 .mega-sidebar-items::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.3);
+  background: var(--nav-scrollbar-hover);
 }
 
 .mega-sidebar-item {
@@ -1140,7 +1140,7 @@ const clearAllFavorites = () => {
   height: 45px;
   padding: 0 12px 0 28px;
   cursor: pointer;
-  color: rgba(255, 255, 255, 0.65);
+  color: var(--nav-text);
   transition: all 0.2s;
   user-select: none;
   flex-shrink: 0;
@@ -1154,17 +1154,24 @@ const clearAllFavorites = () => {
 }
 
 .mega-sidebar-item:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.08);
+  color: var(--nav-text-active);
+  background: var(--nav-hover-bg);
 }
 
 .mega-sidebar-item:hover .mega-sidebar-active-bar {
   opacity: 0.5;
 }
 
-.mega-sidebar-item.active {
-  color: #fff;
-  /* 只用红色竖条指示激活状态，不用背景高亮，避免与 hover 混淆 */
+.mega-sidebar-item.active,
+.mega-sidebar-item.is-active {
+  color: var(--nav-text-active);
+  background: var(--nav-active-bg);
+}
+
+/* 激活项显示原版的红色竖条（布局不变，只补一个状态可见性） */
+.mega-sidebar-item.is-active .mega-sidebar-hover-bar,
+.mega-sidebar-item.active .mega-sidebar-hover-bar {
+  opacity: 1;
 }
 
 .mega-sidebar-icon {
@@ -1373,7 +1380,7 @@ const clearAllFavorites = () => {
 }
 
 .layout-content {
-  background: var(--color-bg-layout);
+  background: var(--surface);
   border-radius: 0;
   transition: all var(--motion-duration-base) var(--motion-ease-in-out);
   overflow: hidden;
@@ -1419,7 +1426,7 @@ const clearAllFavorites = () => {
 
 .link-icon-indicator {
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.45);
+  color: var(--nav-text);
   margin-left: 4px;
   vertical-align: middle;
 }
@@ -1432,160 +1439,6 @@ const clearAllFavorites = () => {
 .fade-enter-from,
 .fade-leave-to {
   opacity: 0;
-}
-
-/* ══════════════════════════════════════════════════════════════
- * 2026 视觉刷新：浅色导航 + 品牌胶囊 + 玻璃顶栏
- * 与 @ai-ready/styles 的 token 同源，暗色模式自动跟随。
- * ══════════════════════════════════════════════════════════════ */
-.mega-sidebar {
-  width: var(--sidebar-width);
-  background: var(--surface);
-  border-right: 1px solid var(--border-subtle);
-  transition: width var(--motion-base) var(--ease-standard);
-}
-
-.mega-sidebar.mega-sidebar-collapsed {
-  width: var(--sidebar-collapsed-width);
-}
-
-.mega-sidebar-logo {
-  height: var(--header-height);
-  justify-content: flex-start;
-  gap: 10px;
-  padding: 0 16px;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.mega-sidebar-collapsed .mega-sidebar-logo {
-  justify-content: center;
-  padding: 0;
-}
-
-.mega-sidebar-logo img {
-  width: 26px;
-  height: 26px;
-  border-radius: var(--radius-sm);
-}
-
-.mega-sidebar-logo-text {
-  margin-left: 0;
-  color: var(--text-1);
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  background: var(--brand-gradient);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.mega-sidebar-items {
-  padding: 10px 8px;
-  gap: 4px;
-}
-
-.mega-sidebar-items::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--text-4) 45%, transparent);
-}
-
-.mega-sidebar-items::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in srgb, var(--text-3) 65%, transparent);
-}
-
-.mega-sidebar-item {
-  height: 42px;
-  gap: 10px;
-  padding: 0 12px;
-  border-radius: var(--radius-md);
-  color: var(--text-2);
-  transition: background var(--motion-fast) var(--ease-standard),
-    color var(--motion-fast) var(--ease-standard);
-}
-
-.mega-sidebar-collapsed .mega-sidebar-item {
-  padding: 0;
-}
-
-.mega-sidebar-item:hover {
-  color: var(--text-1);
-  background: var(--surface-hover);
-}
-
-.mega-sidebar-item.is-active,
-.mega-sidebar-item.active {
-  color: var(--brand-600);
-  background: var(--brand-50);
-  font-weight: 600;
-}
-
-.mega-sidebar-item.is-active .mega-sidebar-icon,
-.mega-sidebar-item.active .mega-sidebar-icon {
-  color: var(--brand-500);
-}
-
-/* 激活态改用胶囊底色，不再叠加红色竖条 */
-.mega-sidebar-hover-bar {
-  display: none;
-}
-
-.mega-sidebar-icon {
-  font-size: 18px;
-}
-
-.mega-sidebar-label {
-  max-width: none;
-  font-size: 14px;
-  font-weight: inherit;
-}
-
-.layout-header {
-  height: var(--header-height);
-  padding: 0 16px;
-  background: color-mix(in srgb, var(--surface) 86%, transparent);
-  -webkit-backdrop-filter: saturate(180%) blur(16px);
-  backdrop-filter: saturate(180%) blur(16px);
-  border-bottom: 1px solid var(--border-subtle);
-  box-shadow: none;
-}
-
-.sidebar-trigger {
-  border-radius: var(--radius-sm);
-  color: var(--text-2);
-}
-
-.sidebar-trigger:hover {
-  background: var(--surface-hover);
-}
-
-.username {
-  color: var(--text-1);
-  font-weight: 600;
-}
-
-.user-info {
-  padding: 4px 8px;
-  border-radius: var(--radius-pill);
-}
-
-.user-info:hover {
-  background: var(--surface-hover);
-}
-
-.help-center-icon {
-  color: var(--text-2);
-}
-
-.help-phone-item {
-  color: var(--text-1);
-}
-
-.layout-content {
-  background: var(--surface-sunken);
-}
-
-.link-icon-indicator {
-  color: var(--text-4);
 }
 
 @media (max-width: 768px) {

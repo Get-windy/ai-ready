@@ -630,7 +630,7 @@ defineOptions({ name: 'AgreementContentEditor' })
 .ac-card-sub { font-size: 12px; color: var(--text-3); }
 .ac-empty { font-size: 13px; color: var(--text-3); line-height: 1.7; }
 .ac-missing { line-height: 1.7; }
-.ac-missing-note { font-size: 12px; color: #8c4a1f; margin-top: 4px; }
+.ac-missing-note { font-size: 12px; color: var(--warning-600); margin-top: 4px; }
 
 /* 设定项：一项一块，右侧写清"会影响什么" */
 .ac-setting { border-bottom: 1px dashed var(--border-subtle); padding: 10px 0; }

@@ -1011,7 +1011,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
 .selected-tip { font-size: 12px; color: var(--text-3); }
 .form-divider { font-size: 13px; color: var(--text-2); margin: 4px 0 12px; }
 .field-tip { font-size: 12px; color: var(--text-3); padding-top: 6px; }
-.field-help { margin-left: 4px; color: #b0b0b0; font-size: 12px; }
+.field-help { margin-left: 4px; color: var(--text-4); font-size: 12px; }
 .btn-add {
   background: var(--accent-orange) !important;
   border-color: var(--accent-orange-700) !important;

@@ -21,7 +21,9 @@ export default defineConfig({
   ],
   resolve: {
     alias: {
-      '@': resolve(__dirname, 'src')
+      '@': resolve(__dirname, 'src'),
+      // 与 PC 管理端、打印端共用同一份设计 token
+      '@ai-ready/styles': resolve(__dirname, '../../packages/styles/src')
     }
   },
   server: {

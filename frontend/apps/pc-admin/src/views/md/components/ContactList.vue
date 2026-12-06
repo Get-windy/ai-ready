@@ -127,7 +127,7 @@
         <a-button
           size="small"
           type="link"
-          :style="{ padding: '0 0 0 8px', color: row.isDefault ? '#d93a3f' : '#595959', fontWeight: row.isDefault ? 600 : 400 }"
+          :style="{ padding: '0 0 0 8px', color: row.isDefault ? '#d93a3f' : 'var(--text-2)', fontWeight: row.isDefault ? 600 : 400 }"
           @click="setDefault(row)"
         >
           设为常用联系人

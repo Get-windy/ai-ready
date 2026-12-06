@@ -302,7 +302,7 @@ function handleReverse(record: DocHistoryItem) {
   Modal.confirm({
     title: '红冲（作废）',
     content: () => h('div', [
-      h('div', { style: 'margin-bottom:8px;font-size:13px;color:#595959' },
+      h('div', { style: 'margin-bottom:8px;font-size:13px;color:var(--text-2)' },
         `确认红冲 ${record.docType}「${record.docNo}」？红冲后该单据作废并影响库存/账务，操作不可撤销。`),
       h('input', {
         class: 'ant-input ant-input-sm',

@@ -734,7 +734,7 @@ function handleSaveScheme() {
   Modal.confirm({
     title: '保存查询方案',
     content: () => h('div', [
-      h('div', { style: 'margin-bottom:8px;font-size:13px;color:#595959' }, '将当前查询条件保存为本机查询方案'),
+      h('div', { style: 'margin-bottom:8px;font-size:13px;color:var(--text-2)' }, '将当前查询条件保存为本机查询方案'),
       h('input', {
         class: 'ant-input ant-input-sm',
         placeholder: '方案名称',

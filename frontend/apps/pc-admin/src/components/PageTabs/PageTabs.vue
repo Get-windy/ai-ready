@@ -93,70 +93,81 @@ function select(key: string) {
   flex: 1;
 }
 
-/* ── 页签栏：浅色胶囊，与顶部 TabsView 保持同一套语言 ── */
+/* ── 页签栏：深色背景 + 居中，与 CategoryListLayout 同一视觉 ── */
 .tab-bar {
   display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 6px var(--space-4);
-  background: var(--surface);
-  border-bottom: 1px solid var(--border-subtle);
+  align-items: flex-end;
+  background: var(--workspace-band-bg);
   flex-shrink: 0;
   position: relative;
   z-index: 3;
 }
 .tab-items {
   display: flex;
-  justify-content: flex-start;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 4px;
+  height: 38px;
+  width: 100%;
+  padding: 0 20px;
   flex: 1;
   min-width: 0;
+  box-sizing: border-box;
   overflow-x: auto;
   scrollbar-width: none;
 }
 .tab-items::-webkit-scrollbar {
   display: none;
 }
-/* 页签较多时收紧间距 */
+/* 页签较多时收紧间距并从左排列，避免居中导致两侧被裁掉 */
 .page-tabs--dense .tab-items {
-  padding: 0;
+  justify-content: flex-start;
+  padding: 0 12px;
 }
 .page-tabs--dense .tab-item {
-  padding: 0 10px;
-  font-size: 12px;
+  padding: 6px 12px;
+  font-size: 13px;
 }
 .tab-item {
-  display: inline-flex;
-  align-items: center;
-  height: 30px;
-  padding: 0 14px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-2);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius-pill);
+  padding: 6px 22px;
+  font-size: 14px;
+  color: var(--workspace-band-text);
   cursor: pointer;
+  transition: color 0.2s;
   user-select: none;
   white-space: nowrap;
-  transition: color var(--motion-fast) var(--ease-standard),
-    background var(--motion-fast) var(--ease-standard),
-    border-color var(--motion-fast) var(--ease-standard);
+  position: relative;
+  border-radius: 6px 6px 0 0;
+  border: 1px solid var(--workspace-band-border);
+  border-bottom: none;
 }
 .tab-item:hover:not(.active) {
-  color: var(--text-1);
-  background: var(--surface-hover);
+  color: var(--workspace-band-text-active);
+  background: var(--workspace-band-hover);
 }
 .tab-item.active {
-  color: var(--brand-600);
-  background: var(--brand-50);
-  border-color: var(--brand-100);
-  font-weight: 600;
+  color: var(--text-1);
+  background: var(--surface);
+  font-weight: 500;
+  border-color: var(--workspace-band-text-active);
+  padding-bottom: 8px;
+  margin-bottom: -1px;
+  z-index: 2;
 }
+.tab-item.active::before,
+.tab-item.active::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 9999px;
+  height: 1px;
+  background: var(--workspace-band-border);
+}
+.tab-item.active::before { right: 100%; }
+.tab-item.active::after { left: 100%; }
 .tab-extra {
-  color: var(--text-3);
+  padding: 0 16px 8px;
+  color: color-mix(in srgb, var(--workspace-band-text-active) 75%, transparent);
   font-size: 12px;
   white-space: nowrap;
   flex-shrink: 0;

@@ -93,11 +93,12 @@ function handleAdd() {
   border-right: 1px solid var(--border-subtle);
   width: 160px;
   min-width: 160px;
+  overflow: hidden;
 }
 
 .sidebar-menu {
   flex: 1;
-  padding: 8px 0;
+  padding: 6px 8px;
   overflow-y: auto;
 }
 
@@ -105,24 +106,25 @@ function handleAdd() {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 16px;
+  padding: 8px 12px;
+  margin-bottom: 2px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard);
   font-size: 13px;
   color: var(--text-2);
-  border-left: 3px solid transparent;
+  border-radius: var(--radius-control);
 }
 
 .sidebar-menu-item:hover {
-  background: var(--surface-sunken);
+  background: var(--surface-hover);
   color: var(--text-1);
 }
 
 .sidebar-menu-item.active {
   background: var(--brand-50);
-  color: var(--brand-500);
-  border-left-color: var(--brand-500);
-  font-weight: 500;
+  color: var(--brand-600);
+  font-weight: 600;
 }
 
 .menu-icon {

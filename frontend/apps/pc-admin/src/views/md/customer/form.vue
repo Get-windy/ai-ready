@@ -18,7 +18,7 @@
 
     <!-- 其他业务关系 -->
     <div class="top-options">
-      <span style="font-size:13px;color:#595959;margin-right:16px">该往来单位还有其他业务关系：</span>
+      <span style="font-size:13px;color:var(--text-2);margin-right:16px">该往来单位还有其他业务关系：</span>
       <a-checkbox
         v-for="opt in otherRoleOptions"
         :key="opt.value"

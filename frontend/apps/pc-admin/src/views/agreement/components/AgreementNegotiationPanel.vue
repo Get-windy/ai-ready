@@ -581,7 +581,7 @@ watch(() => props.versions, () => {
 .aneg-node-meta { font-size: 12px; color: var(--text-2); line-height: 1.7; display: flex; gap: 10px; flex-wrap: wrap; margin-top: 2px; }
 .aneg-ok { color: var(--success-600); }
 .aneg-wait { color: var(--warning-600); }
-.aneg-no-retro { font-size: 12px; color: #8c4a1f; background: #fff7e6; border-radius: var(--radius-xs); padding: 4px 6px; margin-top: 4px; }
+.aneg-no-retro { font-size: 12px; color: var(--warning-600); background: #fff7e6; border-radius: var(--radius-xs); padding: 4px 6px; margin-top: 4px; }
 
 .aneg-summary { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
 .aneg-actions { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }

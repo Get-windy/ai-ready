@@ -640,9 +640,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleF8Key))
   cursor: pointer;
   font-size: 13px;
 }
-.field-box:hover { border-color: #2f5aa8; }
+.field-box:hover { border-color: var(--brand-600); }
 .field-box-label { color: var(--text-1); white-space: nowrap; }
-.field-box-value { color: #2f5aa8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.field-box-value { color: var(--brand-600); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .field-box-placeholder { color: var(--text-4); }
 .field-box-icon { margin-left: auto; color: var(--text-3); }
 .field-box-clear { color: var(--text-4); }

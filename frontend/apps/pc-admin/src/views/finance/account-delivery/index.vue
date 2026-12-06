@@ -786,7 +786,7 @@ onMounted(() => {
 .table-area { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .stat-cards { flex-shrink: 0; margin-bottom: 8px; }
 .reconcile-yes { color: var(--success-500); font-weight: 600; }
-.cell-link { color: #1668dc; }
+.cell-link { color: var(--brand-500); }
 .text-muted { color: var(--text-4); }
 
 :deep(.ant-input-sm),

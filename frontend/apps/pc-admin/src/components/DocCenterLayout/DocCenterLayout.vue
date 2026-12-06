@@ -220,7 +220,7 @@
         v-for="card in currentStatCards"
         :key="card.valueKey"
         class="stat-card"
-        :style="{ borderLeftColor: card.color }"
+        :style="{ '--stat-accent': card.color || 'var(--brand-500)' }"
       >
         <div class="stat-label">
           {{ card.label }}
@@ -605,51 +605,61 @@ function setTimeMode(mode: string) { timeChartMode.value = mode; emit('time-mode
   overflow: hidden;
 }
 
-/* ─ 主 Tab：浅色胶囊栏 ─ */
+/* ─ 主Tab：深色Tab栏 ─ */
 .tab-bar {
-  background: var(--surface);
-  border-bottom: 1px solid var(--border-subtle);
-  padding: 6px var(--space-4);
+  background: var(--workspace-band-bg);
+  padding: 0;
   flex-shrink: 0;
   position: relative;
   z-index: 3;
 }
 .tab-items {
   display: flex;
-  justify-content: flex-start;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 0;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 4px;
+  height: 38px;
+  width: 100%;
+  padding: 0 20px;
+  box-sizing: border-box;
 }
 .tab-item {
-  display: inline-flex;
-  align-items: center;
-  height: 30px;
-  padding: 0 14px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-2);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius-pill);
+  padding: 6px 22px;
+  font-size: 14px;
+  color: var(--workspace-band-text);
   cursor: pointer;
+  transition: color 0.2s;
   user-select: none;
   white-space: nowrap;
-  transition: color var(--motion-fast) var(--ease-standard),
-    background var(--motion-fast) var(--ease-standard),
-    border-color var(--motion-fast) var(--ease-standard);
+  position: relative;
+  border-radius: 6px 6px 0 0;
+  border: 1px solid var(--workspace-band-border);
+  border-bottom: none;
 }
 .tab-item:hover:not(.active) {
-  color: var(--text-1);
-  background: var(--surface-hover);
+  color: var(--workspace-band-text-active);
+  background: var(--workspace-band-hover);
 }
 .tab-item.active {
-  color: var(--brand-600);
-  background: var(--brand-50);
-  border-color: var(--brand-100);
-  font-weight: 600;
+  color: var(--text-1);
+  background: var(--surface);
+  font-weight: 500;
+  border-color: var(--workspace-band-text-active);
+  padding-bottom: 8px;
+  margin-bottom: -1px;
+  z-index: 2;
 }
+.tab-item.active::before,
+.tab-item.active::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 9999px;
+  height: 1px;
+  background: var(--workspace-band-border);
+}
+.tab-item.active::before { right: 100%; }
+.tab-item.active::after { left: 100%; }
 
 /* ── 子Tab：居中，总高40px，主Tab与子Tab之间3px间距 ── */
 .sub-tabs {
@@ -755,8 +765,16 @@ function setTimeMode(mode: string) { timeChartMode.value = mode; emit('time-mode
 
 .search-field-item {
   display: flex;
-  width: calc(100% / 7 - 12px);
-  min-width: 0;
+  flex: 1 1 176px;
+  width: auto;
+  min-width: 156px;
+  max-width: 260px;
+}
+
+.search-field-item:first-child {
+  flex: 1 1 230px;
+  min-width: 220px;
+  max-width: 300px;
 }
 
 .search-field-item :deep(.ant-input-wrapper),
@@ -783,7 +801,7 @@ function setTimeMode(mode: string) { timeChartMode.value = mode; emit('time-mode
   align-items: center;
   width: 100%;
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-xs);
+  border-radius: 4px;
   background: var(--surface);
 }
 .search-select-wrap:hover {
@@ -812,13 +830,17 @@ function setTimeMode(mode: string) { timeChartMode.value = mode; emit('time-mode
 
 .search-action-item {
   width: auto;
-  flex-shrink: 0;
+  min-width: 0;
+  max-width: none;
+  flex: 0 0 auto;
 }
 
 /* 复选框项 */
 .search-checkbox-field {
   width: auto;
-  flex-shrink: 0;
+  min-width: 0;
+  max-width: none;
+  flex: 0 0 auto;
 }
 
 .search-checkbox-item {
@@ -833,7 +855,9 @@ function setTimeMode(mode: string) { timeChartMode.value = mode; emit('time-mode
 /* 额外插槽项 */
 .search-extra-item {
   width: auto;
-  flex-shrink: 0;
+  min-width: 0;
+  max-width: none;
+  flex: 0 0 auto;
 }
 
 /* ── 更多条件 ─ */
@@ -860,9 +884,9 @@ function setTimeMode(mode: string) { timeChartMode.value = mode; emit('time-mode
   flex-direction: column;
   justify-content: center;
   border-radius: var(--radius-sm);
-  background: var(--surface);
-  border: 1px solid var(--border-subtle);
-  border-left: 3px solid var(--brand-500);
+  background: color-mix(in srgb, var(--stat-accent, var(--brand-500)) 8%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--stat-accent, var(--brand-500)) 18%, transparent);
+  border-left: 3px solid var(--stat-accent, var(--brand-500));
   min-width: 100px;
   text-align: center;
   flex-shrink: 0;
@@ -888,7 +912,7 @@ function setTimeMode(mode: string) { timeChartMode.value = mode; emit('time-mode
 .fulfillment-stat-card {
   padding: 12px 16px;
   background: var(--brand-50);
-  border-radius: var(--radius-sm);
+  border-radius: 6px;
   min-width: 140px;
 }
 .fs-label { font-size: 12px; color: var(--text-2); }
@@ -904,7 +928,7 @@ function setTimeMode(mode: string) { timeChartMode.value = mode; emit('time-mode
 .time-chart-toggle { margin-left: auto; }
 .chart-content {
   background: var(--surface-sunken);
-  border-radius: var(--radius-xs);
+  border-radius: 4px;
   display: flex;
   align-items: center;
   justify-content: center;

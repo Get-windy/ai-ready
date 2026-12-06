@@ -659,6 +659,12 @@ const filterOption = (input: string, option: any) => {
   align-items: center;
 }
 
+.field-view-text {
+  font-size: 13px;
+  color: var(--text-1);
+  line-height: 26px;
+  padding: 0 4px;
+}
 
 /* ═══ Zone 3: 明细表格 ═══ */
 .bill-table-section {
@@ -741,7 +747,7 @@ const filterOption = (input: string, option: any) => {
 .bill-summary-sidebar {
   position: relative;
   width: 220px;
-  background: #fff0f0;
+  background: var(--danger-50);
   border-left: 1px solid color-mix(in srgb, var(--danger-500) 28%, transparent);
   padding: 28px 12px 12px;
   flex-shrink: 0;
@@ -755,7 +761,7 @@ const filterOption = (input: string, option: any) => {
   top: -1px;
   right: -1px;
   background: var(--danger-500);
-  color: #fff;
+  color: var(--text-on-solid);
   font-size: 11px;
   font-weight: 600;
   padding: 2px 8px;
@@ -772,7 +778,7 @@ const filterOption = (input: string, option: any) => {
 }
 
 .sidebar-divider {
-  border-top: 1px dashed #ffccc7;
+  border-top: 1px dashed color-mix(in srgb, var(--danger-500) 28%, transparent);
   padding-top: 0;
   margin-top: 0;
 }
@@ -831,7 +837,7 @@ const filterOption = (input: string, option: any) => {
 .btn-submit {
   background: var(--danger-500);
   border-color: var(--danger-500);
-  color: #fff;
+  color: var(--text-on-solid);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -846,7 +852,7 @@ const filterOption = (input: string, option: any) => {
 .btn-audit {
   background: var(--success-500);
   border-color: var(--success-500);
-  color: #fff;
+  color: var(--text-on-solid);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -854,13 +860,13 @@ const filterOption = (input: string, option: any) => {
 }
 
 .btn-audit:hover {
-  background: #73d13d;
-  border-color: #73d13d;
+  background: var(--success-500);
+  border-color: var(--success-500);
 }
 
 .shortcut-hint {
   font-size: 11px;
-  color: rgba(255, 255, 255, 0.65);
+  color: color-mix(in srgb, var(--text-on-solid) 65%, transparent);
   display: block;
   margin-left: 0;
 }
@@ -908,19 +914,5 @@ const filterOption = (input: string, option: any) => {
 :deep(.ant-tag) {
   font-size: 11px;
   line-height: 18px;
-}
-
-/* ═══ 查看态（已过账/已审核）：只读框保留控件形态，但值要看得清 ═══
-   antd 默认把 disabled 文字压到 25% 黑，而单据查看态恰恰是主要阅读面。
-   这里把值恢复正常对比度，背景仍是禁用灰 —— 形态上依旧「不可输入」。 */
-.bill-form-page--view :deep(.ant-input[disabled]),
-.bill-form-page--view :deep(.ant-input-number-disabled),
-.bill-form-page--view :deep(.ant-input-number-disabled input),
-.bill-form-page--view :deep(.ant-select-disabled .ant-select-selector),
-.bill-form-page--view :deep(.ant-select-disabled .ant-select-selection-item),
-.bill-form-page--view :deep(.ant-picker-disabled),
-.bill-form-page--view :deep(.ant-picker-disabled input) {
-  color: var(--text-1);
-  cursor: default;
 }
 </style>

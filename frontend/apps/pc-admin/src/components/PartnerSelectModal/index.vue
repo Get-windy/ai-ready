@@ -290,11 +290,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown, true)
   border-radius: 4px 4px 0 0;
   user-select: none;
 }
-.psm-tab:hover { color: #2f5aa8; }
+.psm-tab:hover { color: var(--brand-600); }
 .psm-tab.active {
   color: #fff;
-  background: #2f5aa8;
-  border-color: #2f5aa8;
+  background: var(--brand-600);
+  border-color: var(--brand-600);
 }
 .psm-search {
   display: flex;

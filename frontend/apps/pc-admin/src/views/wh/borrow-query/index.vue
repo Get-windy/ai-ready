@@ -597,7 +597,7 @@ onMounted(() => {
 .search-field-item .ant-input { width: 150px; }
 .table-area { flex: 1; min-height: 0; overflow: hidden; }
 .row-img { width: 36px; height: 36px; object-fit: cover; border-radius: var(--radius-xs); vertical-align: middle; }
-.cell-link { color: #1668dc; }
+.cell-link { color: var(--brand-500); }
 .num-value { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 :deep(.ant-input-sm),
 :deep(.ant-select-single.ant-select-sm .ant-select-selector),

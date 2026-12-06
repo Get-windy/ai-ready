@@ -1240,7 +1240,7 @@ useRowDblclick(tableWrap, () => typeTableData.value, handleView, 'id')
 :deep(.expanded-content .vxe-header--column) {
   border-top: 1px solid var(--border-default) !important;
   border-right: 1px solid var(--border-default) !important;
-  border-bottom: 2px solid #b0b0b0 !important;
+  border-bottom: 2px solid var(--border-strong) !important;
   background: var(--surface-sunken) !important;
   padding: 6px 10px !important;
   font-weight: 600 !important;

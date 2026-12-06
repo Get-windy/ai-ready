@@ -239,10 +239,9 @@ function handleContextAction({ key }: Record<string, any>) {
   border-color: var(--brand-100);
 }
 
-.tab-pin {
-  font-size: 10px;
-  color: var(--brand-500);
-  transform: rotate(-20deg);
+.tabs-tab.pinned .tab-title-text::before {
+  content: '📌 ';
+  font-size: 11px;
 }
 
 .tab-title {
@@ -273,17 +272,13 @@ function handleContextAction({ key }: Record<string, any>) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   margin-left: 2px;
-  padding: 0;
   font-size: 10px;
   line-height: 1;
   color: var(--text-4);
-  background: transparent;
-  border: 0;
   border-radius: var(--radius-xs);
-  cursor: pointer;
   opacity: 0;
   transition: opacity var(--motion-fast) var(--ease-standard),
     background var(--motion-fast) var(--ease-standard),
@@ -291,8 +286,7 @@ function handleContextAction({ key }: Record<string, any>) {
 }
 
 .tabs-tab:hover .tab-close,
-.tabs-tab.active .tab-close,
-.tabs-tab:focus-within .tab-close {
+.tabs-tab.active .tab-close {
   opacity: 1;
 }
 

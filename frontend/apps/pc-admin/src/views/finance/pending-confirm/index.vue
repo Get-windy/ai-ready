@@ -678,7 +678,7 @@ onMounted(() => {
 .search-field-item :deep(.ant-picker) { font-size: 13px; }
 .search-field-item .ant-input { width: 150px; }
 .table-area { flex: 1; min-height: 0; overflow: hidden; }
-.cell-link { color: #1668dc; }
+.cell-link { color: var(--brand-500); }
 :deep(.ant-input-sm),
 :deep(.ant-select-single.ant-select-sm .ant-select-selector),
 :deep(.ant-picker-small),

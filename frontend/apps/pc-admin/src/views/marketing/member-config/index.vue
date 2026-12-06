@@ -1207,7 +1207,7 @@ onMounted(() => {
 }
 .field-help {
   margin-left: 4px;
-  color: #b0b0b0;
+  color: var(--text-4);
   font-size: 12px;
 }
 .inline-suffix {

@@ -26,7 +26,7 @@
       </div>
       <table
         v-else
-        class="ss-grid"
+        :class="['ss-grid', { 'ss-fixed-layout': useFixedLayout }]"
         :style="gridTableStyle"
       >
         <thead :class="{ 'ss-grouped': headerGrouped }">
@@ -271,7 +271,10 @@
               </template>
               <!-- 查看模式 -->
               <template v-else-if="isViewMode">
-                <span class="ss-cell-text">{{ getCellDisplayValue(col, record) }}</span>
+                <span
+                  class="ss-cell-text"
+                  :title="getCellDisplayValue(col, record)"
+                >{{ getCellDisplayValue(col, record) }}</span>
               </template>
               <!-- ══ 编辑模式：点击编辑（非编辑态显示文本，点击该格进入编辑框） ═══ -->
               <template v-else>
@@ -363,6 +366,7 @@
                   <span
                     class="ss-cell-editable"
                     :class="{ 'ss-cell-placeholder': !getCellText(col, record) }"
+                    :title="getCellText(col, record) || col.placeholder || ''"
                     tabindex="0"
                     @click="enterEdit(rowIndex, col, record)"
                     @keydown.enter.prevent="enterEdit(rowIndex, col, record)"
@@ -370,7 +374,10 @@
                 </template>
                 <!-- 其它不可编辑列（只读展示） -->
                 <template v-else>
-                  <span class="ss-cell-text">{{ getCellDisplayValue(col, record) }}</span>
+                  <span
+                    class="ss-cell-text"
+                    :title="getCellDisplayValue(col, record)"
+                  >{{ getCellDisplayValue(col, record) }}</span>
                 </template>
               </template>
             </td>
@@ -1254,6 +1261,17 @@ const visibleColumns = computed<DetailColumnConfig[]>(() => {
   return cols
 })
 
+/**
+ * 是否启用固定表格布局。
+ * 生产级数据表不靠换行扩容：所有业务列都有明确宽度时切到 table-layout: fixed，
+ * 单元格超长统一 nowrap + ellipsis，行高保持不变；列总宽超出容器时横向滚动。
+ * 若页面存在未配置宽度的列，则退回 auto，避免 fixed 下无宽度列被平均分配导致列错位。
+ */
+const useFixedLayout = computed(() => {
+  const cols = visibleColumns.value.filter(c => c.key !== '__filler__')
+  return cols.length > 0 && cols.every(c => !!c.width)
+})
+
 // 列配置或行数据变化都会改变列的实际渲染宽度 → 重新实测（冻结列偏移依赖它）
 watch(
   () => visibleColumns.value.map(c => `${c.key}:${c.width ?? ''}:${c.fixed ?? ''}`).join('|'),
@@ -1377,18 +1395,26 @@ function getColStyle(col: DetailColumnConfig) {
   const isAction = col.type === 'action' || col.type === 'button'
   const sticky = stickyOffset(col)
   if (isAction) {
-    // 操作列：table-layout:auto 下按该列最宽内容自适应（width:auto + nowrap），按钮总放得下、不溢出也不撑大；
-    // min-width 80 防 +/− 等窄操作列塌缩；按钮过多(>4)由 actionButtons 折叠为"更多"下拉。
+    // 操作列：auto 布局下按内容自适应；fixed 布局下必须有确定宽度，否则会被压成 0。
+    // 按钮过多(>4)由 actionButtons 折叠为「更多」下拉，宽度仍按列配置控制。
+    const actionWidth = col.width ? col.width + 'px' : '120px'
     return {
-      width: 'auto',
-      minWidth: 80,
+      width: useFixedLayout.value ? actionWidth : 'auto',
+      minWidth: useFixedLayout.value ? actionWidth : 80,
+      maxWidth: useFixedLayout.value ? actionWidth : undefined,
       whiteSpace: 'nowrap',
+      overflow: useFixedLayout.value ? 'hidden' : 'visible',
       ...sticky,
     }
   }
   return {
     width: col.width ? col.width + 'px' : 'auto',
     minWidth: col.width ? col.width + 'px' : '80px',
+    // 硬约束：即使 auto 布局下也尽量不让内容把列顶开；fixed 布局下直接按列宽截断
+    maxWidth: col.width ? col.width + 'px' : undefined,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
     ...sticky,
   }
 }
@@ -1963,7 +1989,7 @@ function onDrop(_index: number) {
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(255, 255, 255, 0.8);
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1977,7 +2003,7 @@ function onDrop(_index: number) {
 .loading-spinner {
   width: 20px;
   height: 20px;
-  border: 2px solid #f3f3f3;
+  border: 2px solid var(--surface-sunken);
   border-top: 2px solid var(--brand-500);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
@@ -2036,6 +2062,11 @@ function onDrop(_index: number) {
   font-size: 13px;
 }
 
+/* 列宽齐全时使用固定布局：超长内容按列宽省略，不再换行撑高行 */
+.ss-grid.ss-fixed-layout {
+  table-layout: fixed;
+}
+
 /* ─── 表头 ── */
 .ss-grid thead {
   background: var(--surface-sunken);
@@ -2051,7 +2082,7 @@ function onDrop(_index: number) {
 .ss-grid th {
   background: var(--surface-sunken);
   border-right: 1px solid var(--border-default);
-  border-bottom: 2px solid #b0b0b0;
+  border-bottom: 2px solid var(--border-strong);
   padding: 0 6px;
   text-align: center;
   font-weight: 600;
@@ -2063,6 +2094,8 @@ function onDrop(_index: number) {
   top: 0;
   z-index: 10;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   vertical-align: middle;
   user-select: none;
 }
@@ -2072,13 +2105,16 @@ function onDrop(_index: number) {
   border-bottom: 1px solid var(--border-default);
   padding: 0;
   height: 28px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   vertical-align: middle;
 }
 
 /* ─── 分组表头：第二行吸顶偏移到第一行下方（第一行 th 高 32px） ─── */
 .ss-grid thead.ss-grouped tr:nth-child(2) th {
   top: 32px;
-  border-bottom: 2px solid #b0b0b0;
+  border-bottom: 2px solid var(--border-strong);
 }
 /* 组标题与子表头之间用细线分隔（仅 colspan 的组标题格，rowspan 叶子格保持表头整体下边线） */
 .ss-grid thead.ss-grouped tr:nth-child(1) th[colspan] {
@@ -2164,12 +2200,12 @@ function onDrop(_index: number) {
   font-size: 15px;
   cursor: pointer;
   padding: 2px 4px;
-  border-radius: var(--radius-xs);
+  border-radius: 3px;
   transition: background 0.2s;
 }
 
 .th-settings-btn:hover {
-  background: rgba(255, 77, 79, 0.08);
+  background: color-mix(in srgb, var(--danger-500) 8%, transparent);
 }
 
 /* ─── 列标题文字 ─── */
@@ -2254,7 +2290,7 @@ function onDrop(_index: number) {
 }
 .ss-cell-editable:hover {
   background: var(--brand-50);
-  outline: 1px solid #c2d3ff;
+  outline: 1px solid var(--brand-200);
 }
 .ss-cell-editable:focus-visible {
   outline: 1px solid var(--brand-500);
@@ -2280,7 +2316,6 @@ function onDrop(_index: number) {
 
 .ss-native-input:focus {
   background: var(--brand-50) !important;
-  box-shadow: inset 0 0 0 1px var(--brand-500);
 }
 
 .ss-native-input::placeholder {
@@ -2349,6 +2384,9 @@ function onDrop(_index: number) {
   font-size: 13px;
   color: var(--text-1);
   line-height: 28px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* boolean 类型：复选框单元格 */
@@ -2494,7 +2532,7 @@ function onDrop(_index: number) {
 .col-settings-panel {
   background: var(--surface);
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
+  border-radius: 6px;
   box-shadow: var(--shadow-popover);
   width: 360px;
   max-height: 70vh;
@@ -2563,7 +2601,7 @@ function onDrop(_index: number) {
   height: 24px;
   font-size: 11px;
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-xs);
+  border-radius: 3px;
   padding: 0 4px;
   color: var(--text-2);
   background: var(--surface);
@@ -2575,17 +2613,12 @@ function onDrop(_index: number) {
   border-color: var(--brand-500);
 }
 
-.col-freeze-select:focus-visible,
-.col-width-input:focus-visible {
-  box-shadow: var(--focus-ring);
-}
-
 .col-width-input {
   width: 55px;
   height: 24px;
   font-size: 11px;
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-xs);
+  border-radius: 3px;
   padding: 0 6px;
   text-align: right;
   outline: none;
@@ -2594,11 +2627,6 @@ function onDrop(_index: number) {
 
 .col-width-input:focus {
   border-color: var(--brand-500);
-}
-
-.ss-native-select:focus-visible {
-  outline: 2px solid var(--brand-500);
-  outline-offset: 1px;
 }
 
 .col-panel-footer {
@@ -2642,7 +2670,7 @@ function onDrop(_index: number) {
   font-size: 12px;
   color: var(--text-2);
   background: var(--surface-sunken);
-  border-radius: var(--radius-xs);
+  border-radius: 3px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
