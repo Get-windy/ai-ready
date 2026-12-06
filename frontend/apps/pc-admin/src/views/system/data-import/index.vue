@@ -527,6 +527,9 @@
                         {{ historyStatusLabel(record.status, record) }}
                       </a-tag>
                     </template>
+                    <template v-if="column.key === 'startTime'">
+                      {{ formatServerTime(record.startTime) }}
+                    </template>
                     <template v-if="column.key === 'syncType'">
                       <!-- verify = 验证同步（每类只跑 N 条，见「同步配置 → 验证同步条数」） -->
                       <a-tag :color="record.syncType === 'verify' ? 'gold' : record.syncType === 'full' ? 'blue' : 'cyan'">
@@ -2634,11 +2637,32 @@ async function verifyHistoryRow(record: any) {
  *
  * <p>数据来自引擎每拉完一页盖的 `lastActivityAt`；老记录没有该值时回退 `startTime`。</p>
  */
+/**
+ * 解析后端的 LocalDateTime。
+ *
+ * <p>服务器/数据库按 UTC 存储，但 JSON 里没有时区后缀（如 `2026-12-06T02:23:30`）。
+ * 浏览器 `new Date('...')` 会把它当**本地时间**，UTC+8 下凭空多出 8 小时 ——
+ * 2026-12-06 实报的「已 480 分钟无数据活动」就是这条（实际运行只花了 6 分钟）。
+ * 没有 Z/偏移的字符串按 UTC 解析。</p>
+ */
+function parseServerTime(raw: any): number {
+  if (!raw) return 0
+  let text = String(raw).trim().replace(' ', 'T')
+  if (!/[zZ]|[+-]\d{2}:?\d{2}$/.test(text)) text += 'Z'
+  const t = Date.parse(text)
+  return Number.isNaN(t) ? 0 : t
+}
+
+/** 同步历史里的时间列：按浏览器本地时区展示 */
+function formatServerTime(raw: any): string {
+  const t = parseServerTime(raw)
+  return t ? new Date(t).toLocaleString('zh-CN', { hour12: false }) : '-'
+}
+
 function idleMinutes(record: any): number {
   const raw = record?.lastActivityAt || record?.startTime
-  if (!raw) return 0
-  const t = new Date(raw).getTime()
-  if (Number.isNaN(t)) return 0
+  const t = parseServerTime(raw)
+  if (!t) return 0
   return Math.max(0, Math.floor((Date.now() - t) / 60000))
 }
 
