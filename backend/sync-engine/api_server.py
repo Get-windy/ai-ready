@@ -14,7 +14,7 @@ import time
 import uuid
 from collections import OrderedDict
 from datetime import datetime
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 from aiohttp import web
 from loguru import logger
@@ -128,13 +128,308 @@ async def shutdown(request: web.Request) -> web.Response:
 
 
 async def health_check(request: web.Request) -> web.Response:
-    """健康检查"""
+    """
+    健康检查（`GET /health`）—— **liveness 为准，readiness 附加**。
+
+    <p>原有字段（`status`/`version`/`mode`/`runningJobs`）**一个都不动**：Java 侧的探活
+    代码与部署脚本都在读它们，改签名或改值是破坏性变更。</p>
+
+    <p>追加 `readiness`：告警系统需要区分「进程活着」和「依赖是好的」。
+    但它**只做状语，不做闸门** —— DB 查不通时 `readiness.db=false`，HTTP 仍然是 200。
+    理由：引擎是常驻旁路服务，数据库短暂不可用（重启/主从切换）不该让 k8s/看门狗把引擎
+    反复重启；同步本来就会在下一轮自己重试，而重启会把正在跑的作业连同断点一起打断。</p>
+    """
+    running_jobs = sum(1 for j in _JOBS.values() if j["status"] == "running")
+    readiness = await _readiness_snapshot()
     return web.json_response({
+        # ── 原有字段（兼容，勿改）──
         "status": "ok",
         "version": "0.2.0",
         "mode": "daemon",
-        "runningJobs": sum(1 for j in _JOBS.values() if j["status"] == "running"),
+        "runningJobs": running_jobs,
+        # ── 追加：就绪细节（DB 不通也不影响 HTTP 200）──
+        "readiness": {
+            "db": readiness["db"],
+            "pendingDeadLetters": readiness["pendingDeadLetters"],
+            "oldestRunningMinutes": readiness["oldestRunningMinutes"],
+            # 下面两个是**附加**诊断位，只增不改：DB 不通时它们的结构保持为 -1 / 空列表
+            "runningJobsInDb": readiness["runningJobsInDb"],
+            "deadLettersByStatus": readiness["deadLettersByStatus"],
+        },
     })
+
+
+# ══════════════════════════════════════════════════════════════════
+# 可观测性快照（/health 的 readiness 与 /metrics 共用同一批查询）
+# ══════════════════════════════════════════════════════════════════
+
+# /metrics 里 `sync_last_success_age_seconds{config_id,bill_type}` 最多吐多少个序列。
+# 标签基数爆炸是 Prometheus 最经典的踩坑：租户 × 28 类单据 × 多配置很容易上千条，
+# 每条一个时间序列，指标端点自己反而先把引擎拖慢。
+METRICS_MAX_SERIES = 50
+
+# 失败态死信也计入「待处理」：dead = 自动重投已放弃，等人介入，这恰恰是最该告警的那种
+_DL_PENDING_STATUSES = ("pending", "retrying", "dead")
+
+
+async def _observability_snapshot() -> Dict[str, Any]:
+    """
+    采集一次可观测性数据（只读 SQL）。
+
+    <p><b>任何失败都不外抛</b>：这三个端点是要被探活/抓取**高频**调用的，
+    查库失败时返回一份 `db=False` 的空快照，让端点本身仍然可用 ——
+    否则数据库抖一下，监控端看到的是「指标端点 500」，而不是「引擎的库连不上」，
+    真正的原因被埋在噪音里。</p>
+
+    Returns:
+        {
+          "db": bool,                     # 三块查询是否都成功
+          "runningJobsInDb": int,         # sync_job.status='running' 的条数
+          "oldestRunningMinutes": int,    # 最老的 running 已跑了多少分钟（-1 = 无 running 或查不到）
+          "deadLettersByStatus": {status: n},
+          "pendingDeadLetters": int,      # pending+retrying+dead 合计
+          "lastSuccess": [{configId, billType, ageSeconds}],
+        }
+    """
+    snap: Dict[str, Any] = {
+        "db": False,
+        "runningJobsInDb": 0,
+        "oldestRunningMinutes": -1,
+        "deadLettersByStatus": {},
+        "pendingDeadLetters": 0,
+        "lastSuccess": [],
+    }
+    try:
+        async with get_session_factory()() as session:
+            # ── ① 运行中的作业（当前态）──
+            # 用 now() - started_at 在库里算：引擎和库可能不在同一台机器/同一时区，
+            # 拿 Python 的 datetime 去减库里的 TIMESTAMP 会引入时区误差。
+            row = (await session.execute(text(
+                """
+                SELECT COUNT(*) AS n,
+                       COALESCE(MAX(EXTRACT(EPOCH FROM (now() - COALESCE(started_at, now()))) / 60), 0) AS age_min
+                  FROM sync_job
+                 WHERE status = 'running' AND deleted = 0
+                """
+            ))).mappings().first()
+            running = int((row or {}).get("n") or 0)
+            age_min = float((row or {}).get("age_min") or 0)
+            snap["runningJobsInDb"] = running
+            # 没有 running 时 MAX() 是 NULL/0 —— 报 -1 表示"无"，与"刚跑了 0 分钟"区分开
+            snap["oldestRunningMinutes"] = int(age_min) if running > 0 else -1
+
+            # ── ② 死信按状态（错误队列水位）──
+            rows = (await session.execute(text(
+                "SELECT status, COUNT(*) AS n FROM sync_dead_letter GROUP BY status"
+            ))).mappings().all()
+            by_status = {str(r["status"]): int(r["n"]) for r in rows}
+            snap["deadLettersByStatus"] = by_status
+            snap["pendingDeadLetters"] = sum(
+                int(by_status.get(s, 0)) for s in _DL_PENDING_STATUSES)
+
+            # ── ③ 每类单据"最后一次成功"距今多久（新鲜度）──
+            # 从 `sync_history` 取（Java 侧 Flyway 建表，Python 与 Java 共用同一张），
+            # 只取最近成功的一行/类；`master:*` 也算一类（资料同步同样是同步）。
+            # 只保留最近 30 天内成功的，避免把"半年前成功过一次"的老配置也算成新鲜。
+            rows = (await session.execute(text(
+                """
+                SELECT config_id, bill_type,
+                       EXTRACT(EPOCH FROM (now() - MAX(COALESCE(end_time, start_time)))) AS age_sec
+                  FROM sync_history
+                 WHERE status = 'success'
+                   AND bill_type IS NOT NULL
+                   AND COALESCE(end_time, start_time) > now() - interval '30 days'
+                 GROUP BY config_id, bill_type
+                 ORDER BY age_sec ASC
+                 LIMIT :lim
+                """
+            ), {"lim": METRICS_MAX_SERIES})).mappings().all()
+            snap["lastSuccess"] = [
+                {
+                    "configId": int(r["config_id"]),
+                    "billType": str(r["bill_type"]),
+                    "ageSeconds": int(float(r["age_sec"] or 0)),
+                }
+                for r in rows
+                if r["config_id"] is not None
+            ]
+        snap["db"] = True
+    except Exception as e:                      # noqa: BLE001 - 观测端点绝不因此挂掉
+        logger.warning("采集可观测性数据失败（端点仍返回，db=false）: {}", str(e)[:300])
+        snap["db"] = False
+    return snap
+
+
+async def _readiness_snapshot() -> Dict[str, Any]:
+    """`/health` 用的就绪快照（DB 挂掉时返回一份"全空"的可序列化结果）。"""
+    return await _observability_snapshot()
+
+
+def _prom_escape(value: str) -> str:
+    """转义 Prometheus 标签值里的 `\\` `"` 和换行（写出坏格式会让整个抓取失败）。"""
+    return (str(value).replace("\\", "\\\\").replace('"', '\\"')
+            .replace("\n", "\\n"))
+
+
+async def metrics(request: web.Request) -> web.Response:
+    """
+    Prometheus 文本格式指标（`GET /metrics`，`text/plain; version=0.0.4`）。
+
+    <p>为什么要有它（用户口径：iPaaS 成熟系统标准）：引擎跑在独立进程里，Java 侧的
+    管理页只看得到"历史里写了什么"，看不到**当前**有没有作业卡住、死信是否在堆积。
+    这几个指标正好对应运维最常问的三句话：</p>
+    <ul>
+      <li>`sync_running_jobs` —— 现在在跑几个？（突然变 0 / 长期不为 0 都是信号）</li>
+      <li>`sync_oldest_running_minutes` —— 最老的那个跑了多久？（几小时不动 = 卡死）</li>
+      <li>`sync_dead_letters` / `sync_pending_dead_letters` —— 失败队列在涨吗？</li>
+      <li>`sync_last_success_age_seconds` —— 哪一类单据已经很久没同步成功了？</li>
+    </ul>
+
+    <p>⚠️ **标签基数有上限**（`METRICS_MAX_SERIES`=50）：`{config_id, bill_type}` 是全笛卡尔积
+    最容易爆的地方（租户多、单据类型 28 类）。超出的序列不输出，宁可少看几条，
+    也不能让指标端点拖垮引擎（Prometheus 抓取超时也算一次故障）。</p>
+
+    <p>标签值全部转义后再拼：`bill_type` 里如果出现引号/反斜杠，未转义会直接写出非法格式，
+    整个抓取批次作废 —— 那是"看板全空"，排查起来比指标缺失本身更费时间。</p>
+    """
+    snap = await _observability_snapshot()
+    running_jobs = sum(1 for j in _JOBS.values() if j["status"] == "running")
+    # 内存里的 _JOBS 与库里的 sync_job 各有所长：前者是本进程实时（含"更新/资料"这类
+    # 不进 _JOBS 的除外），后者跨重启可见。取**较大值**更贴近"现在到底有没有在跑"。
+    running = max(running_jobs, int(snap["runningJobsInDb"]))
+
+    lines: List[str] = []
+
+    def _metric(name: str, mtype: str, help_text: str, samples: List[str]) -> None:
+        """按 Prometheus 文本格式写一组指标（HELP / TYPE / 样本）。"""
+        lines.append(f"# HELP {name} {help_text}")
+        lines.append(f"# TYPE {name} {mtype}")
+        lines.extend(samples)
+
+    _metric(
+        "sync_running_jobs", "gauge",
+        "当前正在执行的外链同步作业数（进程内任务与 sync_job 运行中行取较大值）",
+        [f"sync_running_jobs {running}"],
+    )
+    _metric(
+        "sync_pending_dead_letters", "gauge",
+        "待处理的死信数（status 为 pending/retrying/dead，dead=重投已放弃需人工介入）",
+        [f"sync_pending_dead_letters {int(snap['pendingDeadLetters'])}"],
+    )
+    _metric(
+        "sync_dead_letters", "gauge",
+        "死信总数（按 status 分标签；status=dead 表示重投超限已放弃）",
+        [
+            f'sync_dead_letters{{status="{_prom_escape(s)}"}} {n}'
+            for s, n in sorted(snap["deadLettersByStatus"].items())
+        ] or ["# HELP sync_dead_letters_no_data 暂无死信记录（本行是注释，不计入指标）"],
+    )
+    _metric(
+        "sync_oldest_running_minutes", "gauge",
+        "最老的运行中作业已执行的分钟数（-1 表示当前没有运行中的作业）",
+        [f"sync_oldest_running_minutes {int(snap['oldestRunningMinutes'])}"],
+    )
+    _metric(
+        "sync_last_success_age_seconds", "gauge",
+        "每类单据最后一次同步成功距今的秒数（仅最近 30 天内成功过的；最多 "
+        f"{METRICS_MAX_SERIES} 条序列）",
+        [
+            'sync_last_success_age_seconds{{config_id="{}",bill_type="{}"}} {}'.format(
+                _prom_escape(item["configId"]), _prom_escape(item["billType"]),
+                int(item["ageSeconds"]))
+            for item in snap["lastSuccess"][:METRICS_MAX_SERIES]
+        ] or ["# 暂无可用的成功记录（引擎尚未成功同步过，或最近 30 天无成功）"],
+    )
+    # 数据库可用性也吐一条：抓取端据此告警，不必再打 /health
+    _metric(
+        "sync_observability_db_up", "gauge",
+        "指标采集所用的数据库连接是否可用（1=可用；0 时上面的数值可能不完整）",
+        [f"sync_observability_db_up {1 if snap['db'] else 0}"],
+    )
+
+    body = "\n".join(lines) + "\n"
+    # Content-Type 必须是 `text/plain; version=0.0.4`（Prometheus 文本格式的版本号，
+    # 抓取端会据此解析；只写 text/plain 也认，但显式带版本更规范）。
+    return web.Response(
+        text=body,
+        headers={"Content-Type": "text/plain; version=0.0.4; charset=utf-8"},
+    )
+
+
+async def reconcile_deleted_api(request: web.Request) -> web.Response:
+    """
+    **源端删除对账（dry-run）**：`POST /api/sync/reconcile-deleted`
+
+    Body: `{"config_id": 7, "bill_type": "601", "max_pages": 50, "sample": 50}`
+    （`bill_type` / `max_pages` / `sample` 可选）
+
+    <p>拉取式同步看不到源端删除 —— 源端删了单，本地照旧按它算库存和应收应付。
+    这里做**低频的单号全集对账**：把源端每类单据的主键全集翻一遍，与本地
+    `sync_records.source_id` 求差集，**只报告、绝不删改任何数据**。</p>
+
+    <p><b>差异只告警，人工确认后才处理。</b>——为什么不能自动删：源端"看不见"的原因
+    远不止删除（权限收窄 / 红冲 / 报表口径变化 / 我们只翻了几页），
+    自动删等于把"看不见"当"不存在"，判断错一次就是不可逆的数据损失。</p>
+
+    <p>返回 200 且 `success=true` 表示对账本身跑通了（**不表示没有差异**）——
+    差异看每类的 `missingCount`，且必须先看 `truncated`：
+    `truncated=true` 时该类的 missing 只是"没翻完"，不能据此判定删除。</p>
+    """
+    try:
+        body = await request.json()
+    except Exception:
+        return web.json_response({"success": False, "message": "请求体必须是 JSON"}, status=400)
+
+    config_id = body.get("config_id")
+    if not config_id:
+        return web.json_response({"success": False, "message": "缺少 config_id"}, status=400)
+    try:
+        config_id = int(config_id)
+        max_pages = int(body.get("max_pages") or 50)
+        sample = int(body.get("sample") or 50)
+    except (TypeError, ValueError):
+        return web.json_response(
+            {"success": False, "message": "config_id / max_pages / sample 必须是数字"}, status=400)
+    if max_pages <= 0:
+        return web.json_response(
+            {"success": False, "message": "max_pages 必须大于 0（对账页数上限）"}, status=400)
+
+    from core.db import get_config_by_id
+
+    config = await get_config_by_id(config_id)
+    if config is None:
+        return web.json_response({"success": False, "message": "同步配置不存在"}, status=404)
+
+    from core.reconcile import reconcile_deleted
+
+    try:
+        page_size = int(body.get("page_size") or 200)
+    except (TypeError, ValueError):
+        return web.json_response(
+            {"success": False, "message": "page_size 必须是数字"}, status=400)
+
+    try:
+        # 全程 await（源端是 aiohttp、本地是 asyncpg），不阻塞事件循环；
+        # 但一个对账可能要翻几百页，前端/Java 侧必须按"慢接口"的超时来调。
+        result = await reconcile_deleted(
+            config_id=config_id,
+            bill_type=body.get("bill_type"),
+            max_pages=max_pages,
+            page_size=page_size,
+            sample=sample,
+        )
+    except Exception as e:                      # noqa: BLE001 - 兜底：对账不该 500 掉整条链路
+        logger.exception("源端删除对账失败: configId={}", config_id)
+        return web.json_response(
+            {"success": False, "dryRun": True, "message": f"对账失败: {str(e)[:300]}"}, status=500)
+
+    if not result.get("success"):
+        # 配置停用 / 登录失败这类前置问题：400 让调用方一眼看出"是我请求的问题"
+        return web.json_response(
+            {"success": False, "dryRun": True, "message": result.get("error") or "对账未执行",
+             "result": result},
+            status=400)
+    return web.json_response(result)
 
 
 async def list_sources(request: web.Request) -> web.Response:
@@ -1345,6 +1640,10 @@ def create_app() -> web.Application:
     """创建 aiohttp 应用"""
     app = web.Application()
     app.router.add_get("/health", health_check)
+    # 可观测性：Prometheus 抓取端点（文本格式，非 JSON）
+    app.router.add_get("/metrics", metrics)
+    # 源端删除对账（dry-run，只读；差异只告警，绝不自动删数据）
+    app.router.add_post("/api/sync/reconcile-deleted", reconcile_deleted_api)
     app.router.add_get("/api/sync/sources", list_sources)
     app.router.add_post("/api/sync/trigger", trigger_sync)
     app.router.add_post("/api/sync/master", trigger_master_sync)
