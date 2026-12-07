@@ -164,12 +164,27 @@ class QLAuthManager:
 
         response = await self.client.post(url, data=data, headers=headers)
         body = response.text.strip()
+        content_type = (response.headers.get("content-type") or "").lower()
+
+        # 源站 WAF / 安全策略拦截：生产服务器出口 IP 被 EdgeOne 拦截时返回 HTTP 567 + HTML。
+        # 这不是账号密码错误，必须给出可执行的排查方向，而不是把 200 字 HTML 塞进错误信息。
+        if response.status_code == 567 or "text/html" in content_type:
+            if "安全策略" in body or "EdgeOne" in body or "Restricted Access" in body:
+                raise QLAuthError(
+                    "源站安全策略拦截（HTTP %s / Tencent EdgeOne）：服务器出口 IP 被 WAF 限制，"
+                    "请让平台把服务器 IP 加入白名单，或使用平台许可的固定出口；"
+                    "这不是账号密码错误。"
+                    % response.status_code
+                )
+            raise QLAuthError(
+                f"登录返回非 JSON（HTTP {response.status_code}, {content_type or '未知类型'}）: {body[:160]}"
+            )
 
         # 新版 JSON 响应
         try:
             resp = json.loads(body)
         except json.JSONDecodeError:
-            raise QLAuthError(f"登录返回非 JSON: {body[:200]}")
+            raise QLAuthError(f"登录返回非 JSON（HTTP {response.status_code}）: {body[:200]}")
 
         if not resp.get("success"):
             raise QLAuthError(f"登录失败: {body[:200]}")
