@@ -749,6 +749,7 @@ class AiReadyTargetAdapter(TargetAdapter):
             _SCHEMA_DRIFT_DONE.add(bill_type)
             try:
                 from core.schema_drift import record_source_fields
+                from adapters.mapping.ql361_mapping import detail_source_fields
                 # 详情 header 也是表头字段（比列表多 300+），明细 body 是商品行字段。
                 # 两者分开传：header 并入表头并集，body 用来避免把明细字段误判成“表头字段消失”。
                 extra_header_records: List[Dict[str, Any]] = []
@@ -768,6 +769,7 @@ class AiReadyTargetAdapter(TargetAdapter):
                     drift_tenant, source_name, bill_type, records, scope="HEADER",
                     extra_header_records=extra_header_records,
                     detail_records=detail_records if detail_complete else [],
+                    detail_mapping_fields=detail_source_fields(bill_type),
                 )
                 if added:
                     logger.warning(

@@ -498,6 +498,7 @@ async def detect_removed_and_type_changed(
     union: Dict[str, str],
     detail_union: Optional[Dict[str, str]] = None,
     detail_union_available: bool = False,
+    detail_mapping_fields: Optional[Set[str]] = None,
 ) -> Dict[str, List[str]]:
     """
     用「目录」与「本批字段并集」对比，检出 removed 与 type_changed 并留痕。
@@ -528,6 +529,7 @@ async def detect_removed_and_type_changed(
         bill_type=bill_type, change_type="type_changed")
 
     detail_union = detail_union or {}
+    detail_mapping_fields = detail_mapping_fields or set()
 
     for name, old_type in catalog.items():
         new_hint = union.get(name)
@@ -536,6 +538,10 @@ async def detect_removed_and_type_changed(
             # 目录历史上混入过「明细字段」（V11.753.0 从映射反推目录时没区分 scope），
             # 而本巡检只拿列表头行。字段在详情 body 里仍然存在 ⇒ 它不是"表头字段消失"。
             if name in detail_union:
+                continue
+            # 详情未拉全/该单据类型的详情 body 不带这个字段时，仍按映射声明兜底：
+            # 只要它被明细映射消费，就不能当成“表头字段消失”（702 的 model/availableqty/phqty）。
+            if name in detail_mapping_fields:
                 continue
             # 拿不到详情时无法区分「表头字段真没了」和「它只是明细字段」，
             # 保守跳过 removed，宁可漏报也不制造一批假漂移。
@@ -587,6 +593,7 @@ async def record_source_fields(
     *,
     extra_header_records: Optional[Iterable[Dict[str, Any]]] = None,
     detail_records: Optional[Iterable[Dict[str, Any]]] = None,
+    detail_mapping_fields: Optional[Set[str]] = None,
 ) -> int:
     """
     对比源端字段集合与目录表，把**新增字段**留痕到 `sync_schema_drift`。
@@ -689,6 +696,7 @@ async def record_source_fields(
                         bill_type=bill_type, catalog=catalog, union=union,
                         detail_union=detail_union,
                         detail_union_available=detail_union_available,
+                        detail_mapping_fields=detail_mapping_fields,
                     )
                     removed = detected["removed"]
                     type_changed = detected["type_changed"]

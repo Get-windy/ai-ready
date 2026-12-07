@@ -1664,6 +1664,11 @@ DETAIL_FIELD_MAPPINGS: Dict[str, List[DetailRule]] = {
 }
 
 
+def detail_source_fields(bill_type: str) -> set[str]:
+    """明细映射声明消费的源字段名（用于漂移巡检区分表头/明细字段）。"""
+    return {src for src, _targets, _conv in detail_rule_list(bill_type)}
+
+
 def map_detail_row(bill_type: str, row: Dict[str, Any]) -> Dict[str, Any]:
     """
     把 ql361 的一条**商品明细行**映射成目标明细表的列值。
