@@ -79,6 +79,13 @@ async def run_once_legacy(
     """
     from adapters.sources import create_source
     from adapters.targets.ai_ready import AiReadyTargetAdapter
+    from core import relay
+
+    # 本地中转同步：启动后台轮询（每 5s 读一次 sync_relay_config）。
+    # 放在**最前面** —— 下面第一件事就是 `source.authenticate()`（登录），
+    # 登录走的就是 ql361 的 HTTP 客户端，必须在那之前知道要不要走代理。
+    # relay.start 自身幂等且失败安全（读不到表就保持直连），不会阻塞同步。
+    await relay.start()
 
     # 先建内部状态表（配额 / 风控），再读配置、登录 —— 失败安全，不阻断启动。
     # 放在**最前面**的原因：后面每一步都可能对外发请求（登录就是第一个），
@@ -139,6 +146,12 @@ async def run_once_legacy(
 
 async def run_multi_tenant(mode: str) -> None:
     """多租户模式：从数据库读取所有启用配置，逐租户同步"""
+    from core import relay
+
+    # 本地中转同步：先起轮询（每 5s 读一次 sync_relay_config），再登录/发请求。
+    # 幂等，与 once / daemon 共用同一个后台任务。
+    await relay.start()
+
     # 与 once / daemon 一致：先把配额与风控的内部状态表建好（失败安全）。
     await _init_engine_state_tables()
 
@@ -177,6 +190,12 @@ async def run_daemon() -> None:
 
     scheduler = SyncScheduler()
     stop_event = asyncio.Event()
+
+    # 本地中转同步：起轮询任务（每 5s 读一次 sync_relay_config），必须早于任何对外请求。
+    # 幂等：run_once / run_multi_tenant 已经起过就直接复用同一个后台任务。
+    from core import relay
+
+    await relay.start()
 
     # 建内部状态表（配额 / 风控）—— 放在最前面，失败安全、不阻断启动。
     # 多副本下每个副本都要建：它们各自要与同一批表对齐（CREATE IF NOT EXISTS 幂等）。

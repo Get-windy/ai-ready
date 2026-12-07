@@ -1,0 +1,18 @@
+# 本地出口转发：生产 sync-engine 通过 SSH 反向隧道把 ql361 请求送到这里。
+# 只绑回环；不要改成 0.0.0.0 对公网开放。
+#
+#   7890 = HTTP CONNECT 代理（生产流量入口，经 SSH -R 反向隧道进来）
+#   7891 = 健康检查（PC 管理端页面 fetch http://127.0.0.1:7891/health）
+services:
+  onprem-proxy:
+    build: .
+    image: ai-ready-onprem-proxy:1.1
+    container_name: onprem-proxy
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:7890:7890"
+      - "127.0.0.1:7891:7891"
+    environment:
+      PROXY_ALLOW_SUFFIXES: ".ql361.com,ql361.com"
+      # 可选：PROXY_AUTH=user:pass；生产 HTTPS_PROXY 用同一对凭据
+      PROXY_AUTH: ${PROXY_AUTH:-}

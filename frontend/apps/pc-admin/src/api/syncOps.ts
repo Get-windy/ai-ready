@@ -387,20 +387,6 @@ export interface ConfigValidateError {
   [key: string]: any
 }
 
-/** 外链同步执行端状态（生产端 / 本地端） */
-export interface EngineModeStatus {
-  mode?: 'production' | 'onprem' | string
-  modeLabel?: string
-  running?: boolean
-  apiUrl?: string
-  controlEnabled?: boolean
-  controlUrl?: string
-  modes?: Array<{ value: string; label: string }>
-  success?: boolean
-  message?: string
-  [key: string]: any
-}
-
 /** 配置校验结果 */
 export interface ConfigValidateResult {
   valid?: boolean
@@ -455,6 +441,25 @@ export interface SyncActionAck {
   /** 暂停类接口会回读引擎真值 */
   paused?: boolean
   jobId?: string
+  [key: string]: any
+}
+
+// ────────────────────────── 本地中转同步 ──────────────────────────
+
+/**
+ * 本地 HTTP CONNECT 中转的状态（{@code GET/POST /v1/sync-config/relay}）。
+ *
+ * <p>「本地中转同步」= 让同步引擎先连到本机跑的 HTTP CONNECT 代理（Docker 起的
+ * 那个中转服务），再由它出网。开关只改后端配置，代理本身起没起要由前端另测。</p>
+ *
+ * <p>`reachable` 是**后端从自己那边**探代理的结果 —— 它与浏览器探 `127.0.0.1` 是
+ * 两个视角（引擎可能跑在容器里），所以两者都要看。</p>
+ */
+export interface RelayStatus {
+  enabled?: boolean
+  proxyUrl?: string
+  reachable?: boolean
+  clientIp?: string
   [key: string]: any
 }
 
@@ -631,21 +636,34 @@ export const syncOpsApi = {
     return request.get(`${BASE}/engine/readiness`)
   },
 
-  /** 当前外链同步执行端（production=生产端，onprem=本地端） */
-  getEngineMode(): Promise<EngineModeStatus> {
-    return request.get(`${BASE}/engine/mode`)
-  },
-
-  /** 切换执行端；后端会先停当前引擎，不自动启动目标端 */
-  setEngineMode(mode: string): Promise<EngineModeStatus> {
-    return request.post(`${BASE}/engine/mode`, { mode })
-  },
-
   /** 同步配置变更审计（字段 / 旧值 / 新值 / 操作人 / 时间） */
   async configAudit(
     query: SyncPageQuery & { configId?: number | string },
   ): Promise<SyncPage<ConfigAuditItem>> {
     const res: any = await request.get(`${BASE}/audit`, compact(query))
     return normalizePage<ConfigAuditItem>(res)
+  },
+
+  // ── 本地中转同步（本地 HTTP CONNECT 代理） ──
+
+  /**
+   * 读本地中转到当前状态。
+   *
+   * 只读、无副作用：页面加载/刷新时调它把开关与状态标签同步到后端真值，
+   * 前端不自己猜「上次是不是开的」。
+   */
+  getRelay(): Promise<RelayStatus> {
+    return request.get(`${BASE}/relay`)
+  },
+
+  /**
+   * 开关本地中转。
+   *
+   * `enabled=false` 即回到直连。响应回读同一份 {@link RelayStatus}，
+   * 调用方应用返回值（而不是本地的 checked）刷新界面 ——
+   * 后端可能因为代理探不通而不生效。
+   */
+  setRelay(enabled: boolean): Promise<RelayStatus> {
+    return request.post(`${BASE}/relay`, { enabled })
   },
 }

@@ -1,9 +1,6 @@
 package cn.aiedge.integration.service;
 
-import cn.aiedge.common.exception.BusinessException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.annotation.PostConstruct;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -48,11 +45,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class SyncEngineLauncher {
-
-    /** 执行端持久化（production / onprem） */
-    private final SyncEngineModeService modeService;
 
     /** 拉起失败后的冷却窗口：避免每次请求都 spawn 一个注定失败的进程 */
     private static final long RETRY_COOLDOWN_MS = 30_000L;
@@ -79,156 +72,8 @@ public class SyncEngineLauncher {
     @Value("${sync-engine.auto-start:true}")
     private boolean autoStart;
 
-    /**
-     * 方案 B：远程控制代理地址（本地节点的 supervisor，例如 {@code http://172.17.0.1:9801}）。
-     *
-     * <p>为空或 {@code control-enabled=false} 时保持原来的"本机热启动"逻辑。
-     * 远程节点模式下生产机没有引擎目录，必须靠这个地址启停本地容器。</p>
-     */
-    @Value("${sync-engine.control-url:}")
-    private String controlUrl;
-
-    /** 控制代理共享令牌（请求头 {@code X-Control-Token}）。 */
-    @Value("${sync-engine.control-token:}")
-    private String controlToken;
-
-    /** 是否启用远程控制代理启停本地节点。 */
-    @Value("${sync-engine.control-enabled:false}")
-    private boolean controlEnabled;
-
-    // ── 双执行端配置 ──
-    // production = 生产 compose 里的 sync-engine；onprem = 本地节点（经 SSH 隧道）。
-    // 两个 profile 各自有 api-url / control-url；control-token 共用一把。
-    @Value("${sync-engine.production.api-url:}")
-    private String productionApiUrl;
-
-    @Value("${sync-engine.production.control-url:}")
-    private String productionControlUrl;
-
-    @Value("${sync-engine.production.control-enabled:false}")
-    private boolean productionControlEnabled;
-
-    @Value("${sync-engine.onprem.api-url:}")
-    private String onpremApiUrl;
-
-    @Value("${sync-engine.onprem.control-url:}")
-    private String onpremControlUrl;
-
-    @Value("${sync-engine.onprem.control-enabled:false}")
-    private boolean onpremControlEnabled;
-
-    /** 当前生效的执行端（production / onprem） */
-    private volatile String activeMode = SyncEngineModeService.PRODUCTION;
-
-    /** 启动时保存的 production profile 默认值，切回 production 时恢复 */
-    private boolean defaultAutoStart;
-    private String defaultEngineHome;
-
     @Value("${sync-engine.start-timeout-seconds:60}")
     private int startTimeoutSeconds;
-
-    /**
-     * 启动时读取持久化的执行端并应用。读不到（老库未迁移/表缺失）回落 production，
-     * 保持改造前行为 —— 一个设置项读不到不该让整个外链同步不可用。
-     */
-    @PostConstruct
-    void initModeProfiles() {
-        defaultAutoStart = autoStart;
-        defaultEngineHome = engineHome;
-        String mode;
-        try {
-            mode = modeService.getMode();
-        } catch (Exception e) {
-            log.warn("读取同步引擎执行端失败，回落 production: {}", e.getMessage());
-            mode = SyncEngineModeService.PRODUCTION;
-        }
-        activeMode = SyncEngineModeService.normalize(mode);
-        applyMode(activeMode);
-    }
-
-    /**
-     * 当前执行端的状态（前端切换条与排障用）。
-     */
-    public Map<String, Object> status() {
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("mode", activeMode);
-        out.put("modeLabel", SyncEngineModeService.ONPREM.equals(activeMode) ? "本地端" : "生产端");
-        out.put("running", isHealthy());
-        out.put("apiUrl", apiUrl);
-        out.put("controlEnabled", controlEnabled);
-        out.put("controlUrl", controlEnabled ? controlUrl : "");
-        out.put("modes", List.of(
-                Map.of("value", SyncEngineModeService.PRODUCTION, "label", "生产端"),
-                Map.of("value", SyncEngineModeService.ONPREM, "label", "本地端")));
-        return out;
-    }
-
-    /**
-     * 切换执行端：**先停当前引擎，再切 profile**，不自动启动目标端。
-     *
-     * <p>为什么不顺手启动：切换请求要走「停引擎 + 停容器」，再启动远端容器并等健康，
-     * 很容易超过前端 30s 超时。让用户切换后再点一次「启动同步」，语义也更清楚：
-     * 「切换」只负责换执行端，「启动/停止」负责生命周期。</p>
-     */
-    public synchronized Map<String, Object> switchMode(String mode, Long userId) {
-        if (!SyncEngineModeService.isValid(mode)) {
-            throw BusinessException.badRequest("执行端只能是 production（生产端）或 onprem（本地端）");
-        }
-        String target = SyncEngineModeService.normalize(mode);
-        if (target.equals(activeMode)) {
-            return status();
-        }
-        if (SyncEngineModeService.ONPREM.equals(target)) {
-            if (onpremApiUrl == null || onpremApiUrl.isBlank()) {
-                throw BusinessException.badRequest("未配置本地端 API 地址（sync-engine.onprem.api-url）");
-            }
-            if (onpremControlEnabled && (onpremControlUrl == null || onpremControlUrl.isBlank())) {
-                throw BusinessException.badRequest("未配置本地端控制代理地址（sync-engine.onprem.control-url）");
-            }
-        }
-        boolean wasRunning = isHealthy();
-        // 即使引擎探活失败，只要启用了控制代理也要让当前容器停掉（可能只是卡死）。
-        // 停不住就取消切换 —— 两个引擎同时活着比"切换失败"危险得多。
-        if (wasRunning || controlEnabled) {
-            if (!shutdown()) {
-                throw BusinessException.internalError(
-                        "当前执行端停止失败，已取消切换；请重试或检查控制代理");
-            }
-        }
-        modeService.setMode(target, userId);
-        activeMode = target;
-        applyMode(target);
-        Map<String, Object> result = status();
-        result.put("success", true);
-        result.put("message", "已切换到"
-                + (SyncEngineModeService.ONPREM.equals(target) ? "本地端" : "生产端")
-                + "，请点击「启动同步」");
-        return result;
-    }
-
-    /** 把 profile 的 API/控制参数套到当前生效字段上；切换只有这里改字段。 */
-    private synchronized void applyMode(String mode) {
-        if (SyncEngineModeService.ONPREM.equals(mode)) {
-            if (onpremApiUrl != null && !onpremApiUrl.isBlank()) {
-                apiUrl = onpremApiUrl.trim();
-            }
-            controlUrl = onpremControlUrl;
-            controlEnabled = onpremControlEnabled;
-            // 远程节点：生产机没有引擎目录，绝不能走本机 spawn
-            autoStart = false;
-            engineHome = "";
-        } else {
-            if (productionApiUrl != null && !productionApiUrl.isBlank()) {
-                apiUrl = productionApiUrl.trim();
-            }
-            controlUrl = productionControlUrl;
-            controlEnabled = productionControlEnabled;
-            autoStart = defaultAutoStart;
-            engineHome = defaultEngineHome;
-        }
-        log.warn("同步引擎执行端已应用: mode={} api={} controlEnabled={} controlUrl={}",
-                mode, apiUrl, controlEnabled, controlUrl);
-    }
 
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(2))
@@ -297,31 +142,6 @@ public class SyncEngineLauncher {
         if (isHealthy()) {
             return true;
         }
-
-        // ── 方案 B：先让本地控制代理拉起容器 ──
-        // 远程节点模式下 auto-start=false、生产机没有引擎目录；本机热启动这段
-        // 不能用于远程节点，否则会在被风控的出口 IP 上又起一个引擎。
-        if (controlEnabled) {
-            if (System.currentTimeMillis() - lastAttemptAt < RETRY_COOLDOWN_MS) {
-                log.warn("远程同步节点仍不可达，且在拉起冷却期内（{}s），本次不再尝试",
-                        RETRY_COOLDOWN_MS / 1000);
-                return false;
-            }
-            if (!launching.compareAndSet(false, true)) {
-                log.info("另一请求正在拉起远程同步节点，等待就绪…");
-                return waitUntilHealthy(waitSeconds());
-            }
-            lastAttemptAt = System.currentTimeMillis();
-            try {
-                if (callControl("start")) {
-                    return waitUntilHealthy(waitSeconds());
-                }
-            } finally {
-                launching.set(false);
-            }
-            log.warn("远程同步节点启动失败，继续检查本机热启动配置（通常应为 auto-start=false）");
-        }
-
         if (!autoStart || engineHome == null || engineHome.isBlank()) {
             log.warn("同步引擎不可达，且未启用热启动（sync-engine.home 为空或 auto-start=false）");
             return false;
@@ -386,80 +206,27 @@ public class SyncEngineLauncher {
      * 引擎已不在跑时视为"已经停了"，返回 true。</p>
      */
     public boolean shutdown() {
-        boolean engineStopped = !isHealthy();
-        if (engineStopped) {
+        if (!isHealthy()) {
             log.info("同步引擎本就不在运行，无需停止");
-        } else {
-            try {
-                HttpRequest request = HttpRequest.newBuilder()
-                        .uri(URI.create(apiUrl + "/api/sync/shutdown"))
-                        // 引擎是"延迟 0.5s 再退"，给它留够响应时间
-                        .timeout(Duration.ofSeconds(10))
-                        .POST(HttpRequest.BodyPublishers.noBody())
-                        .build();
-                HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-                engineStopped = response.statusCode() == 200;
-                if (engineStopped) {
-                    log.warn("已请求同步引擎优雅停止: {}", apiUrl);
-                } else {
-                    log.warn("请求停止同步引擎返回 HTTP {}: {}", response.statusCode(), response.body());
-                }
-            } catch (Exception e) {
-                log.error("请求停止同步引擎失败: {}", e.getMessage());
-            }
-        }
-
-        // 远程节点：引擎退出后还必须让控制代理停掉容器，否则 restart 策略/守护会把
-        // 进程再拉起来。控制 stop 是幂等的（容器已停也返回成功）。
-        boolean controlStopped = false;
-        if (controlEnabled) {
-            controlStopped = callControl("stop");
-            if (!controlStopped) {
-                // 引擎进程退了，但容器可能被 restart 策略/守护拉回来。不能对调用方
-                // 谎报"已停止" —— 切换执行端时那会导致两个引擎同时活着。
-                log.warn("远程同步节点控制 stop 失败（引擎退出={}）", engineStopped);
-                return false;
-            }
-        }
-        return engineStopped || controlStopped;
-    }
-
-    /**
-     * 调本地控制代理的固定动作（start / stop）。
-     *
-     * <p>只允许这两个动作，URL 来自配置，不接受调用方传命令 —— 控制代理是本地
-     * Docker 的"小门"，不能被当成任意命令执行入口。</p>
-     */
-    private boolean callControl(String action) {
-        if (!controlEnabled) {
-            return false;
-        }
-        if (controlUrl == null || controlUrl.isBlank()) {
-            log.warn("已启用 sync-engine.control-enabled，但 sync-engine.control-url 为空");
-            return false;
+            return true;
         }
         try {
-            String base = controlUrl.endsWith("/")
-                    ? controlUrl.substring(0, controlUrl.length() - 1) : controlUrl;
-            HttpRequest.Builder builder = HttpRequest.newBuilder()
-                    .uri(URI.create(base + "/" + action))
-                    .timeout(Duration.ofSeconds(15))
-                    .POST(HttpRequest.BodyPublishers.noBody());
-            if (controlToken != null && !controlToken.isBlank()) {
-                builder.header("X-Control-Token", controlToken);
-            }
-            HttpResponse<String> response = httpClient.send(
-                    builder.build(), HttpResponse.BodyHandlers.ofString());
-            boolean ok = response.statusCode() >= 200 && response.statusCode() < 300;
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(apiUrl + "/api/sync/shutdown"))
+                    // 引擎是"延迟 0.5s 再退"，给它留够响应时间
+                    .timeout(Duration.ofSeconds(10))
+                    .POST(HttpRequest.BodyPublishers.noBody())
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            boolean ok = response.statusCode() == 200;
             if (ok) {
-                log.warn("远程同步节点控制 {} 成功: {}", action, base);
+                log.warn("已请求同步引擎优雅停止: {}", apiUrl);
             } else {
-                log.warn("远程同步节点控制 {} 返回 HTTP {}: {}",
-                        action, response.statusCode(), response.body());
+                log.warn("请求停止同步引擎返回 HTTP {}: {}", response.statusCode(), response.body());
             }
             return ok;
         } catch (Exception e) {
-            log.error("远程同步节点控制 {} 失败: {}", action, e.getMessage());
+            log.error("请求停止同步引擎失败: {}", e.getMessage());
             return false;
         }
     }

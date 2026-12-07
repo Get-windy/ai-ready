@@ -19,6 +19,7 @@ SYNC_CRED_KEY），下次启动时尽最大努力复用，把「重启 → 重�
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import os
@@ -130,6 +131,9 @@ class QLAuthManager:
         self.timeout = timeout
 
         self._client: Optional[httpx.AsyncClient] = None
+        # 建 `_client` 时所用的中转开关版本（core/relay.version()）。
+        # -1 = 还没建过客户端 / 已被 close() 复位，下一次取 client 必定重建。
+        self._proxy_version: int = -1
         self._tok: Optional[str] = None
         self._s: Optional[str] = None
         self._subdomain: Optional[str] = None
@@ -147,18 +151,54 @@ class QLAuthManager:
 
     @property
     def client(self) -> httpx.AsyncClient:
+        """
+        当前 HTTP 客户端（惰性创建；**中转开关变化时自动重建**）。
+
+        为什么要认版本号：`core.relay` 每 5s 把「本地中转同步」开关读进进程内状态，
+        开关一变，后续请求就必须换出口（开启 = 走本地 CONNECT 代理，关闭 = 直连）。
+        但**不能每取一次就重建** —— 重建会丢掉连接池和源站下发的 WAF cookie
+        （`acw_tc` 等），反而更容易触发风控。所以只在 `relay.version()` 变了才换。
+
+        旧客户端不能直接丢掉：httpx 的 `aclose()` 是协程，而本属性是同步的，
+        所以把它摘下来之后交给事件循环异步关闭；没有运行中的循环时（同步上下文/退出阶段）
+        只能放弃等待 —— 此时进程即将结束，连接由 OS 回收，不影响正确性。
+        """
+        from core import relay
+
+        ver = relay.version()
+        if self._client is not None and ver != self._proxy_version:
+            old = self._client
+            # 先摘下来再关：并发取 client 的协程不会拿到一个正在被关闭的实例
+            self._client = None
+            try:
+                asyncio.get_running_loop().create_task(old.aclose())
+            except RuntimeError:
+                # 没有运行中的事件循环：无法异步关闭，直接放弃（进程退出/同步上下文）
+                logger.debug("中转开关变化但无运行中的事件循环，旧 HTTP 客户端未显式关闭")
+            except Exception as e:  # noqa: BLE001 - 关闭旧客户端失败不能挡住新建
+                logger.debug("关闭旧 HTTP 客户端失败（忽略）: {}", e)
+
         if self._client is None:
-            self._client = httpx.AsyncClient(
-                timeout=httpx.Timeout(self.timeout),
-                follow_redirects=True,
-                headers={
+            kwargs: Dict[str, Any] = {
+                "timeout": httpx.Timeout(self.timeout),
+                "follow_redirects": True,
+                "headers": {
                     "User-Agent": (
                         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
                         "AppleWebKit/537.36 (KHTML, like Gecko) "
                         "Chrome/120.0.0.0 Safari/537.36"
                     ),
                 },
-            )
+            }
+            # 本地中转同步：开启时所有 ql361 请求走 HTTP CONNECT 代理
+            # （配置见 core/relay.py；关闭时保持服务端直连，与改造前一致）。
+            proxy = relay.proxy_url()
+            if proxy:
+                kwargs["proxy"] = proxy
+            self._client = httpx.AsyncClient(**kwargs)
+            self._proxy_version = ver
+            if proxy:
+                logger.info("ql361 HTTP 客户端已切换到本地中转代理: {}", proxy)
         return self._client
 
     async def login(self, force: bool = False) -> None:
@@ -534,7 +574,13 @@ class QLAuthManager:
             logger.warning("恢复持久化登录会话失败（忽略，将按需重新登录）: {}", e)
 
     async def close(self) -> None:
-        """关闭 HTTP 客户端"""
+        """
+        关闭 HTTP 客户端
+
+        `_proxy_version` 一并复位为 -1：下次再取 `client` 时按**当时**的中转开关重建，
+        不会复用一个「关掉开关前建的」代理客户端。其余会话（tok/s/防锁窗口）保持不变。
+        """
         if self._client:
             await self._client.aclose()
             self._client = None
+        self._proxy_version = -1

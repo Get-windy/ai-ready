@@ -37,32 +37,29 @@
               停止只停"服务"，**同步配置与同步历史全部保留** —— 下次启动接着用。
             -->
             <a-divider type="vertical" />
-            <!--
-              执行端切换：production=生产服务器引擎，onprem=本地/办公网节点。
-              切换会先停当前引擎，不自动启动目标端；本地端要求本机控制代理与隧道在线。
-            -->
-            <a-radio-group
-              :value="engineMode"
-              size="small"
-              button-style="solid"
-              :disabled="engineBusy || engineModeSwitching"
-              @change="onEngineModeChange"
-            >
-              <a-radio-button value="production">
-                生产端
-              </a-radio-button>
-              <a-radio-button value="onprem">
-                本地端
-              </a-radio-button>
-            </a-radio-group>
-            <a-tooltip title="切换执行端会先停止当前同步服务，切换后需重新点击「启动同步」。本地端需要本机控制代理与隧道在线。">
-              <span style="margin: 0 6px; color: var(--text-3); cursor: help">?</span>
-            </a-tooltip>
             <!-- 服务在线 ≠ 有任务在跑：两个状态必须分开显示，
-                 否则用户会以为"运行中"就是正在搬数据（2026-12-06 实报）。 -->
+                 否则用户会以为“运行中”就是正在搬数据（2026-12-06 实报）。 -->
             <a-tag :color="syncServiceRunning ? 'green' : 'default'">
               {{ syncServiceRunning ? '同步服务：在线' : '同步服务：已停止' }}
             </a-tag>
+            <!--
+              本地中转同步（本地 HTTP CONNECT 代理）：
+                开 = 同步引擎先连本机 127.0.0.1:7891 那个 Docker 中转出网；
+                关 = 直连（调后端 enabled=false）。
+              ⚠️ 开关是**受控**的（:checked 绑 relayEnabled），失败时不会骗人地显示为开。
+            -->
+            <a-tag :color="relayTagColor">
+              {{ relayTagText }}
+            </a-tag>
+            <span style="margin-left: 8px; color: var(--text-3)">本地中转同步</span>
+            <a-switch
+              :checked="relayEnabled"
+              :loading="relayBusy"
+              size="small"
+              checked-children="开"
+              un-checked-children="关"
+              @change="onRelayToggle"
+            />
             <a-tag v-if="engineHasActiveJob" color="processing">
               正在同步（{{ engineActiveConfigs.length }} 个平台）
             </a-tag>
@@ -1767,7 +1764,7 @@ async function loadConfigs() {
     configs.value = Array.isArray(res) ? res : []
     // ⚠️ 必须把当前选中的详情对象也换成**新列表里的同一行**。
     // 只更新 configs 而不更新 selectedConfig 时，清除凭据/保存配置后详情仍展示旧对象
-    // （2026-12-06 实报：清除账号密码后重新点编辑，仍看到旧账号和"已配置"）。
+    // （2026-12-06 实报：清除账号密码后重新点编辑，仍看到旧账号和“已配置”）。
     if (configs.value.length > 0) {
       const currentId = selectedConfig.value?.id
       const fresh = currentId == null
@@ -1967,7 +1964,7 @@ function editConfig(cfg: any) {
   // 掩码是真实字符，点眼睛会被当成密码显示成 `********`。
   // 输入框保持空，用「已配置 / 未配置」标签表达状态；保存时留空即沿用原密码。
   configForm.sourcePassword = ''
-  // 口令解不开时不能当成"已配置"：否则留空保存会继续沿用坏密文，
+  // 口令解不开时不能当成“已配置”：否则留空保存会继续沿用坏密文，
   // 必须让表单要求用户重新输入一次密码。
   editingHasPassword.value = cfg.hasPassword === true && cfg.credentialValid !== false
   passwordTouched.value = false     // 见 passwordTouched 的注释：判"改没改密码"用事件不用值
@@ -2172,16 +2169,117 @@ function hasCredentials(cfg: any): boolean {
     && cfg?.credentialValid !== false
 }
 
+// ═══ 本地中转同步（本地 HTTP CONNECT 代理）═══
+
+/**
+ * 本地中转的开关与可达性。
+ *
+ * <p>「中转」指的是引擎出网前先过本机那个 HTTP CONNECT 代理（Docker 起的）。
+ * 页头工具条上的开关只表达「后端配置是否启用」，而代理进程本身有没有起来，
+ * 前端另用 `127.0.0.1:7891/health` 探一次 —— 后端配了中转但代理没起，
+ * 同步会全部超时，比不让开更糟。</p>
+ *
+ * <p>`relayReachable` 取的是**后端探测结果**（`GET /relay` 的 reachable），
+ * 与浏览器那次探测不是同一视角（引擎可能跑在容器里），两个都要看。</p>
+ */
+const relayEnabled = ref(false)
+const relayReachable = ref(false)
+/** 开关请求 / 健康探测进行中（防连点，也让开关显示 loading） */
+const relayBusy = ref(false)
+
+/** 本地中转代理的健康检查地址（固定本机 127.0.0.1:7891） */
+const RELAY_HEALTH_URL = 'http://127.0.0.1:7891/health'
+/** 健康探测超时（毫秒）：代理在本机，2 秒没响应就是没起来 */
+const RELAY_PROBE_TIMEOUT = 2000
+
+/** 页头小标签：已启用且可达 / 已启用但不可达 / 未启用 */
+const relayTagText = computed(() => {
+  if (!relayEnabled.value) return '中转：未启用'
+  return relayReachable.value ? '中转：在线' : '中转：离线'
+})
+const relayTagColor = computed(() => {
+  if (!relayEnabled.value) return 'default'
+  return relayReachable.value ? 'green' : 'red'
+})
+
+/**
+ * 读本地中转状态。
+ *
+ * <p>**失败静默**：这个接口在老后端上还不存在，报错弹窗只会让用户以为页面坏了；
+ * 开关保持"未启用"即可，不影响其它功能。</p>
+ */
+async function loadRelayStatus() {
+  try {
+    const res = await syncOpsApi.getRelay()
+    relayEnabled.value = res?.enabled === true
+    relayReachable.value = res?.reachable === true
+  } catch {
+    // 静默：见函数注释
+  }
+}
+
+/**
+ * 探一次本地代理是否在跑（HTTP CONNECT 代理，Docker 起的那个）。
+ *
+ * <p>用 AbortController 卡 2 秒：代理没起时浏览器可能长时间挂在连接上，
+ * 不设上限会让开关一直转圈。</p>
+ * @returns 非 2xx 或任何异常都算不可达
+ */
+async function probeLocalRelay(): Promise<boolean> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), RELAY_PROBE_TIMEOUT)
+  try {
+    const res = await fetch(RELAY_HEALTH_URL, { cache: 'no-store', signal: controller.signal })
+    return res.ok
+  } catch {
+    return false
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
+ * 「本地中转同步」开关。
+ *
+ * <p>开启是**两步**，顺序不能反：先确认真有代理在跑，再告诉后端启用。
+ * 反过来的话，后端已经切到中转而代理没起，之后的同步会全部超时，
+ * 用户看到的是"同步失败"而不是"你的中转没开"。</p>
+ *
+ * <p>开关是**受控**的（`<a-switch :checked>`），整个过程不改 `relayEnabled`，
+ * 所以失败时会自动停在原位置，不会出现"看着是开、其实没生效"。</p>
+ */
+async function onRelayToggle(checked: boolean) {
+  if (relayBusy.value) return
+  relayBusy.value = true
+  try {
+    if (checked) {
+      const alive = await probeLocalRelay()
+      if (!alive) {
+        message.error('未检测到本地 HTTP CONNECT 代理，请先启动本地中转服务（Docker）')
+        return
+      }
+    }
+    const res = await syncOpsApi.setRelay(!!checked)
+    if (checked && res?.reachable === false) {
+      message.error('本地中转代理不可达，已保持关闭；请确认中转服务与 proxyUrl 配置')
+      return
+    }
+    relayEnabled.value = res?.enabled === true
+    relayReachable.value = res?.reachable === true
+    message.success(relayEnabled.value ? '已启用本地中转同步' : '已关闭本地中转，恢复直连')
+  } catch (e: any) {
+    message.error(e?.message || (checked ? '启用本地中转失败' : '关闭本地中转失败'))
+  } finally {
+    relayBusy.value = false
+  }
+}
+
 // ═══ 外链同步的**服务级**启停（不是某条配置的）═══
 
 /** 外链同步服务是否在跑（引擎在 = 在跑） */
 const syncServiceRunning = ref(false)
 /** 启停请求进行中（按钮 loading，避免连点） */
 const engineBusy = ref(false)
-/** 当前执行端：production=生产端，onprem=本地端 */
-const engineMode = ref<'production' | 'onprem'>('production')
-/** 执行端切换请求进行中 */
-const engineModeSwitching = ref(false)
 /**
  * 当前正在跑的同步配置。
  *
@@ -2281,50 +2379,10 @@ async function watchSyncJob(jobId: string, label: string) {
   syncJobTimer = setInterval(poll, 2000)
 }
 
-/** 查当前执行端。老后端没有该接口时保持默认，不影响启停。 */
-async function loadEngineMode() {
-  try {
-    const res: any = await syncOpsApi.getEngineMode()
-    engineMode.value = res?.mode === 'onprem' ? 'onprem' : 'production'
-  } catch {
-    // 静默：执行端读取失败不该把「同步服务已停止」误报成错误
-  }
-}
-
-/**
- * 切换执行端。先停当前引擎，再切 profile；不自动启动目标端。
- * 用 :value 受控，取消时页面保持原值。
- */
-function onEngineModeChange(e: any) {
-  const target = (e?.target?.value || '') as 'production' | 'onprem'
-  if (!target || target === engineMode.value) return
-  const label = target === 'onprem' ? '本地端' : '生产端'
-  Modal.confirm({
-    title: `切换到${label}同步？`,
-    content: '切换会先停止当前同步服务；切换后需要重新点击「启动同步」。'
-      + (target === 'onprem' ? '本地端需要本机控制代理与隧道在线。' : ''),
-    okText: '切换',
-    cancelText: '取消',
-    onOk: async () => {
-      engineModeSwitching.value = true
-      try {
-        const res: any = await syncOpsApi.setEngineMode(target)
-        engineMode.value = res?.mode === 'onprem' ? 'onprem' : 'production'
-        syncServiceRunning.value = res?.running === true
-        message.success(res?.message || `已切换到${label}`)
-        await loadEngineStatus()
-      } catch (err: any) {
-        message.error(err?.message || '切换执行端失败')
-      } finally {
-        engineModeSwitching.value = false
-      }
-    },
-  })
-}
-
 /** 查引擎状态。**不弹错** —— 引擎没起是正常状态（"已停止"），不该报错吓人 */
 async function loadEngineStatus() {
-  void loadEngineMode()
+  // 顺带刷新本地中转状态（同一屏的工具条，一起回读）
+  void loadRelayStatus()
   try {
     const res: any = await request.get('/v1/sync-config/engine/status')
     syncServiceRunning.value = res?.running === true
@@ -2761,7 +2819,7 @@ function onPickPlatform(s: any) {
 /**
  * 空闲态的「停止同步」入口：先实时确认一次引擎是否真的有作业。
  *
- * 按钮的 v-if 用的是 5 秒轮询结果，可能刚好在"轮询说空闲、实际刚起作业"
+ * 按钮的 v-if 用的是 5 秒轮询结果，可能刚好在“轮询说空闲、实际刚起作业”
  * 的窗口里；直接停会绕过确认。这里再查一次 active，有作业就补弹确认框。
  */
 async function requestStop() {
