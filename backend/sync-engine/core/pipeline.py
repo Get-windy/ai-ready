@@ -722,8 +722,10 @@ class SyncPipeline:
                         sync_id,
                         pages_fetched=resume_page + result.page_count,
                         source_total=total_reported,
-                        # 同理写**绝对条数**（断点前的 + 本次的），否则续传时这一列也偏小
-                        records_synced=already_synced + result.success_count,
+                        # result.success_count 在续传开始时已经预置为 already_synced，
+                        # 这里**不能再加一次** already_synced，否则续传进度会翻倍
+                        # （实测 601：已落库 102,636 / 源报 118,874，界面却显示 171,728）。
+                        records_synced=result.success_count,
                     )
 
                 if errors:
