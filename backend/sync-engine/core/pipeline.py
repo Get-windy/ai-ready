@@ -31,7 +31,8 @@ from loguru import logger
 
 from .circuit import CircuitOpenError
 from .dead_letter import record_failure
-from .quota import DailyBudgetExceeded
+from . import pacing
+from .quota import DailyBudgetExceeded, HourlyBudgetExceeded
 from .risk_guard import RiskControlError
 from .source import SourceAdapter
 from .target import TargetAdapter
@@ -61,7 +62,9 @@ def _non_retryable_types():
 
     · `CircuitOpenError`   —— 熔断打开：快速失败是它的全部意义；
     · `RiskControlError`   —— 风控停机：continue 请求就是在给源站风控累积证据；
-    · `DailyBudgetExceeded`—— 当日预算耗尽：重试变不出额度。
+    · `DailyBudgetExceeded`—— 当日预算耗尽：重试变不出额度；
+    · `HourlyBudgetExceeded`—— 每小时预算耗尽：重试同样变不出额度，
+      只是把已满的小时窗口继续往前推，等下一个整点才是正解。
 
     导入失败时返回空元组：判定退化成"按原逻辑走"（宁可多一次重试，
     也不能因为一次 import 出错把整轮同步挡死）。
@@ -73,10 +76,11 @@ def _non_retryable_types():
     except Exception:                                   # noqa: BLE001 - 失败安全
         RiskControlError = ()                           # type: ignore[assignment]
     try:
-        from .quota import DailyBudgetExceeded
+        from .quota import DailyBudgetExceeded, HourlyBudgetExceeded
     except Exception:                                   # noqa: BLE001 - 失败安全
         DailyBudgetExceeded = ()                        # type: ignore[assignment]
-    return (CircuitOpenError, RiskControlError, DailyBudgetExceeded)
+        HourlyBudgetExceeded = ()                       # type: ignore[assignment]
+    return (CircuitOpenError, RiskControlError, DailyBudgetExceeded, HourlyBudgetExceeded)
 
 
 def _is_retryable(exc: BaseException) -> bool:
@@ -87,6 +91,8 @@ def _is_retryable(exc: BaseException) -> bool:
     · 风控停机（`RiskControlError`）⇒ **不重试**，且必须原样上抛让人看到"需人工复位"；
       若在这里当成普通失败退避重试，等于风控已停、我们还在按间隔敲门；
     · 每日预算耗尽（`DailyBudgetExceeded`）⇒ **不重试**，今天的额度不会因为重试变多；
+    · 每小时预算耗尽（`HourlyBudgetExceeded`）⇒ **不重试**，本小时的额度同理，
+      等下一个整点窗口才是正解；
     · 429/503、其它 5xx、超时、连接错误 ⇒ 重试；
     · 业务 4xx（400/403/404/422…）、认证错误、解析错误 ⇒ 不重试。
     """
@@ -94,7 +100,7 @@ def _is_retryable(exc: BaseException) -> bool:
 
     if isinstance(exc, CircuitOpenError):
         return False
-    # 风控 / 日预算：惰性导入后按类型判断（导入失败时该分支自然失效）
+    # 风控 / 日预算 / 小时预算：惰性导入后按类型判断（导入失败时该分支自然失效）
     for cls in _non_retryable_types():
         if isinstance(cls, tuple):                      # 导入失败占位
             continue
@@ -111,7 +117,7 @@ def _is_retryable(exc: BaseException) -> bool:
 
 
 def _error_kind(exc: BaseException) -> str:
-    """错误分类标签，只用于日志（熔断/风控/日预算/429/5xx/超时/业务/其它）"""
+    """错误分类标签，只用于日志（熔断/风控/日预算/小时预算/429/5xx/超时/业务/其它）"""
     from .circuit import CircuitOpenError
 
     if isinstance(exc, CircuitOpenError):
@@ -120,9 +126,13 @@ def _error_kind(exc: BaseException) -> str:
         if isinstance(cls, tuple):
             continue
         if isinstance(exc, cls):
-            # 两类语义异常的标签分开写：排障时一眼就知道"该等人复位"还是"等明天"
+            # 三类语义异常的标签分开写：排障时一眼就知道"该等人复位"、"等明天"
+            # 还是"等下一个整点"
             if cls.__name__ == "RiskControlError":
                 return f"风控停机（不可重试，需人工复位：{getattr(exc, 'reason', '') or '-'}）"
+            if cls.__name__ == "HourlyBudgetExceeded":
+                return ("每小时预算耗尽（不可重试，等下一个整点窗口"
+                        "或调大 SYNC_HOURLY_BUDGET）")
             return "每日预算耗尽（不可重试，等次日额度或调大 SYNC_DAILY_BUDGET）"
     if isinstance(exc, httpx.HTTPStatusError):
         status = int(exc.response.status_code)
@@ -361,7 +371,10 @@ class SyncPipeline:
                 )
                 break
 
-            await asyncio.sleep(self.page_delay)
+            # 翻页间隔也过一遍流量整形（`core/pacing.page_delay`）：档位是 fast 时可能
+            # 完全不等，conservative 时会在基准值上再加一段退让。基准值仍取 self.page_delay，
+            # 所以 pacing 不可用时行为与改造前一致。
+            await asyncio.sleep(pacing.page_delay(self.page_delay))
 
         # ── 引用完整性补全阶段（管线末步，additive）──
         # 必须排在**所有单据类型之后**：`source_order` 指向的源单要先落库，
@@ -795,7 +808,8 @@ class SyncPipeline:
 
                 if has_more:
                     page += 1
-                    await asyncio.sleep(self.page_delay)
+                    # 页与页之间同样过一遍流量整形（见 _run_sync 里同名字段）
+                    await asyncio.sleep(pacing.page_delay(self.page_delay))
 
             # 源系统报告的总数优先（分页累加会把同一单据的明细行重复计数）
             if self.verify_limit > 0:
@@ -1018,7 +1032,12 @@ class SyncPipeline:
         # 原先是一条一条 `await`，每单约 0.66 秒纯等网络。905 会计凭证有 20.9 万条，
         # 实测 4.65 小时才跑 2.5 万条（11.9%）⇒ 全量要 39 小时，用户会以为"卡死了"。
         # 这里用信号量限并发（默认 8，可用环境变量调），既快又不会把源站打满。
-        concurrency = int(os.environ.get("DETAIL_CONCURRENCY", "8"))
+        #
+        # 并发数再经 `pacing.detail_concurrency` 过一遍：流量整形档位为 conservative 时
+        # 会把它压低（连续被 429 时更低），fast 时最多放回原值。`max(1, ...)` 保证
+        # 环境变量填 0 / 负数时不会退化成"永不执行"。
+        base_concurrency = int(os.environ.get("DETAIL_CONCURRENCY", "8"))
+        concurrency = pacing.detail_concurrency(max(1, base_concurrency))
         sem = asyncio.Semaphore(max(1, concurrency))
         done = {"n": 0}
 
@@ -1094,9 +1113,9 @@ class SyncPipeline:
                     page, bill_type,
                 )
                 raise
-            except (RiskControlError, DailyBudgetExceeded) as e:
-                # 风控停机 / 每日预算耗尽：**语义上不是"这次请求失败了"**，而是
-                # "现在不该再发请求了"。必须在这里单独拦下并原样上抛：
+            except (RiskControlError, DailyBudgetExceeded, HourlyBudgetExceeded) as e:
+                # 风控停机 / 每日预算耗尽 / 每小时预算耗尽：**语义上不是"这次请求失败了"**，
+                # 而是"现在不该再发请求了"。必须在这里单独拦下并原样上抛：
                 #   · 落到下面的 `except Exception` 虽然也会因为 `_is_retryable=False` 抛出，
                 #     但会先打一条"不可重试，直接放弃"的 ERROR，掩盖"需人工复位"这个关键信号；
                 #   · 更重要的是**不能有任何重试/退避动作** —— 风控期间每多打一次，

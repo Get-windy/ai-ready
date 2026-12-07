@@ -2318,14 +2318,23 @@ async def get_limits(request: web.Request) -> web.Response:
       <li>`guardTripped` —— 风控是否停机（停机时所有外发请求都会被拒绝）。</li>
     </ul>
     """
+    import os
+
     from adapters.sources.ql361.client import get_global_rate, live_limiter_count
-    from core import quota
+    from core import pacing, quota
 
     return web.json_response({
         "success": True,
         "rps": get_global_rate(),
         "liveLimiters": live_limiter_count(),
         "dailyBudget": settings.SYNC_DAILY_BUDGET,
+        "hourlyBudget": settings.SYNC_HOURLY_BUDGET,
+        "trafficProfile": pacing.profile(),
+        "pacingEnabled": pacing.enabled(),
+        "detailConcurrency": pacing.detail_concurrency(
+            max(1, int(os.environ.get("DETAIL_CONCURRENCY", "8")))
+        ),
+        "pacing": pacing.snapshot(),
         "cronJitterSeconds": settings.SYNC_CRON_JITTER_SECONDS,
         "sessionPersist": settings.SYNC_SESSION_PERSIST,
         "guardTripped": risk_guard.is_tripped(),

@@ -285,6 +285,19 @@ class Settings(BaseSettings):
     SYNC_RISK_GUARD_COOLDOWN_SECONDS: int = 0
     # 未停机时，向 DB 同步"别的副本是否已停机"的最小间隔（秒）
     SYNC_GUARD_POLL_SECONDS: float = 5.0
+    # 流量整形档位（见 core/pacing.py）：conservative / balanced / fast。
+    # · conservative（**默认**）：最保守 —— 翻页间隔与请求间隔都额外退让，详情并发压低；
+    # · balanced：只在被 429 之后才明显退让，平时接近改造前的节奏；
+    # · fast：几乎不退让（只在连续被限流时临时让路）。
+    # 默认 conservative 的理由与上面几条一致：慢只是同步久一点，快会招风控。
+    SYNC_TRAFFIC_PROFILE: str = "conservative"
+    # 流量整形总开关（默认开）：True=按档位主动喘口气；False=完全退回改造前的节奏。
+    # 属于应急开关 —— 怀疑 pacing 拖慢同步时先关它，而不是去改档位。
+    SYNC_PACING_ENABLED: bool = True
+    # 每小时请求上限，按**源站账号**计（跨副本共享，见 core/quota.consume_hourly）。
+    # **0 = 不启用**（默认）：粒度比日预算细，用于把日额度摊到全天 —— 日预算
+    # 上午就打满时，靠它把剩下的请求量摊到每个小时；超了只停到下一个整点（不重试）。
+    SYNC_HOURLY_BUDGET: int = 0
 
 
     @property

@@ -157,6 +157,46 @@ class DailyBudgetTest(LocalQuotaTestBase):
         self.assertEqual(snapshot["dailyUsed"], 2)
 
 
+class HourlyBudgetTest(LocalQuotaTestBase):
+    """每小时预算：limit 内正常、超出抛 HourlyBudgetExceeded、limit<=0 不启用"""
+
+    async def test_third_call_exceeds_limit_two(self) -> None:
+        key = quota.account_bucket_key("ql361", "h16", "u16")
+        self.assertEqual(await quota.consume_hourly(key, limit=2), 1)
+        self.assertEqual(await quota.consume_hourly(key, limit=2), 2)
+
+        with self.assertRaises(quota.HourlyBudgetExceeded) as ctx:
+            await quota.consume_hourly(key, limit=2)
+        # 属性必须齐全：调用方拿它决定"推迟到下一个整点"
+        self.assertEqual(ctx.exception.key, key)
+        self.assertEqual(ctx.exception.limit, 2)
+        self.assertEqual(ctx.exception.used, 3)
+
+    async def test_limit_not_enabled_returns_zero_without_counting(self) -> None:
+        """limit<=0 = 不启用：直接返回 0，反复调用既不计数也不抛"""
+        key = quota.account_bucket_key("ql361", "h17", "u17")
+        for _ in range(5):
+            self.assertEqual(await quota.consume_hourly(key, limit=0), 0)
+        self.assertEqual(await quota.consume_hourly(key, limit=-3), 0)
+        # 本地状态里不该留下任何计数痕迹（尤其别落成 limit+1）
+        self.assertNotIn(key, quota._LOCAL_HOURLY)
+
+    async def test_reset_local_state_restarts_counting(self) -> None:
+        """reset 清空后同一个 key 从 1 重新计（否则跨用例/跨小时会互相污染）"""
+        key = quota.account_bucket_key("ql361", "h18", "u18")
+        self.assertEqual(await quota.consume_hourly(key, limit=1), 1)
+        with self.assertRaises(quota.HourlyBudgetExceeded):
+            await quota.consume_hourly(key, limit=1)
+
+        quota.reset_local_state()
+
+        self.assertEqual(await quota.consume_hourly(key, limit=1), 1)
+        with self.assertRaises(quota.HourlyBudgetExceeded):
+            await quota.consume_hourly(key, limit=1)
+
+
+
+
 class AimdTest(LocalQuotaTestBase):
     """AIMD：降速有下限、回升不超 ceiling、冷窗期内不回升"""
 

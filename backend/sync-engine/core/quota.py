@@ -21,6 +21,8 @@
   · **令牌桶**（`acquire`）：控制"每秒最多几个请求"。单条 SQL 原子扣减，跨副本正确。
   · **每日预算**（`consume_daily`）：控制"一天最多多少个请求"。按数据库 `CURRENT_DATE`
     计数，多机时钟差不影响"算哪一天"。
+  · **每小时预算**（`consume_hourly`）：控制"一小时最多多少个请求"。外链同步按小时限损用 ——
+    日预算粒度太粗（上午就打满、剩下的时间全停）时，按小时切一刀能把额度摊到全天。
   · **AIMD**（`on_rate_limited` / `on_success` / `effective_rate`）：被 429 就乘性下降、
     持续成功就加性回升 —— 用户口径是"适应人家的节奏"，而不是我们定一个速率死扛到底。
 
@@ -63,10 +65,11 @@ _AIMD_WRITE_INTERVAL = 15.0
 
 # ── 建表语句（幂等；每次启动都会跑一遍）──
 #
-# 三张表都是**引擎内部状态表**，不存任何业务数据：
-#   · sync_engine_quota       —— 跨副本令牌桶（tokens / capacity / rate / last_refill）
-#   · sync_engine_quota_daily —— 每日预算计数，主键含 `day`（按日分区语义，删历史只按 day 删）
-#   · sync_engine_rate_state  —— AIMD 状态（rate / ceiling / min_rate / last_429_at）
+# 四张表都是**引擎内部状态表**，不存任何业务数据：
+#   · sync_engine_quota        —— 跨副本令牌桶（tokens / capacity / rate / last_refill）
+#   · sync_engine_quota_daily  —— 每日预算计数，主键含 `day`（按日分区语义，删历史只按 day 删）
+#   · sync_engine_quota_hourly —— 每小时预算计数，主键含 `hour_start`（同理由按 hour_start 删）
+#   · sync_engine_rate_state   —— AIMD 状态（rate / ceiling / min_rate / last_429_at）
 #
 # `last_refill` / `updated_at` 带 now() 默认值：手工插行也立刻可用，
 # 不会因为 NULL 让补充公式算出异常令牌数。
@@ -99,6 +102,17 @@ _SCHEMA_STATEMENTS: Tuple[str, ...] = (
         updated_at  timestamptz NOT NULL DEFAULT now()
     )
     """,
+    # 每小时预算：`hour_start` 存的是**按小时截断后的整点**（写入侧用 date_trunc('hour', now())），
+    # 所以同一小时内的并发 upsert 一定落到同一主键上，冲突即累加 —— 不需要额外锁。
+    # 主键 (bucket_key, hour_start) 同时是查询索引：清理历史只按 hour_start 删。
+    """
+    CREATE TABLE IF NOT EXISTS sync_engine_quota_hourly (
+        bucket_key text NOT NULL,
+        hour_start timestamptz NOT NULL,
+        used       bigint NOT NULL DEFAULT 0,
+        PRIMARY KEY (bucket_key, hour_start)
+    )
+    """,
 )
 
 
@@ -124,6 +138,22 @@ class DailyBudgetExceeded(Exception):
         self.limit = int(limit)
         self.used = int(used)
         super().__init__(f"每日预算已用完 [{self.key}]：limit={self.limit} used={self.used}")
+
+
+class HourlyBudgetExceeded(Exception):
+    """
+    每小时预算已用完（供外链同步按小时限损）。
+
+    属性与 `DailyBudgetExceeded` 一致（`key` / `limit` / `used`），消息格式也一致，
+    调用方可以只换异常类型、不改日志与告警的消费方式。`used = limit + 1` 同样表示
+    "这条请求就是超出的那一个"，正确动作是推迟到下一个整点小时窗口。
+    """
+
+    def __init__(self, key: str, limit: int, used: int):
+        self.key = str(key)
+        self.limit = int(limit)
+        self.used = int(used)
+        super().__init__(f"每小时预算已用完 [{self.key}]：limit={self.limit} used={self.used}")
 
 
 # ==================== 环境变量（调用时读，不在 import 时固化）====================
@@ -222,6 +252,8 @@ _LOCAL_BUCKETS: Dict[str, Dict[str, float]] = {}
 _LOCAL_AIMD: Dict[str, Dict[str, Any]] = {}
 #: bucket_key -> {"day": date, "used": int}
 _LOCAL_DAILY: Dict[str, Dict[str, Any]] = {}
+#: bucket_key -> {"hour": "YYYY-MM-DD HH", "used": int}（每小时预算的本地降级计数）
+_LOCAL_HOURLY: Dict[str, Dict[str, Any]] = {}
 #: bucket_key -> 最近一次 AIMD 写库时间（monotonic 秒）
 _LAST_AIMD_WRITE: Dict[str, float] = {}
 #: bucket_key -> 最近一次 DB 告警时间（monotonic 秒）
@@ -237,6 +269,7 @@ def reset_local_state() -> None:
     _LOCAL_BUCKETS.clear()
     _LOCAL_AIMD.clear()
     _LOCAL_DAILY.clear()
+    _LOCAL_HOURLY.clear()
     _LAST_AIMD_WRITE.clear()
     _LAST_DB_WARN.clear()
 
@@ -313,7 +346,9 @@ async def init_schema() -> None:
             for stmt in _SCHEMA_STATEMENTS:
                 await session.execute(text(stmt))
             await session.commit()
-        logger.info("配额：配额状态表已就绪（sync_engine_quota / _quota_daily / _rate_state）")
+        logger.info(
+            "配额：配额状态表已就绪（sync_engine_quota / _quota_daily / _quota_hourly / _rate_state）"
+        )
     except Exception as e:  # noqa: BLE001 - 失败安全：建表失败即降级本地
         logger.warning("配额：建表失败，配额将降级为进程内本地状态（不影响同步）: {}", e)
 
@@ -611,6 +646,93 @@ async def consume_daily(bucket_key: str, *, limit: int) -> int:
     if used > lim:
         logger.warning("配额[{}] 触发每日预算上限：limit={} used={}", key, lim, used)
         raise DailyBudgetExceeded(key, lim, used)
+    return used
+
+
+# ==================== 每小时预算 ====================
+#
+# 每日预算管的是"一天总量"，粒度太粗：外链同步一上午就打满日额度后，剩下半天全停。
+# 每小时预算是给外链同步按小时"限损"用的第二道闸门 —— 把额度摊到每个小时窗口里。
+#
+# 窗口由**数据库**算（`date_trunc('hour', now())`），与每日预算用 CURRENT_DATE 同理：
+# 多副本/多机时钟不一致时由库统一裁定"现在是哪个小时"，否则跨副本会各记各的窗口，
+# 等于把上限乘以副本数。写入值是截断后的整点，所以并发 upsert 一定撞主键、累加无锁安全。
+_CONSUME_HOURLY_SQL = """
+INSERT INTO sync_engine_quota_hourly (bucket_key, hour_start, used)
+VALUES (:key, date_trunc('hour', now()), 1)
+ON CONFLICT (bucket_key, hour_start)
+DO UPDATE SET used = LEAST(sync_engine_quota_hourly.used + 1, :limit + 1)
+RETURNING used
+"""
+
+
+def _local_hour_label() -> str:
+    """本地降级用的小时窗口标签（`YYYY-MM-DD HH`），与库侧 date_trunc('hour') 同粒度"""
+    return time.strftime("%Y-%m-%d %H")
+
+
+def _local_consume_hourly(key: str, limit: int) -> int:
+    """进程内按小时计数（降级用）。跨到新的一小时就自动从 0 重新计"""
+    hour = _local_hour_label()
+    entry = _LOCAL_HOURLY.get(key)
+    if entry is None or entry.get("hour") != hour:
+        entry = {"hour": hour, "used": 0}
+        _LOCAL_HOURLY[key] = entry
+    # 与库侧同一条公式：超出部分停在 limit+1，不再无限增长
+    used = min(int(entry["used"]) + 1, limit + 1)
+    entry["used"] = used
+    return used
+
+
+async def consume_hourly(bucket_key: str, *, limit: int) -> int:
+    """
+    消耗一次本小时额度，返回**消耗后**的已用次数。
+
+    Args:
+        bucket_key: 配额桶键
+        limit: 每小时上限；`<= 0` 表示**不启用**，直接返回 0 且不写库
+            （不启用时不该在配额表里留一堆无意义的行，更不该为每个请求加一次写）。
+
+    Returns:
+        本小时已用次数（含本次）。DB 不可用时返回进程内计数，语义一致。
+
+    Raises:
+        HourlyBudgetExceeded: 本次已超出 limit（`used > limit`）。
+            与每日预算一样**先计数再判定**：超出的那次也计入 used（停在 limit+1），
+            这样"到底超了多少次"可观测。调用方的正确动作是推迟到下一个整点窗口。
+    """
+    key = str(bucket_key or "").strip() or "?"
+    lim = int(limit) if isinstance(limit, (int, float)) else 0
+    if lim <= 0:
+        return 0
+
+    used: Optional[int] = None
+    if _db_enabled():
+        try:
+            from sqlalchemy import text
+
+            from core.db import get_session_factory
+
+            factory = get_session_factory()
+            async with factory() as session:
+                result = await session.execute(
+                    text(_CONSUME_HOURLY_SQL), {"key": key, "limit": lim}
+                )
+                row = result.fetchone()
+                await session.commit()
+            if row is None:
+                raise RuntimeError("每小时预算语句未返回计数")
+            used = int(row[0])
+        except Exception as e:  # noqa: BLE001 - 失败安全：DB 故障降级本地计数
+            _warn_db(key, "每小时预算计数", e)
+            used = None
+
+    if used is None:
+        used = _local_consume_hourly(key, lim)
+
+    if used > lim:
+        logger.warning("配额[{}] 触发每小时预算上限：limit={} used={}", key, lim, used)
+        raise HourlyBudgetExceeded(key, lim, used)
     return used
 
 

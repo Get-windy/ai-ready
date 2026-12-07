@@ -23,7 +23,7 @@ import httpx
 from loguru import logger
 
 from config import settings
-from core import quota, risk_guard
+from core import pacing, quota, risk_guard
 from core.circuit import CircuitOpenError, get_breaker, host_of
 from core.engine_metrics import increment
 from core.readonly import assert_readonly_method
@@ -149,11 +149,20 @@ def is_retryable_error(exc: BaseException) -> bool:
       累积证据，重试等于帮着锁自己的账号；正确动作是让整轮同步失败、等人复位；
     · 每日预算耗尽（`DailyBudgetExceeded`）**绝不重试** —— 重试不会凭空多出额度，
       只会把今天的计数继续往前推（`used` 停在 limit+1，但同步会白转一圈）；
+    · 每小时预算耗尽（`HourlyBudgetExceeded`）**同样绝不重试** —— 小时窗口不会因为
+      重试而提前刷新，重试只是在同一个已满的窗口里继续推计数，正确动作是等下一个整点；
     · 429 / 503 ⇒ 可重试（并且优先按 Retry-After 等）；
     · 其它 5xx、超时、连接类错误 ⇒ 可重试；
     · 业务 4xx（400/403/404/422…）与认证错误 ⇒ **不重试**，重试只会重复同一个错误。
     """
-    if isinstance(exc, (CircuitOpenError, risk_guard.RiskControlError, quota.DailyBudgetExceeded)):
+    # 三种情况一一列出（而不是用名字拼 getattr）：任一类型还没落盘时 import 期就报错，
+    # 比运行期静默漏判要好排查。
+    if isinstance(exc, (
+        CircuitOpenError,
+        risk_guard.RiskControlError,
+        quota.DailyBudgetExceeded,
+        quota.HourlyBudgetExceeded,
+    )):
         return False
     if isinstance(exc, httpx.HTTPStatusError):
         status = int(exc.response.status_code)
@@ -513,6 +522,8 @@ class QLAPIClient:
             CircuitOpenError: 熔断打开（见 core/circuit.py）—— **不经重试**，直接上抛
             RiskControlError: 风控停机中（见 core/risk_guard.py）—— **不经重试**，需人工复位
             DailyBudgetExceeded: 当日请求预算耗尽（见 core/quota.py）—— **不经重试**
+            HourlyBudgetExceeded: 每小时请求预算耗尽（见 core/quota.py）—— **不经重试**，
+                等下一个整点窗口即可继续
             ReadOnlyViolation: 试图调用写接口（单向只读护栏，见 core/readonly.py）
             httpx.HTTPError: HTTP 请求错误
         """
@@ -576,7 +587,7 @@ class QLAPIClient:
             if risk_guard.enabled():
                 await risk_guard.ensure_clear("global")
 
-            # ── 会话（必要时登录）+ 三道闸：账号桶键 → 每日预算 → 限速 ──
+            # ── 会话（必要时登录）+ 四道闸：账号桶键 → 每日预算 → 节奏 → 小时预算 → 限速 ──
             # 必须在 `ensure_logged_in` 之后：bucket_key 里的 host 与 username 都来自登录结果，
             # 登录前 `auth.api_base` 会直接抛 QLAuthError。
             await self.auth.ensure_logged_in()
@@ -594,6 +605,21 @@ class QLAPIClient:
             except quota.QuotaUnavailable:
                 # 只有"配额层自己不可用"才放过；DailyBudgetExceeded **必须上抛**
                 pass
+            # ── 流量整形（`core/pacing.py`）：按 SYNC_TRAFFIC_PROFILE 档位主动"喘口气" ──
+            # 放在日预算之后、令牌桶之前：令牌桶管的是"平均速率"，它管的是"别贴着对方打"
+            # 的间歇节奏（微突发、连续翻页、详情并发）。内部按档位/开关自行决定是否真的等。
+            await pacing.before_request()
+            # ── 小时预算（`core/quota.consume_hourly`）：把日额度摊到每小时 ──
+            try:
+                await quota.consume_hourly(
+                    bucket_key,
+                    limit=int(getattr(settings, "SYNC_HOURLY_BUDGET", 0) or 0),
+                )
+            except quota.QuotaUnavailable:
+                # 配额层自己不可用时隐身（与日预算同一口径）
+                pass
+            # HourlyBudgetExceeded **不在这里吞掉**：它是"本小时不该再发请求了"的语义，
+            # 由上面的 `except (..., quota.HourlyBudgetExceeded)` 原样上抛（不重试）。
             await self.rate_limiter.acquire()
 
             increment("sync_engine_requests_total")
@@ -666,16 +692,21 @@ class QLAPIClient:
                 logger.debug("API 响应: {} type={}", method, result.get("type"))
                 # AIMD 加性回升（内部 10s 节流，失败安全）：持续成功说明对方吃得下
                 await self.rate_limiter.note_success(get_global_rate())
+                # 流量整形：告诉 pacing "这次成功了"。连续成功可以缩短退让间隔，
+                # 连续 429 则会加长 —— 与 AIMD 是两套互补的旋钮（速率 vs 节奏）。
+                pacing.on_success()
                 return result
 
             except CircuitOpenError:
                 # 理论上到不了这里（before_request 在 try 之外），保险起见原样上抛
                 raise
 
-            except (risk_guard.RiskControlError, quota.DailyBudgetExceeded):
+            except (risk_guard.RiskControlError, quota.DailyBudgetExceeded,
+                    quota.HourlyBudgetExceeded):
                 # 语义异常：**不重试、不计熔断、不上报"请求失败"** ——
                 # 它们说的不是"这次请求失败了"，而是"现在根本不该再发请求了"。
                 # 重试/计数只会把噪音塞进指标，把真正需要人动手的信号埋掉。
+                # 小时预算同理：额度已满，重试只是在同一个小时窗口里继续推计数。
                 raise
 
             except httpx.HTTPStatusError as e:
@@ -696,6 +727,10 @@ class QLAPIClient:
                     # 顺序不能反 —— 等完重试时用的是新速率，否则等完还按老速率打。
                     increment("sync_engine_rate_limited_total")
                     await self.rate_limiter.note_rate_limited(get_global_rate())
+                    # 再通知流量整形层（与 AIMD 互补：AIMD 降"速率"，pacing 拉长"节奏"）。
+                    # 必须在 `note_rate_limited` 之后、等待之前 —— 顺序反过来会让本次
+                    # 退让用的是旧档位，等于被 429 了还按原节奏排下一次。
+                    pacing.on_rate_limited()
                     wait, source = wait_from_response(e.response, attempt)
                     if attempt < 2:
                         logger.warning(

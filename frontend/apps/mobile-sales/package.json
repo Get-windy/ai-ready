@@ -1,6 +1,6 @@
 {
   "name": "mobile-sales",
-  "version": "0.6.38",
+  "version": "0.6.39",
   "description": "移动业务端 - 销售/业务人员的客户、拜访、商机、报价与订单",
   "type": "module",
   "scripts": {
