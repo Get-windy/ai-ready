@@ -387,6 +387,20 @@ export interface ConfigValidateError {
   [key: string]: any
 }
 
+/** 外链同步执行端状态（生产端 / 本地端） */
+export interface EngineModeStatus {
+  mode?: 'production' | 'onprem' | string
+  modeLabel?: string
+  running?: boolean
+  apiUrl?: string
+  controlEnabled?: boolean
+  controlUrl?: string
+  modes?: Array<{ value: string; label: string }>
+  success?: boolean
+  message?: string
+  [key: string]: any
+}
+
 /** 配置校验结果 */
 export interface ConfigValidateResult {
   valid?: boolean
@@ -615,6 +629,16 @@ export const syncOpsApi = {
   /** 引擎就绪度（DB / 待处理死信 / 最老 running 分钟） */
   engineReadiness(): Promise<EngineReadiness> {
     return request.get(`${BASE}/engine/readiness`)
+  },
+
+  /** 当前外链同步执行端（production=生产端，onprem=本地端） */
+  getEngineMode(): Promise<EngineModeStatus> {
+    return request.get(`${BASE}/engine/mode`)
+  },
+
+  /** 切换执行端；后端会先停当前引擎，不自动启动目标端 */
+  setEngineMode(mode: string): Promise<EngineModeStatus> {
+    return request.post(`${BASE}/engine/mode`, { mode })
   },
 
   /** 同步配置变更审计（字段 / 旧值 / 新值 / 操作人 / 时间） */

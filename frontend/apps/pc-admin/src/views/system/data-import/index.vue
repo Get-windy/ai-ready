@@ -37,8 +37,29 @@
               停止只停"服务"，**同步配置与同步历史全部保留** —— 下次启动接着用。
             -->
             <a-divider type="vertical" />
+            <!--
+              执行端切换：production=生产服务器引擎，onprem=本地/办公网节点。
+              切换会先停当前引擎，不自动启动目标端；本地端要求本机控制代理与隧道在线。
+            -->
+            <a-radio-group
+              :value="engineMode"
+              size="small"
+              button-style="solid"
+              :disabled="engineBusy || engineModeSwitching"
+              @change="onEngineModeChange"
+            >
+              <a-radio-button value="production">
+                生产端
+              </a-radio-button>
+              <a-radio-button value="onprem">
+                本地端
+              </a-radio-button>
+            </a-radio-group>
+            <a-tooltip title="切换执行端会先停止当前同步服务，切换后需重新点击「启动同步」。本地端需要本机控制代理与隧道在线。">
+              <span style="margin: 0 6px; color: var(--text-3); cursor: help">?</span>
+            </a-tooltip>
             <!-- 服务在线 ≠ 有任务在跑：两个状态必须分开显示，
-                 否则用户会以为“运行中”就是正在搬数据（2026-12-06 实报）。 -->
+                 否则用户会以为"运行中"就是正在搬数据（2026-12-06 实报）。 -->
             <a-tag :color="syncServiceRunning ? 'green' : 'default'">
               {{ syncServiceRunning ? '同步服务：在线' : '同步服务：已停止' }}
             </a-tag>
@@ -1746,7 +1767,7 @@ async function loadConfigs() {
     configs.value = Array.isArray(res) ? res : []
     // ⚠️ 必须把当前选中的详情对象也换成**新列表里的同一行**。
     // 只更新 configs 而不更新 selectedConfig 时，清除凭据/保存配置后详情仍展示旧对象
-    // （2026-12-06 实报：清除账号密码后重新点编辑，仍看到旧账号和“已配置”）。
+    // （2026-12-06 实报：清除账号密码后重新点编辑，仍看到旧账号和"已配置"）。
     if (configs.value.length > 0) {
       const currentId = selectedConfig.value?.id
       const fresh = currentId == null
@@ -1946,7 +1967,7 @@ function editConfig(cfg: any) {
   // 掩码是真实字符，点眼睛会被当成密码显示成 `********`。
   // 输入框保持空，用「已配置 / 未配置」标签表达状态；保存时留空即沿用原密码。
   configForm.sourcePassword = ''
-  // 口令解不开时不能当成“已配置”：否则留空保存会继续沿用坏密文，
+  // 口令解不开时不能当成"已配置"：否则留空保存会继续沿用坏密文，
   // 必须让表单要求用户重新输入一次密码。
   editingHasPassword.value = cfg.hasPassword === true && cfg.credentialValid !== false
   passwordTouched.value = false     // 见 passwordTouched 的注释：判"改没改密码"用事件不用值
@@ -2157,6 +2178,10 @@ function hasCredentials(cfg: any): boolean {
 const syncServiceRunning = ref(false)
 /** 启停请求进行中（按钮 loading，避免连点） */
 const engineBusy = ref(false)
+/** 当前执行端：production=生产端，onprem=本地端 */
+const engineMode = ref<'production' | 'onprem'>('production')
+/** 执行端切换请求进行中 */
+const engineModeSwitching = ref(false)
 /**
  * 当前正在跑的同步配置。
  *
@@ -2256,8 +2281,50 @@ async function watchSyncJob(jobId: string, label: string) {
   syncJobTimer = setInterval(poll, 2000)
 }
 
+/** 查当前执行端。老后端没有该接口时保持默认，不影响启停。 */
+async function loadEngineMode() {
+  try {
+    const res: any = await syncOpsApi.getEngineMode()
+    engineMode.value = res?.mode === 'onprem' ? 'onprem' : 'production'
+  } catch {
+    // 静默：执行端读取失败不该把「同步服务已停止」误报成错误
+  }
+}
+
+/**
+ * 切换执行端。先停当前引擎，再切 profile；不自动启动目标端。
+ * 用 :value 受控，取消时页面保持原值。
+ */
+function onEngineModeChange(e: any) {
+  const target = (e?.target?.value || '') as 'production' | 'onprem'
+  if (!target || target === engineMode.value) return
+  const label = target === 'onprem' ? '本地端' : '生产端'
+  Modal.confirm({
+    title: `切换到${label}同步？`,
+    content: '切换会先停止当前同步服务；切换后需要重新点击「启动同步」。'
+      + (target === 'onprem' ? '本地端需要本机控制代理与隧道在线。' : ''),
+    okText: '切换',
+    cancelText: '取消',
+    onOk: async () => {
+      engineModeSwitching.value = true
+      try {
+        const res: any = await syncOpsApi.setEngineMode(target)
+        engineMode.value = res?.mode === 'onprem' ? 'onprem' : 'production'
+        syncServiceRunning.value = res?.running === true
+        message.success(res?.message || `已切换到${label}`)
+        await loadEngineStatus()
+      } catch (err: any) {
+        message.error(err?.message || '切换执行端失败')
+      } finally {
+        engineModeSwitching.value = false
+      }
+    },
+  })
+}
+
 /** 查引擎状态。**不弹错** —— 引擎没起是正常状态（"已停止"），不该报错吓人 */
 async function loadEngineStatus() {
+  void loadEngineMode()
   try {
     const res: any = await request.get('/v1/sync-config/engine/status')
     syncServiceRunning.value = res?.running === true
@@ -2694,7 +2761,7 @@ function onPickPlatform(s: any) {
 /**
  * 空闲态的「停止同步」入口：先实时确认一次引擎是否真的有作业。
  *
- * 按钮的 v-if 用的是 5 秒轮询结果，可能刚好在“轮询说空闲、实际刚起作业”
+ * 按钮的 v-if 用的是 5 秒轮询结果，可能刚好在"轮询说空闲、实际刚起作业"
  * 的窗口里；直接停会绕过确认。这里再查一次 active，有作业就补弹确认框。
  */
 async function requestStop() {

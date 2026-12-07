@@ -7,6 +7,7 @@ import cn.aiedge.integration.service.SyncConfigService;
 import cn.aiedge.integration.service.SyncEngineLauncher;
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.stp.StpUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -327,6 +328,23 @@ public class SyncConfigController {
         return ResponseEntity.ok(ApiResponse.success(Map.of(
                 "stopped", ok,
                 "message", ok ? "同步引擎正在停止" : "停止请求未成功，请查看日志")));
+    }
+
+    @GetMapping("/engine/mode")
+    @Operation(summary = "获取外链同步执行端（生产端 / 本地端）")
+    @SaCheckPermission("system:dataimport:list")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> engineMode() {
+        return ResponseEntity.ok(ApiResponse.success(syncEngineLauncher.status()));
+    }
+
+    @PostMapping("/engine/mode")
+    @Operation(summary = "切换外链同步执行端（会先停止当前引擎，不自动启动目标端）")
+    @SaCheckPermission("system:dataimport:sync")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> switchEngineMode(
+            @RequestBody(required = false) Map<String, Object> body) {
+        String mode = body == null ? null : String.valueOf(body.getOrDefault("mode", ""));
+        Long userId = StpUtil.getLoginIdAsLong();
+        return ResponseEntity.ok(ApiResponse.success(syncEngineLauncher.switchMode(mode, userId)));
     }
 
     @PostMapping("/{id}/clear-credentials")

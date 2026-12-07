@@ -1,0 +1,44 @@
+# 方案 A：本地/办公网「无状态」同步节点
+#
+# 它只跑 sync-engine，不装本地库、不读本地旧数据：
+#   ql361 -> 本节点（本地出口 IP） -> SSH 隧道 -> 生产 PostgreSQL
+#
+# 前置：
+#   1. 生产 sync-engine 容器已停止（否则远端 127.0.0.1:9800 被占用）
+#   2. 已用 tunnel.ps1 建立两条出站隧道
+#   3. 本目录下的 .env 已填生产库口令与同一把 SYNC_CRED_KEY（.env 不会入库）
+services:
+  sync-engine-onprem:
+    image: ai-ready-sync-engine:0.6.35
+    container_name: ai-ready-sync-engine-onprem
+    # 方案 B：停止由生产端控制代理执行 `docker compose stop`；这里不能设
+    # unless-stopped，否则引擎优雅退出后 Docker 会自己把它拉回来，"停止"就停不住。
+    restart: "no"
+    mem_limit: 1g
+    ports:
+      # 只绑回环：生产侧通过 SSH 反向隧道访问，不暴露到办公网/公网
+      - "127.0.0.1:9800:9800"
+    environment:
+      SYNC_API_HOST: 0.0.0.0
+      # 经 SSH 本地转发连生产 PostgreSQL（tunnel.ps1 的 -L 127.0.0.1:15432:127.0.0.1:5432）
+      DB_HOST: 127.0.0.1
+      DB_PORT: 15432
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?请在 .env 中设置 DB_PASSWORD}
+      DB_NAME: ${DB_NAME:-ai-ready}
+      # 必须与生产 backend 使用同一把密钥，否则生产库里的源站口令解不开
+      SYNC_CRED_KEY: ${SYNC_CRED_KEY:?请在 .env 中设置 SYNC_CRED_KEY}
+      SYNC_CRED_KEY_OLD: ${SYNC_CRED_KEY_OLD:-}
+      SCHEDULE_TIMEZONE: ${SCHEDULE_TIMEZONE:-Asia/Shanghai}
+      DETAIL_CONCURRENCY: ${DETAIL_CONCURRENCY:-8}
+      SYNC_RECORD_MASK_MODE: ${SYNC_RECORD_MASK_MODE:-secrets}
+      SYNC_ALERT_WEBHOOK: ${SYNC_ALERT_WEBHOOK:-}
+      DEAD_LETTER_ALERT_WEBHOOK: ${DEAD_LETTER_ALERT_WEBHOOK:-}
+      # 服务已由生产端显式启停；引擎自身不要在跑完一轮后"空闲自杀"，
+      # 否则用户会看到"没点停止但它自己停了"。默认 24h，生产端 stop 才是最终下车。
+      SYNC_IDLE_TIMEOUT_SECONDS: ${SYNC_IDLE_TIMEOUT_SECONDS:-86400}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:9800/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
