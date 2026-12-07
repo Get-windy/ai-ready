@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
+import random
 import time
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -45,6 +47,36 @@ MAX_GROUPS_PER_RUN = 10
 
 # 组间礼貌间隔（秒）：给源站喘息，避免连续请求触发限流。
 _GROUP_DISPATCH_GAP_SECONDS = 0.2
+
+# ── cron 抖动 ────────────────────────────────────────────────────────
+# 为什么需要：多租户常常填同一个 cron（如 "0 * * * *"），整点一到所有配置**同时**触发，
+# 同一秒里几十个租户一起打源站 —— 对外是自造限流/封号风险，对内是连接池瞬间打满。
+# 让每次触发在 [0, jitter) 内随机延迟一段，就把同一时刻的流量摊成一段窗口内的均匀分布。
+# 上限 600 秒：再大就会明显拖后同步的时效，且可能超出作业的 misfire_grace_time 语义边界。
+CRON_JITTER_ENV = "SYNC_CRON_JITTER_SECONDS"
+DEFAULT_CRON_JITTER_SECONDS = 180.0
+MAX_CRON_JITTER_SECONDS = 600.0
+
+
+def cron_jitter_seconds() -> float:
+    """
+    cron 抖动上限（秒），来自环境变量 ``SYNC_CRON_JITTER_SECONDS``（默认 180）。
+
+    非法值/负数一律返回 0（关闭抖动），上限截断到 600。
+    **调用时读取**环境变量，不在 import 时固化 —— 运维改 env 后无需重启即可生效，
+    测试也才能用 monkeypatch 覆盖。
+    """
+    raw = (os.environ.get(CRON_JITTER_ENV) or "").strip()
+    if not raw:
+        return DEFAULT_CRON_JITTER_SECONDS
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        logger.warning("{} 不是合法数字（{}），本次不做抖动", CRON_JITTER_ENV, raw)
+        return 0.0
+    if value != value or value <= 0:      # NaN / 负数 / 0 → 关闭
+        return 0.0
+    return min(value, MAX_CRON_JITTER_SECONDS)
 
 
 def _parse_hhmm(value: Any) -> Optional[int]:
@@ -460,13 +492,20 @@ class SyncScheduler:
             return
         self._window_last_run[config_id] = now_mono
         try:
-            await self._run_config(config_id, "incremental")
+            # 分时 tick 自己就是节流器（按 interval 到点才跑），**不能再叠加 cron 抖动**：
+            # 白天最小间隔可能只有 30s，而抖动默认 180s，叠上去会把 30s 的节奏拖成 3 分钟。
+            await self._run_config(config_id, "incremental", jitter=False)
         finally:
             # 同步耗时超过 interval 时，下一轮从“结束时刻”重新计时，避免立刻补跑。
             self._window_last_run[config_id] = time.monotonic()
 
-    async def _run_config(self, config_id: int, sync_type: str) -> None:
+    async def _run_config(self, config_id: int, sync_type: str, jitter: bool = True) -> None:
         """执行单个配置的同步（防同配置并发）
+
+        Args:
+            jitter: 是否叠加 cron 随机抖动。cron 触发为 True（多租户整点错峰）；
+                分时窗口 tick 传 False —— tick 本身已经按 interval 节流，
+                再叠一段 0~180s 的抖动会把短间隔节奏彻底打乱。
 
         <p><b>运行元数据（V11.754.0）</b>：cron 触发**没有**调用方给的 jobId，
         这里用 `new_job_id("cron_<configId>")` 生成一个（形如
@@ -495,6 +534,16 @@ class SyncScheduler:
         job_id = new_job_id(f"cron_{config_id}")
         self._running.add(config_id)
         try:
+            # ── cron 抖动 ────────────────────────────────────────────────
+            # 放在 `_running.add` 之后：抖动期间该配置已被标记为在跑，热刷新/重复触发
+            # 不会再派一次，也不会出现「抖动中控制台看不到它」的并发窗口。
+            # 放在「定时同步开始」日志之前：日志里的开始时刻就是真正开始干活的时刻。
+            # 手动触发走 orchestrator.sync_config，不经过这里，因此不受抖动影响。
+            jitter_seconds = cron_jitter_seconds() if jitter else 0.0
+            if jitter_seconds > 0:
+                delay = random.uniform(0, jitter_seconds)
+                logger.debug("定时同步抖动 configId={} 延迟 {:.1f}s", config_id, delay)
+                await asyncio.sleep(delay)
             logger.info("=== 定时同步开始 configId={} jobId={} ===", config_id, job_id)
             with job_context(job_id):
                 if tenant_id:

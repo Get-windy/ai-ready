@@ -31,6 +31,8 @@ from loguru import logger
 
 from .circuit import CircuitOpenError
 from .dead_letter import record_failure
+from .quota import DailyBudgetExceeded
+from .risk_guard import RiskControlError
 from .source import SourceAdapter
 from .target import TargetAdapter
 
@@ -53,16 +55,51 @@ def _retry_helpers():
     return BACKOFF_BASE_SECONDS, BACKOFF_CAP_SECONDS, backoff_delay, wait_from_response
 
 
+def _non_retryable_types():
+    """
+    「绝不可重试」的异常类型（惰性导入，避免 core ↔ adapters 的顶层循环依赖）。
+
+    · `CircuitOpenError`   —— 熔断打开：快速失败是它的全部意义；
+    · `RiskControlError`   —— 风控停机：continue 请求就是在给源站风控累积证据；
+    · `DailyBudgetExceeded`—— 当日预算耗尽：重试变不出额度。
+
+    导入失败时返回空元组：判定退化成"按原逻辑走"（宁可多一次重试，
+    也不能因为一次 import 出错把整轮同步挡死）。
+    """
+    from .circuit import CircuitOpenError
+
+    try:
+        from .risk_guard import RiskControlError
+    except Exception:                                   # noqa: BLE001 - 失败安全
+        RiskControlError = ()                           # type: ignore[assignment]
+    try:
+        from .quota import DailyBudgetExceeded
+    except Exception:                                   # noqa: BLE001 - 失败安全
+        DailyBudgetExceeded = ()                        # type: ignore[assignment]
+    return (CircuitOpenError, RiskControlError, DailyBudgetExceeded)
+
+
 def _is_retryable(exc: BaseException) -> bool:
     """
     这个异常值不值得重试（判定与 client 层一致）：
 
     · 熔断打开 ⇒ 不重试；
+    · 风控停机（`RiskControlError`）⇒ **不重试**，且必须原样上抛让人看到"需人工复位"；
+      若在这里当成普通失败退避重试，等于风控已停、我们还在按间隔敲门；
+    · 每日预算耗尽（`DailyBudgetExceeded`）⇒ **不重试**，今天的额度不会因为重试变多；
     · 429/503、其它 5xx、超时、连接错误 ⇒ 重试；
     · 业务 4xx（400/403/404/422…）、认证错误、解析错误 ⇒ 不重试。
     """
+    from .circuit import CircuitOpenError
+
     if isinstance(exc, CircuitOpenError):
         return False
+    # 风控 / 日预算：惰性导入后按类型判断（导入失败时该分支自然失效）
+    for cls in _non_retryable_types():
+        if isinstance(cls, tuple):                      # 导入失败占位
+            continue
+        if isinstance(exc, cls):
+            return False
     if isinstance(exc, httpx.HTTPStatusError):
         status = int(exc.response.status_code)
         return status in (429, 503) or 500 <= status <= 599
@@ -74,9 +111,19 @@ def _is_retryable(exc: BaseException) -> bool:
 
 
 def _error_kind(exc: BaseException) -> str:
-    """错误分类标签，只用于日志（429/5xx/超时/业务/其它）"""
+    """错误分类标签，只用于日志（熔断/风控/日预算/429/5xx/超时/业务/其它）"""
+    from .circuit import CircuitOpenError
+
     if isinstance(exc, CircuitOpenError):
         return "熔断打开"
+    for cls in _non_retryable_types():
+        if isinstance(cls, tuple):
+            continue
+        if isinstance(exc, cls):
+            # 两类语义异常的标签分开写：排障时一眼就知道"该等人复位"还是"等明天"
+            if cls.__name__ == "RiskControlError":
+                return f"风控停机（不可重试，需人工复位：{getattr(exc, 'reason', '') or '-'}）"
+            return "每日预算耗尽（不可重试，等次日额度或调大 SYNC_DAILY_BUDGET）"
     if isinstance(exc, httpx.HTTPStatusError):
         status = int(exc.response.status_code)
         if status in (429, 503):
@@ -1045,6 +1092,18 @@ class SyncPipeline:
                 logger.error(
                     "第 {} 页拉取被熔断阻断 [{}]（不重试，本轮同步快速失败）",
                     page, bill_type,
+                )
+                raise
+            except (RiskControlError, DailyBudgetExceeded) as e:
+                # 风控停机 / 每日预算耗尽：**语义上不是"这次请求失败了"**，而是
+                # "现在不该再发请求了"。必须在这里单独拦下并原样上抛：
+                #   · 落到下面的 `except Exception` 虽然也会因为 `_is_retryable=False` 抛出，
+                #     但会先打一条"不可重试，直接放弃"的 ERROR，掩盖"需人工复位"这个关键信号；
+                #   · 更重要的是**不能有任何重试/退避动作** —— 风控期间每多打一次，
+                #     都是在给源站风控累积证据（重试等于帮着锁自己的账号）。
+                logger.error(
+                    "第 {} 页拉取被{}阻断 [{}]（不重试，本轮同步立即停止）: {}",
+                    page, _error_kind(e), bill_type, e,
                 )
                 raise
             except Exception as e:

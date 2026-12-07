@@ -38,6 +38,30 @@ from logger import setup_logger
 SCHEDULER_LOCK_KEY = "sync:scheduler"
 
 
+async def _init_engine_state_tables() -> None:
+    """
+    建引擎内部状态表：**配额**（跨副本令牌桶 / 每日预算 / AIMD）与**风控**（kill switch 表）。
+
+    <p>为什么放在启动流程里：这两张表是"多副本 / 重启后仍然记得"的唯一载体 ——
+    配额不落库，N 个副本各按自己的速率打源站；风控不落库，某个副本识别到挑战并重启后
+    "忘了"，又继续对外发请求，而源站那边的风控记忆还在。</p>
+
+    <p>⚠️ **失败不影响启动**：两个 `init_schema()` 自身都是失败安全的（内部只 warning），
+    这里再包一层是因为"建表"这件事本身也调用外部模块 —— 保护性设施不该有能力拦住引擎启动。
+    没建成时它们各自降级（配额只走进程内、风控只走本地文件），同步照跑。</p>
+
+    <p>调用点在 `run_once_legacy()` / `run_daemon()` **最前面**：两条主链路都要有，
+    不能只在 daemon 里建（once 模式与 daemon 共用同一批状态表）。</p>
+    """
+    from core import quota, risk_guard
+
+    for mod, name in ((quota, "配额"), (risk_guard, "风控")):
+        try:
+            await mod.init_schema()
+        except Exception as e:  # noqa: BLE001
+            logger.warning("{}内部表初始化失败（不影响启动）: {}", name, e)
+
+
 async def run_once_legacy(
     bill_types: Optional[List[str]],
     full: bool = False,
@@ -55,6 +79,11 @@ async def run_once_legacy(
     """
     from adapters.sources import create_source
     from adapters.targets.ai_ready import AiReadyTargetAdapter
+
+    # 先建内部状态表（配额 / 风控），再读配置、登录 —— 失败安全，不阻断启动。
+    # 放在**最前面**的原因：后面每一步都可能对外发请求（登录就是第一个），
+    # 而风控表/配额表是"跨副本、跨重启"的唯一记忆载体，能建就先建。
+    await _init_engine_state_tables()
 
     username = settings.SOURCE_USERNAME
     password = settings.SOURCE_PASSWORD
@@ -110,6 +139,9 @@ async def run_once_legacy(
 
 async def run_multi_tenant(mode: str) -> None:
     """多租户模式：从数据库读取所有启用配置，逐租户同步"""
+    # 与 once / daemon 一致：先把配额与风控的内部状态表建好（失败安全）。
+    await _init_engine_state_tables()
+
     from core.orchestrator import TenantSyncOrchestrator
 
     orchestrator = TenantSyncOrchestrator(
@@ -145,6 +177,10 @@ async def run_daemon() -> None:
 
     scheduler = SyncScheduler()
     stop_event = asyncio.Event()
+
+    # 建内部状态表（配额 / 风控）—— 放在最前面，失败安全、不阻断启动。
+    # 多副本下每个副本都要建：它们各自要与同一批表对齐（CREATE IF NOT EXISTS 幂等）。
+    await _init_engine_state_tables()
 
     # 调度器全局锁（整个进程生命周期持有；PG 会话断开 = 自动释放）
     sched_lock = None

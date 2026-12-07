@@ -23,7 +23,9 @@ import httpx
 from loguru import logger
 
 from config import settings
+from core import quota, risk_guard
 from core.circuit import CircuitOpenError, get_breaker, host_of
+from core.engine_metrics import increment
 from core.readonly import assert_readonly_method
 
 from .auth import QLAuthManager, QLAuthError
@@ -143,11 +145,15 @@ def is_retryable_error(exc: BaseException) -> bool:
     这个异常值不值得重试。
 
     · 熔断打开（`CircuitOpenError`）**绝不重试** —— 唯一正确的动作是往上抛；
+    · 风控停机（`RiskControlError`）**绝不重试** —— 停机期间继续请求就是在给源站风控
+      累积证据，重试等于帮着锁自己的账号；正确动作是让整轮同步失败、等人复位；
+    · 每日预算耗尽（`DailyBudgetExceeded`）**绝不重试** —— 重试不会凭空多出额度，
+      只会把今天的计数继续往前推（`used` 停在 limit+1，但同步会白转一圈）；
     · 429 / 503 ⇒ 可重试（并且优先按 Retry-After 等）；
     · 其它 5xx、超时、连接类错误 ⇒ 可重试；
     · 业务 4xx（400/403/404/422…）与认证错误 ⇒ **不重试**，重试只会重复同一个错误。
     """
-    if isinstance(exc, CircuitOpenError):
+    if isinstance(exc, (CircuitOpenError, risk_guard.RiskControlError, quota.DailyBudgetExceeded)):
         return False
     if isinstance(exc, httpx.HTTPStatusError):
         status = int(exc.response.status_code)
@@ -266,22 +272,69 @@ def set_global_rate(max_per_second: float) -> int:
     return applied
 
 
+def _apply_bucket_rate(bucket_key: str, rate: float) -> int:
+    """
+    把 AIMD 算出的速率套到**同一源站账号**的所有活着的令牌桶上，返回改动的桶数。
+
+    为什么要按 `bucket_key` 过滤而不是无脑全改：一个进程里可能同时登着**多个源站账号**
+    （多租户配置各用各的账号）。账号 A 被 429 降速，不能顺手把账号 B 也压慢 ——
+    那等于让一个账号的限流惩罚所有租户。`set_global_rate()` 才是"改全部"，两者语义不同。
+
+    ⚠️ 只改进程内**桶**，不写 `_CURRENT_RPS` 速率存档：AIMD 是"临时让路"，
+    不是运维给的长期配置；把它写盘会让下次重启从一个被 429 教训过的低速率起步。
+    """
+    applied = 0
+    for limiter in list(_LIVE_LIMITERS):
+        if getattr(limiter, "bucket_key", None) != bucket_key:
+            continue
+        try:
+            limiter.set_rate(rate)
+            applied += 1
+        except Exception as e:                              # noqa: BLE001 - 失败安全
+            logger.debug("应用 AIMD 速率失败（忽略）: {}", str(e)[:160])
+    return applied
+
+
 class RateLimiter:
     """
     简单令牌桶速率限制器
 
     限制每秒最大请求数，防止 API 被封。
 
+    <p>**两层桶**：</p>
+    <ul>
+      <li><b>跨副本共享桶</b>（`core/quota.py`，按源站账号维度落库）—— 绑定了
+          `bucket_key` 之后优先走它。多副本/重启后共享同一份额度，这是本地桶做不到的；</li>
+      <li><b>进程内本地桶</b>（下面这段）—— 配额层不可用/等太久时的回落。
+          它永远都在，所以配额层整个坏掉也只是"回到改造前的行为"，不会把同步卡死。</li>
+    </ul>
+
     Args:
         max_per_second: 每秒最大请求数
     """
+
+    #: 跨副本桶最多等多久（秒）。等不到就回落本地桶 —— 卡在配额上比降速更糟。
+    QUOTA_MAX_WAIT_SECONDS = 30.0
+    #: 向配额层刷新"当前生效速率"的最小间隔（秒）：每次请求都查一次库毫无意义
+    RATE_REFRESH_INTERVAL = 5.0
+    #: 上报"成功"（AIMD 回升）的最小间隔（秒）
+    SUCCESS_REPORT_INTERVAL = 10.0
 
     def __init__(self, max_per_second: float = 5.0):
         self.max_per_second = max_per_second
         self._tokens = max_per_second
         self._last_refill = time.monotonic()
         self._lock = asyncio.Lock()
+        #: 该桶对应的**源站账号**键（`ql361|host|<账号哈希>`）；None = 只用本地桶。
+        #: 由 `QLAPIClient.call()` 在登录后设置 —— 登录前拿不到 host / username。
+        self.bucket_key: str | None = None
+        self._last_rate_refresh: float = 0.0
+        self._last_success_report: float = 0.0
         _LIVE_LIMITERS.add(self)
+
+    def set_bucket_key(self, bucket_key: str | None) -> None:
+        """绑定配额桶键（幂等；同一个桶键重复设置不会有副作用）"""
+        self.bucket_key = bucket_key or None
 
     def set_rate(self, max_per_second: float) -> None:
         """
@@ -294,7 +347,29 @@ class RateLimiter:
         self.max_per_second = max(0.1, float(max_per_second))
 
     async def acquire(self) -> None:
-        """获取一个令牌，如不足则等待"""
+        """
+        获取一个令牌：**先问跨副本桶，再回落本地桶**。
+
+        <p>为什么跨副本桶的失败一律吞掉：配额层（`core/quota.py`）存在的意义是
+        "多副本别各自猛打源站"，它自己坏掉（库不可达、等太久）时正确的动作是**隐身** ——
+        退回改造前的本地桶，同步照跑。唯一例外是 `DailyBudgetExceeded`，那个在
+        `QLAPIClient.call()` 里单独处理（它不属于这里，且必须上抛）。</p>
+        """
+        bucket_key = self.bucket_key
+        if bucket_key:
+            try:
+                await quota.acquire(
+                    bucket_key,
+                    rate=self.max_per_second,
+                    capacity=max(1.0, self.max_per_second),
+                    max_wait_seconds=self.QUOTA_MAX_WAIT_SECONDS,
+                )
+                return
+            except quota.QuotaUnavailable as e:
+                logger.debug("配额桶不可用，回落本地令牌桶: {}", str(e)[:160])
+            except Exception as e:                          # noqa: BLE001 - 配额层失败一律降级
+                logger.debug("配额扣减异常，回落本地令牌桶: {}", str(e)[:160])
+
         async with self._lock:
             now = time.monotonic()
             elapsed = now - self._last_refill
@@ -311,6 +386,74 @@ class RateLimiter:
                 self._last_refill = time.monotonic()
             else:
                 self._tokens -= 1
+
+    # ── AIMD（自适应速率）：被 429 就降、持续成功就升 ──────────────────
+    #
+    # 用户口径是"适应人家的节奏"，而不是我们定一个速率死扛到底。三个入口都**失败安全**：
+    # 配额层出问题时只 debug，绝不把速率调整的问题变成请求失败。
+
+    async def refresh_effective_rate(self, ceiling: float) -> None:
+        """
+        从配额层取"当前生效速率"（可能是别的副本被 429 后降下来的），套到本地桶。
+
+        Args:
+            ceiling: 速率上限（运维配置值 `get_global_rate()`）—— AIMD 只在该上限之下回调，
+                不能让自适应把速率抬到运维设定之上。
+
+        节流 5 秒：每请求查一次库既浪费又给配额表加读压力；5 秒已足够让"别的副本刚降速"
+        在一个同步周期内传导过来。
+        """
+        if not self.bucket_key:
+            return
+        now = time.monotonic()
+        if now - self._last_rate_refresh < self.RATE_REFRESH_INTERVAL:
+            return
+        self._last_rate_refresh = now
+        try:
+            eff = await quota.effective_rate(self.bucket_key, ceiling=float(ceiling))
+            if eff and eff > 0:
+                self.set_rate(eff)
+        except Exception as e:                              # noqa: BLE001 - 失败安全
+            logger.debug("刷新生效速率失败（沿用当前速率）: {}", str(e)[:160])
+
+    async def note_rate_limited(self, ceiling: float) -> Optional[float]:
+        """
+        上报一次 429：AIMD 乘性下降，返回降速后的速率（配额层不可用时返回 None）。
+
+        降速要套到**同账号的所有活着的桶**上（`_apply_bucket_rate`）：同一账号可能有
+        多个并发 client（每个配置一个），只改自己这个桶等于让其它 client 继续按老速率打。
+        """
+        if not self.bucket_key:
+            return None
+        try:
+            new_rate = await quota.on_rate_limited(self.bucket_key, ceiling=float(ceiling))
+        except Exception as e:                              # noqa: BLE001 - 失败安全
+            logger.debug("AIMD 降速失败（沿用当前速率）: {}", str(e)[:160])
+            return None
+        if new_rate and new_rate > 0:
+            applied = _apply_bucket_rate(self.bucket_key, new_rate)
+            logger.info("AIMD 降速生效: {:.2f}/s（作用于 {} 个令牌桶）", new_rate, applied)
+        return new_rate
+
+    async def note_success(self, ceiling: float) -> None:
+        """
+        上报一次成功：满足条件时 AIMD 加性回升（距上次 429 已安静够久、且未超上限）。
+
+        节流 10 秒：同步是每秒数个请求的节奏，每次成功都上报毫无意义。
+        """
+        if not self.bucket_key:
+            return
+        now = time.monotonic()
+        if now - self._last_success_report < self.SUCCESS_REPORT_INTERVAL:
+            return
+        self._last_success_report = now
+        try:
+            new_rate = await quota.on_success(self.bucket_key, ceiling=float(ceiling))
+        except Exception as e:                              # noqa: BLE001 - 失败安全
+            logger.debug("AIMD 回升上报失败（沿用当前速率）: {}", str(e)[:160])
+            return
+        if new_rate and new_rate > 0:
+            _apply_bucket_rate(self.bucket_key, new_rate)
 
 
 class QLAPIClient:
@@ -368,6 +511,8 @@ class QLAPIClient:
         Raises:
             QLAuthError: 认证相关错误
             CircuitOpenError: 熔断打开（见 core/circuit.py）—— **不经重试**，直接上抛
+            RiskControlError: 风控停机中（见 core/risk_guard.py）—— **不经重试**，需人工复位
+            DailyBudgetExceeded: 当日请求预算耗尽（见 core/quota.py）—— **不经重试**
             ReadOnlyViolation: 试图调用写接口（单向只读护栏，见 core/readonly.py）
             httpx.HTTPError: HTTP 请求错误
         """
@@ -425,6 +570,34 @@ class QLAPIClient:
             # 熔断的意义就是快速失败，任何一层若把它当普通异常退避重试，熔断就等于没做。
             await breaker.before_request()
 
+            # ── 风控闸门：放在 `ensure_logged_in` **之前** ──
+            # 顺序刻意如此：登录接口本身也在 WAF 后面，停机期间去登录同样是在加重风控
+            # （实测 567 就是登录接口先被拦）。所以风控一 tripped，连登录请求都不能发。
+            if risk_guard.enabled():
+                await risk_guard.ensure_clear("global")
+
+            # ── 会话（必要时登录）+ 三道闸：账号桶键 → 每日预算 → 限速 ──
+            # 必须在 `ensure_logged_in` 之后：bucket_key 里的 host 与 username 都来自登录结果，
+            # 登录前 `auth.api_base` 会直接抛 QLAuthError。
+            await self.auth.ensure_logged_in()
+            bucket_key = quota.account_bucket_key(
+                "ql361", host_of(self.auth.api_base), self.auth.username,
+            )
+            self.rate_limiter.set_bucket_key(bucket_key)
+            # 把"别的副本被 429 后降下来的速率"同步过来（内部 5s 节流，失败安全）
+            await self.rate_limiter.refresh_effective_rate(get_global_rate())
+            try:
+                await quota.consume_daily(
+                    bucket_key,
+                    limit=int(getattr(settings, "SYNC_DAILY_BUDGET", 0) or 0),
+                )
+            except quota.QuotaUnavailable:
+                # 只有"配额层自己不可用"才放过；DailyBudgetExceeded **必须上抛**
+                pass
+            await self.rate_limiter.acquire()
+
+            increment("sync_engine_requests_total")
+
             try:
                 response = await self.auth.client.post(
                     build_url(),
@@ -432,6 +605,30 @@ class QLAPIClient:
                     headers=headers,
                     timeout=self.timeout,
                 )
+
+                # ── 风控识别：必须在 `raise_for_status()` 之前 ──
+                # 挑战页常常是 200 + HTML、或 403/567 + HTML：先 raise 就只剩一条
+                # "HTTP 567"，看不出这是 WAF 拦截，更不会停下来 —— 而继续打就是在给风控
+                # 累积证据。429 已被 risk_guard 明确排除（限流有自己的一套）。
+                if risk_guard.enabled():
+                    ctype = response.headers.get("content-type") or ""
+                    ctype_low = ctype.lower()
+                    # 只有可能出挑战页的响应才解码正文：正常 JSON（尤其大批量单据）
+                    # 为了识别再 `text()` 一次，等于把响应体解码两遍。
+                    need_body = (
+                        "text/html" in ctype_low
+                        or ctype_low.startswith("text/")
+                        or response.status_code in (403, 405, 412, 567)
+                    )
+                    text_body = response.text if need_body else ""
+                    hit, reason = risk_guard.classify_http_response(
+                        response.status_code, ctype, text_body[:4096],
+                    )
+                    if hit:
+                        increment("sync_engine_risk_trips_total")
+                        await risk_guard.trip("global", reason, detail=text_body[:500])
+                        raise risk_guard.RiskControlError("global", reason, text_body[:200])
+
                 response.raise_for_status()
 
                 result = response.json()
@@ -439,6 +636,15 @@ class QLAPIClient:
                 # 检查业务错误
                 if result.get("type") == "error":
                     msg = result.get("msg", "未知错误")
+                    # 风控提示（验证码/账号异常/风控）优先于"需要重新登录"判定：
+                    # 这类 msg 里常带"登录"二字，若先走重登分支就会变成"风控中反复重登"，
+                    # 正是最伤账号的行为。
+                    if risk_guard.enabled():
+                        hit, reason = risk_guard.classify_business_error(msg)
+                        if hit:
+                            increment("sync_engine_risk_trips_total")
+                            await risk_guard.trip("global", reason, msg[:500])
+                            raise risk_guard.RiskControlError("global", reason, msg[:200])
                     # 某些错误需要重新登录
                     if "登录" in msg or "认证" in msg:
                         logger.warning("认证错误，尝试重新登录: {}", msg)
@@ -458,15 +664,24 @@ class QLAPIClient:
 
                 breaker.record_success()
                 logger.debug("API 响应: {} type={}", method, result.get("type"))
+                # AIMD 加性回升（内部 10s 节流，失败安全）：持续成功说明对方吃得下
+                await self.rate_limiter.note_success(get_global_rate())
                 return result
 
             except CircuitOpenError:
                 # 理论上到不了这里（before_request 在 try 之外），保险起见原样上抛
                 raise
 
+            except (risk_guard.RiskControlError, quota.DailyBudgetExceeded):
+                # 语义异常：**不重试、不计熔断、不上报"请求失败"** ——
+                # 它们说的不是"这次请求失败了"，而是"现在根本不该再发请求了"。
+                # 重试/计数只会把噪音塞进指标，把真正需要人动手的信号埋掉。
+                raise
+
             except httpx.HTTPStatusError as e:
                 status = int(e.response.status_code)
                 last_error = e
+                increment("sync_engine_requests_failed_total")
                 if status == 401:
                     # 会话过期：先重登再一次（认证问题不计熔断）
                     logger.warning("HTTP 401，尝试重新登录")
@@ -477,7 +692,10 @@ class QLAPIClient:
                 breaker.record_failure(e)
 
                 if status == 429:
-                    # 限流：优先按 Retry-After 等（受 cap 约束），等完再试
+                    # 限流：先让 AIMD 降速（同账号所有桶一起降），再按 Retry-After 等。
+                    # 顺序不能反 —— 等完重试时用的是新速率，否则等完还按老速率打。
+                    increment("sync_engine_rate_limited_total")
+                    await self.rate_limiter.note_rate_limited(get_global_rate())
                     wait, source = wait_from_response(e.response, attempt)
                     if attempt < 2:
                         logger.warning(
@@ -509,6 +727,7 @@ class QLAPIClient:
             except (httpx.TimeoutException, httpx.TransportError) as e:
                 # 超时 / 连接类错误（连接被拒、对端复位、读超时）都算"对方不可用"
                 last_error = e
+                increment("sync_engine_requests_failed_total")
                 breaker.record_failure(e)
                 if attempt < 2:
                     wait = backoff_delay(attempt)

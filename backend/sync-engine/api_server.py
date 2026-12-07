@@ -23,6 +23,7 @@ from sqlalchemy import text
 
 from adapters.mapping import BILL_TYPE_TABLE_MAPPING
 from config import settings
+from core import risk_guard
 from core.db import get_session_factory
 from core.job_recorder import TRIGGER_API
 # 审计只记「谁清了哪张表、多少行」，不含行内容；redact_text 用于擦掉异常文本里可能带的口令
@@ -194,6 +195,9 @@ async def health_check(request: web.Request) -> web.Response:
             # 下面两个是**附加**诊断位，只增不改：DB 不通时它们的结构保持为 -1 / 空列表
             "runningJobsInDb": readiness["runningJobsInDb"],
             "deadLettersByStatus": readiness["deadLettersByStatus"],
+            # 风控停机（kill switch）状态：true = 已停止一切外发请求，需人工复位
+            # （POST /api/sync/guard/reset）。只读内存、不查库，所以这里不会失败。
+            "riskGuardTripped": risk_guard.is_tripped(),
         },
     })
 
@@ -387,6 +391,31 @@ async def metrics(request: web.Request) -> web.Response:
     )
 
     body = "\n".join(lines) + "\n"
+    # ── 追加：引擎内部指标（风控/配额/AIMD/登录）与两个实时 gauge ──
+    # 这些是 `core.engine_metrics` 里的进程内累计量（请求数、429 数、风控触发数、
+    # 登录次数…）。`render_prometheus()` 在没有任何指标时返回空串，拼上去仍是合法文本
+    # （Python 字符串的隐式 str，绝不会变成 None 或 "None"）。
+    #
+    # 两个 gauge 在这里现算：/metrics 是抓取入口，页面不必再打一次 /api/sync/limits。
+    from adapters.sources.ql361.client import get_global_rate
+    from core.engine_metrics import render_prometheus as render_engine_metrics, set_gauge
+
+    try:
+        set_gauge("sync_engine_current_rps", get_global_rate())
+        set_gauge("sync_engine_guard_tripped", 1.0 if risk_guard.is_tripped() else 0.0)
+        # 熔断器状态：1=open（正在拒绝请求），0=closed/half_open。
+        # 加上 failures 便于看"是不是刚刚连续失败到阈值"。
+        from core.circuit import snapshot as circuit_snapshot
+
+        for ckey, csnap in circuit_snapshot().items():
+            set_gauge("sync_engine_circuit_open",
+                      1.0 if csnap.get("state") == "open" else 0.0,
+                      {"key": ckey})
+            set_gauge("sync_engine_circuit_failures",
+                      float(csnap.get("failures", 0) or 0), {"key": ckey})
+    except Exception as e:                      # noqa: BLE001 - 指标端点不能因此 500
+        logger.debug("写入引擎 gauge 失败（忽略）: {}", str(e)[:160])
+    body = body + render_engine_metrics()
     # Content-Type 必须是 `text/plain; version=0.0.4`（Prometheus 文本格式的版本号，
     # 抓取端会据此解析；只写 text/plain 也认，但显式带版本更规范）。
     return web.Response(
@@ -2103,7 +2132,15 @@ async def set_rate(request: web.Request) -> web.Response:
     from adapters.sources.ql361.client import set_global_rate
 
     applied = set_global_rate(rps)
-    logger.warning("运行时调整请求速率: {} 请求/秒（作用于 {} 个令牌桶）", rps, applied)
+    # 日志里同时打印 AIMD 上限（`get_global_rate()` 是上限 ceiling，AIMD 只在上限之下回调）：
+    # 排查"我设了 10 怎么实际只有 4"时，一眼能看出是自适应在让路，还是设错了。
+    from adapters.sources.ql361.client import get_global_rate
+
+    logger.warning(
+        "运行时调整请求速率: {} 请求/秒（作用于 {} 个令牌桶；AIMD ceiling={:.2f}，"
+        "被 429 时会自适应降到 ceiling 以下）",
+        rps, applied, get_global_rate(),
+    )
     return web.json_response({"success": True, "rps": rps, "appliedTo": applied})
 
 
@@ -2207,6 +2244,96 @@ async def get_state(request: web.Request) -> web.Response:
     })
 
 
+# ══════════════════════════════════════════════════════════════════
+# 风控停机（kill switch）与限速状态：运维读 + 人工复位
+# ══════════════════════════════════════════════════════════════════
+#
+# 为什么单独给这三个端点，而不是塞进 /api/sync/state：
+#   · state 是**页面高频轮询**的（按钮文案用它），而 guard 的快照会查库（看别的副本）；
+#     混在一起等于每次轮询都多一次 SELECT。
+#   · 复位是**不可逆的放宽动作**（放行所有外发请求），必须是个显式的 POST，
+#     而且要能带 actor 留痕 —— 塞进 state 里既不安全也不可审计。
+
+async def get_guard(request: web.Request) -> web.Response:
+    """
+    风控停机状态（`GET /api/sync/guard?key=global`）。
+
+    <p>返回 `local` 与 `db` 两个视角：多副本时\"本进程还在停、DB 已被复位\"（或反过来）
+    都是可疑状态，合成一个字段就看不出来了。见 `core/risk_guard.snapshot`。</p>
+
+    <p>**永不 500**：`snapshot()` 自己已经把异常全兜住了（出问题时恰恰最需要看状态）。</p>
+    """
+    key = str(request.query.get("key") or risk_guard.DEFAULT_KEY)
+    snap = await risk_guard.snapshot(key)
+    return web.json_response({"success": True, **snap})
+
+
+async def reset_guard(request: web.Request) -> web.Response:
+    """
+    人工复位风控停机（`POST /api/sync/guard/reset`，body 可空）。
+
+    Body: `{"key": "global", "actor": "ops@xx"}`（两者都可选，默认 `global` / `manual`）。
+
+    <p><b>这是唯一能解除停机的手段</b>（`SYNC_RISK_GUARD_COOLDOWN_SECONDS` 默认 0 = 永不自动
+    复位）。放行前必须确认源站那边已经解封、出口 IP 已处理干净 —— 否则下一轮请求会立刻
+    再次触发停机，反而把\"到底解没解封\"这个信息搅浑。</p>
+
+    `wasTripped` 表示复位**之前**是否处于停机（false = 本来就没停，属正常情况）。
+    """
+    body: Dict[str, Any] = {}
+    try:
+        raw = await request.text()
+        if raw and raw.strip():
+            body = await request.json() or {}
+            if not isinstance(body, dict):
+                body = {}
+    except Exception:                              # noqa: BLE001 - 兼容空体/非 JSON
+        body = {}
+
+    key = str(body.get("key") or risk_guard.DEFAULT_KEY)
+    actor = str(body.get("actor") or "manual")
+    was = await risk_guard.reset(key, actor)
+    logger.warning("收到风控复位请求：key={} actor={} 复位前状态={}", key, actor,
+                   "停机" if was else "未停机")
+    return web.json_response({
+        "success": True,
+        "wasTripped": was,
+        "snapshot": await risk_guard.snapshot(key),
+    })
+
+
+async def get_limits(request: web.Request) -> web.Response:
+    """
+    当前对外请求的**限速/保护配置与实时状态**（`GET /api/sync/limits`）。
+
+    <p>给运维页与排障用：一眼看清\"现在按多快打、今天还剩多少额度、抖动多大、
+    风控有没有停\"。除 `dailyUsage` 会读一次今日配额表（失败时回落进程内计数、绝不抛）
+    外，其余都是读内存/读配置；整体不访问源站。</p>
+
+    <ul>
+      <li>`rps` —— 运维设定的上限（ceiling）；实际速率可能因 AIMD 降得更低，
+          看 `/api/sync/guard` 或配额快照里的 `aimdRate`；</li>
+      <li>`liveLimiters` —— 当前活着的令牌桶数（= 正在跑的同步数），0 是正常状态；</li>
+      <li>`dailyBudget` —— 每账号每日请求上限，0 = 不启用；</li>
+      <li>`guardTripped` —— 风控是否停机（停机时所有外发请求都会被拒绝）。</li>
+    </ul>
+    """
+    from adapters.sources.ql361.client import get_global_rate, live_limiter_count
+    from core import quota
+
+    return web.json_response({
+        "success": True,
+        "rps": get_global_rate(),
+        "liveLimiters": live_limiter_count(),
+        "dailyBudget": settings.SYNC_DAILY_BUDGET,
+        "cronJitterSeconds": settings.SYNC_CRON_JITTER_SECONDS,
+        "sessionPersist": settings.SYNC_SESSION_PERSIST,
+        "guardTripped": risk_guard.is_tripped(),
+        # 今日各账号桶的已用额度（DB 不可用时回落进程内计数；绝不抛）
+        "dailyUsage": await quota.list_daily_usage(20),
+    })
+
+
 async def reload_mapping_cache(request: web.Request) -> web.Response:
     """
     让引擎立即失效字段映射缓存。
@@ -2260,6 +2387,11 @@ def create_app() -> web.Application:
     app.router.add_post("/api/sync/resume", resume_sync)
     # 任务取消（按 job_id 直接停掉 asyncio.Task，见 cancel_sync 的说明）
     app.router.add_post("/api/sync/cancel", cancel_sync)
+    # 风控停机（kill switch）：读状态 + 人工复位（唯一能解除停机的手段，见 core/risk_guard.py）
+    app.router.add_get("/api/sync/guard", get_guard)
+    app.router.add_post("/api/sync/guard/reset", reset_guard)
+    # 限速/保护配置与实时状态（rps、活着的桶数、日预算、cron 抖动、风控是否停机）
+    app.router.add_get("/api/sync/limits", get_limits)
     return app
 
 

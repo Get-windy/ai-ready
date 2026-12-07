@@ -19,6 +19,20 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 #    与"配置没读到"八竿子打不着，极难排查（2026-09-28 实测踩到）。
 _ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 
+# ⚠️ 把 `.env` 的键**注入 os.environ**（不覆盖已有进程环境）。
+#
+# 为什么需要：pydantic-settings 只把 `.env` 读进 `settings` 对象，**不会**写回
+# `os.environ`。而 quota / risk_guard / scheduler / auth 这些模块为了支持"改环境变量
+# 即时生效（不用重启引擎）"是直接读 `os.environ` 的 —— 不注入的话，写在 `.env` 里的
+# `SYNC_DAILY_BUDGET` / `SYNC_RISK_GUARD` / `SYNC_AIMD_*` 对它们完全不可见，
+# 只有容器/k8s 注入的真实环境变量才生效，排查时极易误判成"配置没写对"。
+#
+# `override=False`：真实进程环境优先，与 pydantic-settings 的优先级一致。
+# python-dotenv 已在 requirements.txt 中（此前是未使用的依赖），不新增依赖。
+from dotenv import load_dotenv as _load_dotenv  # noqa: E402  （必须在 _ENV_FILE 之后）
+
+_load_dotenv(_ENV_FILE, override=False)
+
 
 class Settings(BaseSettings):
     """应用全局配置"""
@@ -231,6 +245,46 @@ class Settings(BaseSettings):
     # once 模式下数据写入的目标租户（必填，禁止默认落到别的租户）
     SOURCE_TENANT_ID: int = 0
     SOURCE_CONFIG_ID: int = 0
+
+    # ── 源站保护：风控 / 配额 / 自适应速率 / 会话复用 ──
+    #
+    # ⚠️ 这里的字段**只用于 API 展示与文档**（`/api/sync/limits` 等），真正的执行逻辑
+    # 在 `core/quota.py`、`core/risk_guard.py`、`scheduler.py`、`adapters/.../auth.py` 里，
+    # 它们**调用时直接读同名环境变量**。所以这里给出默认值即可，不要在子模块里改成
+    # 只读本 settings —— 那会让"改 env 即时生效（不用重启引擎）"这条能力消失。
+    # 两边的默认值必须一致，改了请一起改（各自文件顶部都有说明）。
+    #
+    # 为什么不统一：引擎被后端按需热启动，重启会中断正在跑的同步；运维调个预算/冷却时间
+    # 就该生效，不该为此停一次同步。
+    SYNC_RISK_GUARD: bool = True
+    # 0 = 不启用；>0 = 按**源站账号**计的每日请求上限（跨副本共享，见 core/quota.py）。
+    # 超了当天直接停到次日（DailyBudgetExceeded，不重试）—— 这是一种"自我限损"，
+    # 适合按套餐/按量计费的源站；默认 0 表示不限制。
+    SYNC_DAILY_BUDGET: int = 0
+    # cron 触发时的随机抖动上限（秒）：多租户常填同一个 cron，整点一起打源站就是自造限流。
+    # 默认 180s，`scheduler.cron_jitter_seconds()` 上限 600s；分时 tick 不受它影响。
+    SYNC_CRON_JITTER_SECONDS: int = 180
+    # 登录会话加密落盘复用（重启免重登）：ql361 是"后登录踢前登录"，少登一次就少踢一次。
+    SYNC_SESSION_PERSIST: bool = True
+    # 复用会话的最长时长（分钟）：480 = 8 小时，跨一次夜班/发版窗口仍可复用。
+    SYNC_SESSION_MAX_AGE_MINUTES: int = 480
+    # 配额落库开关：关闭后只用进程内状态（单测/DB 不可用时的应急开关）。
+    SYNC_QUOTA_DB_ENABLED: bool = True
+    # AIMD 自适应速率：被 429 乘性降速、持续成功加性回升（见 core/quota.py）
+    SYNC_AIMD_ENABLED: bool = True
+    # 降速下限（请求/秒）：再被限流也不低于它，否则等于把同步停掉
+    SYNC_AIMD_MIN_RPS: float = 0.5
+    # 乘性下降系数，必须在 (0,1)；越界按 0.8 处理
+    SYNC_AIMD_DECREASE: float = 0.8
+    # 加性回升系数，必须 >1；<=1 速率永远爬不回来
+    SYNC_AIMD_INCREASE: float = 1.05
+    # 距上次 429 安静多久才允许回升（秒）
+    SYNC_AIMD_RECOVER_SECONDS: int = 60
+    # 风控停机自动复位冷却（秒）：**0 = 只能人工复位**（默认）。
+    # 源站风控记住我们多久、IP 是否还在名单里都不可知，自动放行就是拿账号试探。
+    SYNC_RISK_GUARD_COOLDOWN_SECONDS: int = 0
+    # 未停机时，向 DB 同步"别的副本是否已停机"的最小间隔（秒）
+    SYNC_GUARD_POLL_SECONDS: float = 5.0
 
 
     @property
