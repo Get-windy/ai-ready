@@ -1,8 +1,7 @@
-﻿# 启动 SSH 反向隧道：生产 host 127.0.0.1:7890 -> 本机 127.0.0.1:7890（本地 CONNECT 代理）。
+﻿# 启动 SSH 反向隧道（带自动重连）：生产 host 127.0.0.1:7890 -> 本机 127.0.0.1:7890。
 #
-# 只有这一条反向隧道，不再有 DB/API/control 的 -L/-R。
-# 生产侧 socat（ai-ready-onprem-proxy-relay.service）再把 172.17.0.1:7890
-# 桥到 127.0.0.1:7890，供 sync-engine 容器用 HTTPS_PROXY 访问。
+# 只有这一条反向隧道。本地是移动宽带、公网 IP 会变，所以真正的 SSH 连接交给
+# tunnel-loop.ps1 循环：连接一断，5 秒后自动重连，不需要手工重启。
 #
 # 用法：
 #   powershell -ExecutionPolicy Bypass -File .\tunnel.ps1
@@ -17,40 +16,39 @@ param(
 $ErrorActionPreference = "Stop"
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $pidFile = Join-Path $here "tunnel.pid"
-$outLog = Join-Path $here "tunnel.out.log"
-$errLog = Join-Path $here "tunnel.err.log"
+$sshPidFile = Join-Path $here "tunnel.ssh.pid"
 
-# 已有 pid 且进程存活，则要求先停，避免同端口重复 -R 冲突
+# 已有守护进程存活，则要求先停，避免同端口重复 -R 冲突
 if (Test-Path $pidFile) {
   $old = (Get-Content $pidFile -ErrorAction SilentlyContinue | Select-Object -First 1)
   if ($old -and (Get-Process -Id $old -ErrorAction SilentlyContinue)) {
-    throw "隧道已在运行 (pid=$old)。先执行 .\stop-proxy.ps1 再启动。"
+    throw "隧道守护已在运行 (pid=$old)。先执行 .\stop-proxy.ps1 再启动。"
   }
   Remove-Item $pidFile -ErrorAction SilentlyContinue
 }
 
-# 恢复可能残留的日志，避免 Redirect 报文件占用
-Remove-Item $outLog, $errLog -Force -ErrorAction SilentlyContinue
-
-$sshArgs = @(
-  "-N",
-  "-p", "$SshPort",
-  "-i", $KeyPath,
-  "-o", "ExitOnForwardFailure=yes",
-  "-o", "ServerAliveInterval=30",
-  "-o", "ServerAliveCountMax=3",
-  "-R", "127.0.0.1:${ProxyPort}:127.0.0.1:${ProxyPort}",
-  $Server
-)
-
-$p = Start-Process -FilePath "ssh" -ArgumentList $sshArgs -WindowStyle Hidden `
-  -RedirectStandardOutput $outLog -RedirectStandardError $errLog -PassThru
-$p.Id | Set-Content -Encoding ascii $pidFile
-
-Start-Sleep -Seconds 2
-if ($p.HasExited) {
-  Remove-Item $pidFile -ErrorAction SilentlyContinue
-  throw "隧道启动失败（ssh 已退出，exit=$($p.ExitCode)），查看 $errLog"
+$loopScript = Join-Path $here "tunnel-loop.ps1"
+if (-not (Test-Path $loopScript)) {
+  throw "缺少 $loopScript"
 }
 
-Write-Host "隧道已启动 pid=$($p.Id)：remote 127.0.0.1:${ProxyPort} -> 本地 127.0.0.1:${ProxyPort}"
+$loopArgs = @(
+  "-NoProfile",
+  "-ExecutionPolicy", "Bypass",
+  "-File", $loopScript,
+  "-Server", $Server,
+  "-SshPort", "$SshPort",
+  "-KeyPath", $KeyPath,
+  "-ProxyPort", "$ProxyPort"
+)
+$p = Start-Process -FilePath "powershell.exe" -ArgumentList $loopArgs -WindowStyle Hidden -PassThru
+$p.Id | Set-Content -Encoding ascii $pidFile
+
+Start-Sleep -Seconds 3
+if ($p.HasExited) {
+  Remove-Item $pidFile -ErrorAction SilentlyContinue
+  throw "隧道守护启动失败（powershell 已退出）。查看 $sshPidFile 对应的 ssh 日志。"
+}
+
+Write-Host "隧道守护已启动 pid=$($p.Id)：remote 127.0.0.1:${ProxyPort} -> 本地 127.0.0.1:${ProxyPort}"
+Write-Host "（本地公网 IP 变化时，守护进程会自动重连；当前 ssh pid 见 tunnel.ssh.pid）"
