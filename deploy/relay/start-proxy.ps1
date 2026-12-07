@@ -13,6 +13,17 @@ param(
 $ErrorActionPreference = "Stop"
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 
+# 登录自启时 Docker Desktop 可能还没就绪：先等它（最多 120 秒）
+$dockerReady = $false
+for ($i = 0; $i -lt 60; $i++) {
+  docker info *> $null
+  if ($LASTEXITCODE -eq 0) { $dockerReady = $true; break }
+  Start-Sleep -Seconds 2
+}
+if (-not $dockerReady) {
+  throw "Docker Desktop 在 120 秒内仍未就绪，无法启动本地中转"
+}
+
 Push-Location (Join-Path $here "proxy")
 try {
   Write-Host "==> docker compose up -d --build"
