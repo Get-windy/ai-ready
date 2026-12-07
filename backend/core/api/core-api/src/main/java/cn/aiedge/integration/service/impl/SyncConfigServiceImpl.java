@@ -99,6 +99,8 @@ public class SyncConfigServiceImpl implements SyncConfigService {
                             Map.of("code", "501", "name", "采购入库单"),
                             Map.of("code", "502", "name", "采购退货单"),
                             Map.of("code", "504", "name", "采购订单"),
+                            // 508 采购费用分摊：分摊进入库成本，引擎已登记（2026-10-15）
+                            Map.of("code", "508", "name", "采购费用分摊单"),
                             // 库存
                             Map.of("code", "702", "name", "调拨单"),
                             Map.of("code", "705", "name", "报损单"),
@@ -106,6 +108,11 @@ public class SyncConfigServiceImpl implements SyncConfigService {
                             Map.of("code", "707", "name", "成本调价单"),
                             Map.of("code", "709", "name", "抽盘"),
                             Map.of("code", "711", "name", "其他出库单"),
+                            // 715 借出 / 733 组装：引擎已登记。此前漏在本兜底清单里，
+                            // 导致配置勾选后保存前校验误报「未知的单据类型编码」。
+                            // ⚠️ 新增引擎单据类型时必须同步这里（真源：引擎 SOURCE_REGISTRY）。
+                            Map.of("code", "715", "name", "借出单"),
+                            Map.of("code", "733", "name", "组装单"),
                             // 资金 / 往来
                             Map.of("code", "801", "name", "收款单"),
                             Map.of("code", "802", "name", "付款单"),
@@ -122,8 +129,8 @@ public class SyncConfigServiceImpl implements SyncConfigService {
                             Map.of("code", "904", "name", "其他收入单"))),
                     Map.entry("billGroups", List.of(
                             Map.of("key", "销售数据", "label", "销售数据", "billTypes", List.of("601", "602", "603", "604", "605", "607", "612")),
-                            Map.of("key", "采购数据", "label", "采购数据", "billTypes", List.of("501", "502", "504")),
-                            Map.of("key", "库存数据", "label", "库存数据", "billTypes", List.of("702", "705", "706", "707", "709", "711")),
+                            Map.of("key", "采购数据", "label", "采购数据", "billTypes", List.of("501", "502", "504", "508")),
+                            Map.of("key", "库存数据", "label", "库存数据", "billTypes", List.of("702", "705", "706", "707", "709", "711", "715", "733")),
                             Map.of("key", "资金往来", "label", "资金往来", "billTypes", List.of("801", "802", "803", "804", "805", "806", "807", "808", "809")),
                             // 905（对方会计凭证）已停用（2026-10-18）：本系统总账由业务单据自算，
                             // 不再同步对方凭证，也不在可选清单里暴露，避免被重新勾选。
