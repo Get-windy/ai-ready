@@ -43,7 +43,6 @@ public class SyncJob {
 
     /** 主键：雪花 ID（迁移里是 `BIGINT PRIMARY KEY`，没有 DB 默认值） */
     @TableId(type = IdType.ASSIGN_ID)
-    @TableField("id")
     private Long id;
 
     /** 归属租户（插件自动注入读条件；写入由业务显式赋值） */

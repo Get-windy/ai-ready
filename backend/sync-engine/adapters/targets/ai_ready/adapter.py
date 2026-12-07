@@ -979,10 +979,12 @@ class AiReadyTargetAdapter(TargetAdapter):
              if n > dropped_before.get((t, c), 0)),
             key=lambda x: -x[2],
         )
-        if dropped:
+        if dropped and bill_type not in _DROPPED_WARNED:
+            _DROPPED_WARNED.add(bill_type)
             logger.warning(
                 "单据 {} 有 {} 处映射的**目标列在目标表里不存在**（有值却被裁掉、不会落库）: {}"
-                " —— 多为映射写错列名或目标表缺列，可用 tools/seed-sync-field-mappings.py --dry 复核",
+                " —— 多为映射写错列名或目标表缺列，可用 tools/seed-sync-field-mappings.py --dry 复核"
+                "（同一单据类型只告警一次，后续不再刷屏）",
                 bill_type, len(dropped),
                 "; ".join(f"{t}.{c}×{n}" for t, c, n in dropped[:12]),
             )
@@ -2140,6 +2142,8 @@ async def _localize_image_columns(
 # 「有值、但目标表没有这一列」被裁掉的统计：(表名, 列名) -> 次数。
 # 批次结束时由 import_to_business_tables 汇总成一条 WARNING（见 _filter_by_columns）。
 _DROPPED_COLUMNS: Dict[Tuple[str, str], int] = {}
+# 每个单据类型的「目标列缺失」告警只打一次，避免每页刷一遍（83 条 × 上千页）
+_DROPPED_WARNED: Set[str] = set()
 
 
 async def _load_columns(session: AsyncSession, table: str) -> Dict[str, str]:

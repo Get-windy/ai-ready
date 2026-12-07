@@ -31,7 +31,6 @@ import java.time.LocalDateTime;
 public class SyncMappingProfile {
 
     @TableId(type = IdType.ASSIGN_ID)
-    @TableField("id")
     private Long id;
 
     /** 数据归属租户；0 = 平台通用 */

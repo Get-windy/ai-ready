@@ -36,7 +36,6 @@ import java.util.Map;
 public class SyncConnector {
 
     @TableId(type = IdType.ASSIGN_ID)
-    @TableField("id")
     private Long id;
 
     /** 连接器编码（唯一，如 ql361 / ai_ready） */

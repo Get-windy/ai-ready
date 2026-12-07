@@ -29,7 +29,6 @@ import java.util.Map;
 public class SyncValueMapping {
 
     @TableId(type = IdType.ASSIGN_ID)
-    @TableField("id")
     private Long id;
 
     /** 数据归属租户；0 = 平台通用 */

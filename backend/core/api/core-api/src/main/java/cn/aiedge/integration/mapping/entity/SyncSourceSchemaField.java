@@ -27,7 +27,6 @@ import java.time.LocalDateTime;
 public class SyncSourceSchemaField {
 
     @TableId(type = IdType.ASSIGN_ID)
-    @TableField("id")
     private Long id;
 
     private Long tenantId;

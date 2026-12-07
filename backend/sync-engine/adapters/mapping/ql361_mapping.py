@@ -330,7 +330,7 @@ COMMON_HEADER_FIELDS: List[HeaderRule] = [
     # ── 数量 / 物理属性 ──
     ("qty",                 ["total_quantity"], "to_float"),
     ("outqty",              ["shipped_quantity"], "to_float"),
-    ("returnqty",           ["return_quantity"], "to_float"),
+    ("returnqty",           ["return_quantity", "returned_quantity"], "to_float"),
     ("weight",              ["total_weight", "weight"], "to_float"),
     ("volume",              ["total_volume", "volume"], "to_float"),
     ("print_count",         ["print_count"], "to_int"),
@@ -1554,11 +1554,11 @@ DETAIL_FIELD_MAPPINGS: Dict[str, List[DetailRule]] = {
         # ── 单位 ──
         ("nufullname",    ["unit", "product_unit"],            "none_if_empty"),
         ("mufullname",    ["small_unit"],                      "none_if_empty"),
-        ("bufullname",    ["pricing_unit"],                    "none_if_empty"),
+        ("bufullname",    ["pricing_unit", "product_unit", "small_unit"], "none_if_empty"),
 
         # ── 货位 / 区域 ──
         ("gpcode",        ["location"],                        "none_if_empty"),
-        ("sacode",        ["area"],                            "none_if_empty"),
+        ("sacode",        ["area", "region"],                    "none_if_empty"),
 
         # ── 批号 / 生产日期 / 有效期 ──
         ("batchno",       ["batch_code", "batch_no"],          "none_if_empty"),

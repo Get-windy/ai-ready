@@ -28,7 +28,6 @@ import java.util.Map;
 public class SyncMappingRevision {
 
     @TableId(type = IdType.ASSIGN_ID)
-    @TableField("id")
     private Long id;
 
     private Long profileId;
