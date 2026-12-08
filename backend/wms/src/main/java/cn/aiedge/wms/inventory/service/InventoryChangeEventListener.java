@@ -164,7 +164,7 @@ public class InventoryChangeEventListener {
         // 来源上下文一并传下去：这条路径没有 WMS 库位账，erp_stock_log 就是这家租户
         // **唯一**的库存流水，来源单据/操作人丢了就等于流水没有查得到它的钥匙
         StockChangeContext ctx = new StockChangeContext(
-                e.getSourceType(), e.getSourceId(), e.getSourceNo(),
+                e.getSourceType(), e.getSourceId(), e.getSourceItemId(), e.getSourceNo(),
                 UUID.randomUUID().toString(), e.getOperatorId(), e.getOperatorName());
         boolean ok;
         String action;

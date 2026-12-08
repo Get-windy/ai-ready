@@ -762,8 +762,9 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         // 外链同步来的订单是**只读镜像**：审批在源平台完成，本系统不得再走一遍 ——
         // 否则同一张单两边各审一次、结论还可能相反。下次同步会把源端的最终状态拉回来。
         assertNotFromSync(order);
-        if (order.getStatus() != 0) throw BusinessException.of(ErrorCodes.ORDER_STATE_INVALID, 409,
-                "只有草稿状态的订单可以提交审批");
+        // 统一状态迁移校验：只允许「草稿 → 待审核」
+        cn.aiedge.erp.sale.support.DocStatusGuard.assertTransit(
+                order.getStatus(), cn.aiedge.erp.sale.support.SaleOrderStatus.SUBMITTED);
         // 提交他人草稿等同于修改他人草稿
         if (!docOwnershipGuard.canEditDraft(order.getCreateBy())) {
             throw BusinessException.forbidden("无权提交他人的草稿");
@@ -982,9 +983,10 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
         // 与提交/审批/驳回同口径：同步来的订单是只读镜像，取消必须在源平台完成，
         // 否则本地取消会在下次同步时被源端状态覆盖，且库存/欠款回退只退了一半。
         assertNotFromSync(order);
-        if (order.getStatus() == null || order.getStatus() >= 4) {
-            throw BusinessException.badRequest("发货完成/交易完成/已取消的订单不能取消");
-        }
+        // 统一状态迁移校验：只有发货完成前才能取消；终态不可回退
+        Integer fromStatus = order.getStatus();
+        cn.aiedge.erp.sale.support.DocStatusGuard.assertTransit(
+                fromStatus, cn.aiedge.erp.sale.support.SaleOrderStatus.CANCELLED);
 
         // 取消时释放已预占库存：以 stock_reserved 标记为准（覆盖草稿/提交/审批各策略）；
         // 老数据没有该标记但状态 >=2 的，保留原解冻逻辑兜底。
@@ -1012,7 +1014,11 @@ public class SaleOrderServiceImpl extends ServiceImpl<SaleOrderMapper, SaleOrder
             }
         }
 
-        orderMapper.updateStatus(id, 6);
+        // 条件更新：并发下只有一个事务能把「当前状态 → 已取消」写成，后到者必须提示刷新
+        int statusUpdated = orderMapper.updateStatus(id, fromStatus, 6);
+        if (statusUpdated == 0) {
+            throw BusinessException.badRequest("订单状态已变化，请刷新后重试");
+        }
 
         saveAuditTrail(id, "CANCEL", StpUtil.getLoginIdAsLong(), getCurrentUserName(), reason);
         log.info("取消销售订单: orderId={}", id);

@@ -85,10 +85,9 @@ const userStore = useUserStore()
 const showLanguagePicker = ref(false)
 const showThemePicker = ref(false)
 
+// 移动端尚未接入 vue-i18n：只保留简体中文，避免选了 English 界面却不变。
 const languageOptions = [
-  { text: '简体中文', value: 'zh-CN' },
-  { text: '繁体中文', value: 'zh-TW' },
-  { text: 'English', value: 'en-US' }
+  { text: '简体中文', value: 'zh-CN' }
 ]
 
 const themeOptions = [

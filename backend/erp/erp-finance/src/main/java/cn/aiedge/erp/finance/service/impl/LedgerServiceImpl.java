@@ -13,6 +13,7 @@ import cn.aiedge.erp.finance.model.entity.Voucher;
 import cn.aiedge.erp.finance.model.entity.VoucherItem;
 import cn.aiedge.erp.finance.service.LedgerBulkContext;
 import cn.aiedge.erp.finance.service.LedgerService;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -148,8 +149,14 @@ public class LedgerServiceImpl implements LedgerService {
                 .collect(Collectors.toMap(AccountSubject::getSubjectCode, s -> s, (a, b) -> a));
 
         // ═══ 3. 按科目汇总账簿数据 ═══
+        // 只取「结束年度及以前」的账簿行：未来年度在本报表里永远不会被用到；
+        // fiscal_year 为 NULL 的历史脏行保留（期初取值依赖最早一行）。
+        final int endYear = end[0];
+        LambdaQueryWrapper<LedgerEntry> ledgerQuery = new LambdaQueryWrapper<>();
+        ledgerQuery.and(w -> w.le(LedgerEntry::getFiscalYear, endYear)
+                .or().isNull(LedgerEntry::getFiscalYear));
         Map<String, List<LedgerEntry>> entriesByCode = new LinkedHashMap<>();
-        for (LedgerEntry entry : ledgerEntryMapper.selectList(null)) {
+        for (LedgerEntry entry : ledgerEntryMapper.selectList(ledgerQuery)) {
             if (entry.getSubjectCode() == null) {
                 continue;
             }

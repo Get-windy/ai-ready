@@ -5,6 +5,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
@@ -132,6 +133,21 @@ public interface AutoCampaignQueryMapper {
             """)
     Map<String, Object> selectMemberByCard(@Param("memberCardNo") String memberCardNo,
                                            @Param("tenantId") Long tenantId);
+
+    /** 批量版：一次取回多张会员卡的展示信息，避免候选列表逐卡查询（N+1）。 */
+    @Select("""
+            <script>
+            SELECT p.id, p.party_code, p.party_name, p.member_name, p.member_card_no,
+                   COALESCE(pc.mobile, pc.phone, p.phone) AS mobile
+            FROM biz_party p
+            LEFT JOIN biz_party_contact pc ON pc.party_id = p.id AND pc.deleted = 0 AND pc.is_primary = 1
+            WHERE p.deleted = 0 AND p.tenant_id = #{tenantId}
+              AND p.member_card_no IN
+              <foreach collection="cards" item="card" open="(" separator="," close=")">#{card}</foreach>
+            </script>
+            """)
+    List<Map<String, Object>> selectMembersByCards(@Param("cards") Collection<String> cards,
+                                                   @Param("tenantId") Long tenantId);
 
     /** 会员卡到期前 N 天内 */
     @Select("""

@@ -52,9 +52,14 @@ public interface SaleOrderMapper extends BaseMapper<SaleOrder> {
     @Select("SELECT * FROM erp_sale_order WHERE order_no = #{orderNo} AND tenant_id = #{tenantId} AND deleted = 0")
     SaleOrder selectByOrderNo(@Param("orderNo") String orderNo, @Param("tenantId") Long tenantId);
 
-    /** 更新订单状态 */
-    @Update("UPDATE erp_sale_order SET status = #{status}, update_time = NOW() WHERE id = #{id}")
-    int updateStatus(@Param("id") Long id, @Param("status") Integer status);
+    /**
+     * 条件更新订单状态：只有当前状态仍等于 {@code fromStatus} 时才更新。
+     * 返回 0 表示订单已被他人处理（并发冲突），调用方必须提示刷新而不是静默成功。
+     */
+    @Update("UPDATE erp_sale_order SET status = #{status}, update_time = NOW() "
+            + "WHERE id = #{id} AND status = #{fromStatus} AND deleted = 0")
+    int updateStatus(@Param("id") Long id, @Param("fromStatus") Integer fromStatus,
+                     @Param("status") Integer status);
 
     /** 更新收款金额 */
     @Update("UPDATE erp_sale_order SET received_amount = received_amount + #{amount}, update_time = NOW() WHERE id = #{id}")

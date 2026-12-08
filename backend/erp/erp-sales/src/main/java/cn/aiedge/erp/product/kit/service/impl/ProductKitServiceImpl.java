@@ -1,5 +1,6 @@
 package cn.aiedge.erp.product.kit.service.impl;
 
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.erp.product.kit.entity.ProductKit;
 import cn.aiedge.erp.product.kit.entity.ProductKitItem;
 import cn.aiedge.erp.product.kit.mapper.ProductKitItemMapper;
@@ -112,7 +113,7 @@ public class ProductKitServiceImpl extends ServiceImpl<ProductKitMapper, Product
     public ProductKit updateKit(Long kitId, ProductKit kit, List<ProductKitItem> items) {
         ProductKit existing = getById(kitId);
         if (existing == null) {
-            throw new RuntimeException("套装不存在");
+            throw BusinessException.notFound("套装不存在");
         }
         kit.setId(kitId);
         updateById(kit);
@@ -141,7 +142,7 @@ public class ProductKitServiceImpl extends ServiceImpl<ProductKitMapper, Product
     public ProductKit copyKit(Long kitId) {
         ProductKit source = getById(kitId);
         if (source == null) {
-            throw new RuntimeException("套装不存在");
+            throw BusinessException.notFound("套装不存在");
         }
         ProductKit copy = new ProductKit();
         copy.setKitName(source.getKitName() + "(副本)");
@@ -161,7 +162,7 @@ public class ProductKitServiceImpl extends ServiceImpl<ProductKitMapper, Product
     public void activateKit(Long kitId) {
         ProductKit kit = getById(kitId);
         if (kit == null) {
-            throw new RuntimeException("套装不存在");
+            throw BusinessException.notFound("套装不存在");
         }
         kit.setActive(true);
         updateById(kit);
@@ -172,7 +173,7 @@ public class ProductKitServiceImpl extends ServiceImpl<ProductKitMapper, Product
     public void deactivateKit(Long kitId) {
         ProductKit kit = getById(kitId);
         if (kit == null) {
-            throw new RuntimeException("套装不存在");
+            throw BusinessException.notFound("套装不存在");
         }
         kit.setActive(false);
         updateById(kit);
@@ -239,7 +240,7 @@ public class ProductKitServiceImpl extends ServiceImpl<ProductKitMapper, Product
     public ProductKitItem addKitItem(Long kitId, ProductKitItem item) {
         ProductKit kit = getById(kitId);
         if (kit == null) {
-            throw new RuntimeException("套装不存在");
+            throw BusinessException.notFound("套装不存在");
         }
         List<ProductKitItem> existingItems = getKitItems(kitId);
         item.setKitId(kitId);
@@ -258,7 +259,7 @@ public class ProductKitServiceImpl extends ServiceImpl<ProductKitMapper, Product
     public ProductKitItem updateKitItem(Long itemId, ProductKitItem item) {
         ProductKitItem existing = kitItemMapper.selectById(itemId);
         if (existing == null) {
-            throw new RuntimeException("套装组件不存在");
+            throw BusinessException.notFound("套装组件不存在");
         }
         item.setId(itemId);
         calculateItemCost(item);
@@ -272,7 +273,7 @@ public class ProductKitServiceImpl extends ServiceImpl<ProductKitMapper, Product
     public void removeKitItem(Long itemId) {
         ProductKitItem item = kitItemMapper.selectById(itemId);
         if (item == null) {
-            throw new RuntimeException("套装组件不存在");
+            throw BusinessException.notFound("套装组件不存在");
         }
         kitItemMapper.deleteById(itemId);
         calculateKitCost(item.getKitId());
@@ -283,7 +284,7 @@ public class ProductKitServiceImpl extends ServiceImpl<ProductKitMapper, Product
     public void deleteKit(Long kitId) {
         ProductKit kit = getById(kitId);
         if (kit == null) {
-            throw new RuntimeException("套装不存在");
+            throw BusinessException.notFound("套装不存在");
         }
         // 先级联逻辑删除组件行（erp_product_kit_item.deleted，@TableLogic），避免残留孤儿行
         kitItemMapper.delete(new LambdaQueryWrapper<ProductKitItem>()

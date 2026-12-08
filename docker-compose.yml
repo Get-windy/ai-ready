@@ -49,6 +49,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    # pg 崩溃或宿主机重启后自愈；缺了它 backend 的 depends_on: service_healthy 会让整栈起不来
+    restart: unless-stopped
 
   # Redis：Sa-Token 会话、权限缓存、接口限流、打印分布式锁的硬依赖。
   # prod 环境的 application.yml 默认 host=localhost，必须在这里显式指向容器名。

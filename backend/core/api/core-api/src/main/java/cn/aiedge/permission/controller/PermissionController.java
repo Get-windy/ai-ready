@@ -1,5 +1,6 @@
 package cn.aiedge.permission.controller;
 
+import cn.aiedge.base.config.MyBatisPlusConfig;
 import cn.aiedge.permission.annotation.RequirePermission;
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.aiedge.permission.dto.RoleDTO;
@@ -88,7 +89,23 @@ public class PermissionController {
     @PostMapping("/user/assign-roles")
     @RequirePermission("tenant-admin:role:assign")
     public void assignUserRoles(@RequestBody UserRoleDTO dto) {
-        permissionService.assignUserRoles(dto.getUserId(), dto.getTenantId(), dto.getRoleIds());
+        permissionService.assignUserRoles(dto.getUserId(), scopedTenantId(dto.getTenantId()), dto.getRoleIds());
+    }
+
+    /**
+     * 授权目标租户收敛：非平台超管一律使用会话租户，忽略请求体里传入的 tenantId，
+     * 避免「拿到 tenant-admin 权限就能给任意租户授权」的跨租户提权。
+     * 平台超管保留按目标租户操作的能力（租户管理页依赖它）。
+     */
+    private Long scopedTenantId(Long requestedTenantId) {
+        if (MyBatisPlusConfig.isTenantScopeExempt()) {
+            return requestedTenantId;
+        }
+        Long current = MyBatisPlusConfig.getCurrentTenantIdValue();
+        if (current == null) {
+            throw new IllegalStateException("无法确定当前租户，拒绝跨租户授权");
+        }
+        return current;
     }
 
     @Operation(summary = "清除用户角色")
@@ -113,7 +130,7 @@ public class PermissionController {
     @PostMapping("/role/assign-permissions")
     @RequirePermission("tenant-admin:permission:assign")
     public void assignRolePermissions(@RequestBody RoleDTO dto) {
-        permissionService.assignRolePermissions(dto.getRoleId(), dto.getTenantId(), dto.getPermissionIds());
+        permissionService.assignRolePermissions(dto.getRoleId(), scopedTenantId(dto.getTenantId()), dto.getPermissionIds());
     }
 
     @Operation(summary = "清除角色权限")

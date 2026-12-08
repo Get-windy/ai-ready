@@ -78,6 +78,13 @@ export interface RequestOptions extends RetryConfig {
   params?: Record<string, any>
   /** 请求体（用于 delete 方法） */
   data?: any
+  /**
+   * 原始响应模式：
+   * - 不拼实例的 `/api` 前缀（调用方传入完整路径，例如 `/api/crm/...`）
+   * - 跳过业务解包（直接返回 response.data）
+   * 用于后端不返回统一 wrapper 的端点；token / 租户头仍由拦截器统一注入。
+   */
+  raw?: boolean
 }
 
 /** 扩展的 Axios 请求配置 */
@@ -86,6 +93,8 @@ interface ExtendedAxiosRequestConfig extends Partial<InternalAxiosRequestConfig>
   _retryCount?: number
   _skipAuthRefresh?: boolean
   _requestStartTime?: number
+  /** 原始响应模式（见 RequestOptions.raw） */
+  _raw?: boolean
 }
 
 // ── 默认重试配置 ────────────────────────────────────────
@@ -239,6 +248,11 @@ service.interceptors.response.use(
       if (duration > 2000) {
         console.warn(`[API] 慢请求: ${method} ${url} — ${duration}ms`)
       }
+    }
+
+    // 原始响应模式：不解包、不做 code 判断，直接把响应体交给调用方
+    if ((response.config as ExtendedAxiosRequestConfig)._raw) {
+      return response.data as any
     }
 
     // Blob 响应直接返回（文件下载等）
@@ -421,7 +435,7 @@ export function handleUnauthorized() {
     const userStore = useUserStore()
     userStore.token = ''
     userStore.userId = 0
-    userStore.tenantId = 1
+    userStore.tenantId = 0
     userStore.userInfo = null
     userStore.permissions = []
     userStore.roles = []
@@ -462,6 +476,11 @@ function buildConfig(options?: RequestOptions): ExtendedAxiosRequestConfig {
   if (options.params) config.params = options.params
   if (options.data !== undefined) config.data = options.data
   if (options._skipAuthRefresh) config._skipAuthRefresh = true
+  if (options.raw) {
+    // raw 模式使用调用方给的完整路径，不再拼实例的 /api 前缀
+    config.baseURL = ''
+    config._raw = true
+  }
 
   return config
 }
@@ -477,7 +496,7 @@ function buildConfig(options?: RequestOptions): ExtendedAxiosRequestConfig {
  */
 const REQUEST_OPTION_KEYS = new Set([
   'retry', 'maxRetries', 'retryDelay', 'shouldRetry', 'retryCondition',
-  '_skipAuthRefresh', 'headers', 'timeout', 'responseType', 'params', 'data',
+  '_skipAuthRefresh', 'headers', 'timeout', 'responseType', 'params', 'data', 'raw',
 ])
 
 function isRequestOptions(value: unknown): value is RequestOptions {

@@ -232,10 +232,18 @@ public class DispatchService {
         if (rider == null) {
             throw new DmsBusinessException("配送员不存在: " + riderId);
         }
+        // 一次批量取回任务，避免「每单一次 selectById」的 N+1；分批 500 防止 IN 列表过长。
+        Map<Long, DmsTask> taskMap = new LinkedHashMap<>();
+        for (int i = 0; i < taskIds.size(); i += 500) {
+            List<Long> chunk = taskIds.subList(i, Math.min(i + 500, taskIds.size()));
+            for (DmsTask task : taskMapper.selectBatchIds(chunk)) {
+                taskMap.putIfAbsent(task.getId(), task);
+            }
+        }
+
         for (Long taskId : taskIds) {
-            DmsTask task = null;
+            DmsTask task = taskMap.get(taskId);
             try {
-                task = taskMapper.selectById(taskId);
                 if (task == null) {
                     result.markFailed(taskId, null, "任务不存在或已删除");
                     continue;

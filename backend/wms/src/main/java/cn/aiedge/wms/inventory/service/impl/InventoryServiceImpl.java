@@ -173,7 +173,7 @@ public class InventoryServiceImpl implements InventoryService {
         // 两边带同一份 source/trace，才能按同一张单据把两轨流水对起来。
         // 返回 false 视为两轨不一致，抛异常回滚，不允许只成功一轨。
         if (!stockService.increaseStock(productId, warehouseId, quantity, unitPrice,
-                new StockChangeContext(sourceType, sourceId, sourceNo, traceId, operatorId, operatorName))) {
+                new StockChangeContext(sourceType, sourceId, null, sourceNo, traceId, operatorId, operatorName))) {
             throw new WmsBusinessException(
                     String.format("ERP轨库存镜像失败(increaseStock返回false): productId=%d, warehouseId=%d, quantity=%s",
                             productId, warehouseId, quantity));
@@ -243,7 +243,7 @@ public class InventoryServiceImpl implements InventoryService {
         // 历史差异已由迁移 V11.437.0 按 erp_stock 校准，此后若再失败说明 ERP 轨确实不足，
         // 应让本次作业失败并暴露出来，而不是悄悄放过继续累积差异。
         if (!stockService.decreaseStock(productId, warehouseId, quantity,
-                new StockChangeContext(sourceType, sourceId, sourceNo, traceId, operatorId, operatorName))) {
+                new StockChangeContext(sourceType, sourceId, null, sourceNo, traceId, operatorId, operatorName))) {
             log.error("ERP轨库存镜像扣减失败(erp_stock 可用量不足，两轨不一致需对账): productId={}, warehouseId={}, 应扣量={}, traceId={}",
                     productId, warehouseId, quantity, traceId);
             throw new WmsBusinessException(String.format(

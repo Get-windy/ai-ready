@@ -2,8 +2,7 @@
  * 批次/序列号管理 API 模块
  * 后端使用 BatchApiResponse 格式，需特殊处理
  */
-import axios from 'axios'
-import { getToken } from '@/utils/tokenRefresher'
+import request from '@/utils/request'
 
 // ── 类型定义 ──
 
@@ -109,22 +108,10 @@ interface BatchApiResponse<T> {
 const BASE_URL = '/api/erp/batch-sn'
 
 /**
- * 创建带有 Token 的请求头
- */
-function authHeaders() {
-  const token = getToken()
-  return token ? { Authorization: `Bearer ${token}` } : {}
-}
-
-/**
- * 通用 GET 请求
+ * 通用 GET 请求（raw 模式保留完整 /api 路径，token/租户头由拦截器统一注入）
  */
 async function get<T>(url: string, params?: Record<string, any>): Promise<T> {
-  const response = await axios.get(`${BASE_URL}${url}`, {
-    headers: authHeaders(),
-    params
-  })
-  const body = response.data as BatchApiResponse<T>
+  const body = await request.getWithOptions(`${BASE_URL}${url}`, { raw: true, params }) as BatchApiResponse<T>
   if (body.code === 'SUCCESS' || body.status === 200) {
     return body.data as T
   }
@@ -135,11 +122,7 @@ async function get<T>(url: string, params?: Record<string, any>): Promise<T> {
  * 通用 GET 请求（带分页响应）
  */
 async function getPage<T>(url: string, params?: Record<string, any>): Promise<{ records: T[]; total: number }> {
-  const response = await axios.get(`${BASE_URL}${url}`, {
-    headers: authHeaders(),
-    params
-  })
-  const body = response.data as BatchApiResponse<T[]>
+  const body = await request.getWithOptions(`${BASE_URL}${url}`, { raw: true, params }) as BatchApiResponse<T[]>
   if (body.code === 'SUCCESS' || body.status === 200) {
     // body.data 可能是 Page 对象 { records: [], total } 或直接数组
     const data = body.data as any
@@ -158,11 +141,7 @@ async function getPage<T>(url: string, params?: Record<string, any>): Promise<{ 
  * 通用 POST 请求
  */
 async function post<T>(url: string, data?: any, params?: Record<string, any>): Promise<T> {
-  const response = await axios.post(`${BASE_URL}${url}`, data, {
-    headers: authHeaders(),
-    params
-  })
-  const body = response.data as BatchApiResponse<T>
+  const body = await request.post(`${BASE_URL}${url}`, data, { raw: true, params }) as BatchApiResponse<T>
   if (body.code === 'SUCCESS' || body.code === 'CREATED' || body.status === 200 || body.status === 201) {
     return body.data as T
   }
@@ -173,11 +152,7 @@ async function post<T>(url: string, data?: any, params?: Record<string, any>): P
  * 通用 PUT 请求
  */
 async function put<T>(url: string, data?: any, params?: Record<string, any>): Promise<T> {
-  const response = await axios.put(`${BASE_URL}${url}`, data, {
-    headers: authHeaders(),
-    params
-  })
-  const body = response.data as BatchApiResponse<T>
+  const body = await request.put(`${BASE_URL}${url}`, data, { raw: true, params }) as BatchApiResponse<T>
   if (body.code === 'SUCCESS' || body.status === 200) {
     return body.data as T
   }
@@ -188,11 +163,7 @@ async function put<T>(url: string, data?: any, params?: Record<string, any>): Pr
  * 通用 DELETE 请求（暂无用到，为完整保留）
  */
 async function del<T = void>(url: string, params?: Record<string, any>): Promise<T> {
-  const response = await axios.delete(`${BASE_URL}${url}`, {
-    headers: authHeaders(),
-    params
-  })
-  const body = response.data as BatchApiResponse<T>
+  const body = await request.delete(`${BASE_URL}${url}`, { raw: true, params }) as BatchApiResponse<T>
   if (body.code === 'SUCCESS' || body.status === 200) {
     return body.data as T
   }
@@ -299,13 +270,13 @@ export const batchApi = {
 
   /** 更新批次状态 */
   updateStatus(batchIds: number[], newStatus: string): Promise<number> {
-    return axios.patch(`${BASE_URL}/batches/status`, batchIds, {
-      headers: authHeaders(),
+    return request.patch(`${BASE_URL}/batches/status`, batchIds, {
+      raw: true,
       params: { newStatus }
-    }).then(res => {
-      const body = res.data as BatchApiResponse<number>
-      if (body.code === 'SUCCESS' || body.status === 200) return body.data as number
-      throw new Error(body.message || '请求失败')
+    }).then(body => {
+      const res = body as BatchApiResponse<number>
+      if (res.code === 'SUCCESS' || res.status === 200) return res.data as number
+      throw new Error(res.message || '请求失败')
     })
   },
 
@@ -395,13 +366,13 @@ export const serialApi = {
 
   /** 更新序列号状态 */
   updateStatus(id: number, status: string, stage: string): Promise<SerialNumber> {
-    return axios.patch(`${BASE_URL}/serials/${id}/status`, null, {
-      headers: authHeaders(),
+    return request.patch(`${BASE_URL}/serials/${id}/status`, null, {
+      raw: true,
       params: { status, stage }
-    }).then(res => {
-      const body = res.data as BatchApiResponse<SerialNumber>
-      if (body.code === 'SUCCESS' || body.status === 200) return body.data as SerialNumber
-      throw new Error(body.message || '请求失败')
+    }).then(body => {
+      const res = body as BatchApiResponse<SerialNumber>
+      if (res.code === 'SUCCESS' || res.status === 200) return res.data as SerialNumber
+      throw new Error(res.message || '请求失败')
     })
   },
 

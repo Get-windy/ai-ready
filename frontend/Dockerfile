@@ -63,6 +63,9 @@ RUN printf '{"version":"%s","build_time":"%s","environment":"production"}\n' \
 # 复制Nginx配置（安全头单独成文件，供各 location include）
 COPY nginx.conf /etc/nginx/nginx.conf
 COPY nginx.default.conf /etc/nginx/conf.d/default.conf
+# default.conf 通过 `include /etc/nginx/app-locations.conf` 引入业务 location；
+# 此前漏了这一步，镜像单独运行（未挂载宿主机 ./nginx）时 nginx 会因找不到该文件启动失败。
+COPY nginx-app-locations.conf /etc/nginx/app-locations.conf
 COPY nginx-security-headers.conf /etc/nginx/conf.d/security-headers.conf
 
 # 复制健康检查脚本

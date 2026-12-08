@@ -311,7 +311,7 @@ public class StockOverflowServiceImpl extends ServiceImpl<StockOverflowMapper, S
                 move.setValidityDate(item.getExpiryDate() != null ? item.getExpiryDate().atStartOfDay() : null);
                 // 来源上下文：让 erp_stock_log 的流水能按报溢单号回溯
                 if (!stockService.recordStockIn(move, new cn.aiedge.erp.stock.service.StockService.StockChangeContext(
-                        "STOCK_OVERFLOW", o.getId(), o.getOverflowNo(), null, null, null))) {
+                        "STOCK_OVERFLOW", o.getId(), item.getId(), o.getOverflowNo(), null, null, null))) {
                     throw BusinessException.badRequest("报溢入库失败，商品：" + item.getProductName());
                 }
                 // 批次台账：仓库级账已增加，同事务累加批次可用量

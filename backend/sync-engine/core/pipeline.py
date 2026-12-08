@@ -587,6 +587,19 @@ class SyncPipeline:
                     except ValueError:
                         logger.warning("解析上次同步时间失败: {}", last_sync_str)
 
+            # 回看重叠统一放在编排层：任何源适配器都生效，而不是只有 ql361 自己减。
+            # 宁可重复拉（写入是幂等 upsert），也不能因源端秒级/时区误差漏单。
+            if last_sync is not None:
+                try:
+                    from datetime import timedelta
+                    from config import settings
+                    overlap = max(0, int(getattr(settings, "SYNC_WATERMARK_OVERLAP_MIN", 15)))
+                    if overlap:
+                        last_sync = last_sync - timedelta(minutes=overlap)
+                        logger.info("增量回看重叠 {} 分钟，实际起点: {}", overlap, last_sync)
+                except Exception:  # noqa: BLE001 - 配置缺失不能影响同步
+                    pass
+
             sync_id = await self.target.create_sync_log(
                 tenant_id=self.tenant_id,
                 config_id=self.config_id,

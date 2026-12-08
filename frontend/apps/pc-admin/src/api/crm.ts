@@ -2,9 +2,7 @@
  * CRM 模块 API
  * 线索/商机/合同/发票
  */
-import axios from 'axios'
 import request, { type ApiResponse, type PageResponse } from '@/utils/request'
-import { getToken } from '@/utils/tokenRefresher'
 
 // ── 线索（对齐后端 CustomerLead 实体） ──────────────
 export interface Lead {
@@ -199,11 +197,6 @@ export const contractApi = {
 
 const CRM_BASE = '/api/crm'
 
-function authHeaders(): Record<string, string> {
-  const token = getToken()
-  return token ? { Authorization: `Bearer ${token}` } : {}
-}
-
 /** 裸实体响应解包：HTTP 200 即成功；body 带数值 code≠200 视为业务错误 */
 function unwrapRaw<T>(body: any): T {
   if (
@@ -223,8 +216,8 @@ function extractError(e: any): Error {
 /** POST（裸实体响应） */
 async function postRaw<T = any>(url: string, data?: any, params?: Record<string, any>): Promise<T> {
   try {
-    const res = await axios.post(url, data ?? null, { headers: authHeaders(), params })
-    return unwrapRaw<T>(res.data)
+    // raw 模式：保留调用方的完整 /api 路径，token/租户头由标准拦截器统一注入
+    return unwrapRaw<T>(await request.post(url, data ?? null, { raw: true, params }))
   } catch (e) {
     throw extractError(e)
   }
@@ -233,8 +226,7 @@ async function postRaw<T = any>(url: string, data?: any, params?: Record<string,
 /** PUT（裸实体响应） */
 async function putRaw<T = any>(url: string, data?: any, params?: Record<string, any>): Promise<T> {
   try {
-    const res = await axios.put(url, data ?? null, { headers: authHeaders(), params })
-    return unwrapRaw<T>(res.data)
+    return unwrapRaw<T>(await request.put(url, data ?? null, { raw: true, params }))
   } catch (e) {
     throw extractError(e)
   }
@@ -488,8 +480,7 @@ export const contractApprovalApi = {
 /** GET（裸 Map / 裸实体响应） */
 async function getRaw<T = any>(url: string, params?: Record<string, any>): Promise<T> {
   try {
-    const res = await axios.get(url, { headers: authHeaders(), params })
-    return unwrapRaw<T>(res.data)
+    return unwrapRaw<T>(await request.getWithOptions(url, { raw: true, params }))
   } catch (e) {
     throw extractError(e)
   }
@@ -498,8 +489,7 @@ async function getRaw<T = any>(url: string, params?: Record<string, any>): Promi
 /** DELETE（裸 boolean 响应） */
 async function deleteRaw<T = any>(url: string, params?: Record<string, any>): Promise<T> {
   try {
-    const res = await axios.delete(url, { headers: authHeaders(), params })
-    return unwrapRaw<T>(res.data)
+    return unwrapRaw<T>(await request.delete(url, { raw: true, params }))
   } catch (e) {
     throw extractError(e)
   }

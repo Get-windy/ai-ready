@@ -222,7 +222,8 @@ import {
   PrinterOutlined, BarChartOutlined, CheckOutlined,
 } from '@ant-design/icons-vue'
 import dayjs, { type Dayjs } from 'dayjs'
-import * as echarts from 'echarts'
+import * as echarts from '@/utils/echarts'
+import type { EChartsOption } from 'echarts'
 import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import { DocCenterLayout } from '@/components/DocCenterLayout'
@@ -1700,7 +1701,7 @@ function renderChart() {
     chartInstance = echarts.init(chartContainerRef.value)
   }
 
-  let option: echarts.EChartsOption
+  let option: EChartsOption
   if (subTab.value === 'byTime' && timeGroupData.value.length > 0) {
     const data = [...timeGroupData.value].sort((a, b) => (a.orderDay || '').localeCompare(b.orderDay || ''))
     option = {

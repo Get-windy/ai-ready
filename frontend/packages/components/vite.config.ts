@@ -34,6 +34,8 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'jsdom',
-    setupFiles: ['./tests/setup.ts']
+    // 本包当前没有测试文件；vitest 默认在“找不到测试”时退出 1，
+    // 会让 `pnpm --filter @ai-ready/ui-components test` 恒失败。
+    passWithNoTests: true
   }
 });

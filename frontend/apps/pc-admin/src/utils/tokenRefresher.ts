@@ -139,7 +139,7 @@ export async function refreshTokenAndRetry(
       // 直接清除状态，不调用API
       userStore.token = ''
       userStore.userId = 0
-      userStore.tenantId = 1
+      userStore.tenantId = 0
       userStore.userInfo = null
       userStore.permissions = []
       userStore.roles = []

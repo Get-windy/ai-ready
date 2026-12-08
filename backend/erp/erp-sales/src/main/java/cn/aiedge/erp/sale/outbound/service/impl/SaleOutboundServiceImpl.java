@@ -1170,22 +1170,43 @@ public class SaleOutboundServiceImpl extends ServiceImpl<SaleOutboundMapper, Sal
         outbound.setCreateBy(existing.getCreateBy());
         updateById(outbound);
         if (items != null) {
-            List<SaleOutboundItem> existingItems = getItems(outboundId);
-            for (SaleOutboundItem oldItem : existingItems) {
-                outboundItemMapper.deleteById(oldItem.getId());
+            // 旧明细一次性软删，避免逐行 deleteById
+            outboundItemMapper.delete(new LambdaQueryWrapper<SaleOutboundItem>()
+                    .eq(SaleOutboundItem::getOutboundId, outboundId));
+
+            // 批量预取订单明细与「其他出库单占用量」，消除逐行 selectById / sum 的 N+1
+            List<Long> orderItemIds = items.stream()
+                    .map(SaleOutboundItem::getOrderItemId)
+                    .filter(java.util.Objects::nonNull)
+                    .distinct()
+                    .collect(Collectors.toList());
+            Map<Long, SaleOrderItem> orderItemMap = orderItemIds.isEmpty() ? Map.of()
+                    : saleOrderItemMapper.selectBatchIds(orderItemIds).stream()
+                            .collect(Collectors.toMap(SaleOrderItem::getId, x -> x, (a, b) -> a));
+            Map<Long, BigDecimal> allocatedByItem = new HashMap<>();
+            if (!orderItemIds.isEmpty()) {
+                for (Map<String, Object> row : outboundItemMapper
+                        .sumAllocatedByOrderItemIdsExcluding(orderItemIds, outboundId)) {
+                    Object idObj = row.get("item_id");
+                    Object amount = row.get("allocated");
+                    if (idObj instanceof Number) {
+                        allocatedByItem.put(((Number) idObj).longValue(),
+                                amount == null ? BigDecimal.ZERO : new BigDecimal(amount.toString()));
+                    }
+                }
             }
+
             for (int i = 0; i < items.size(); i++) {
                 SaleOutboundItem item = items.get(i);
                 // 超量门禁：本行数量 + 其他未取消出库单已占用量 不得超过订单行订货量
                 if (item.getOrderItemId() != null) {
-                    SaleOrderItem oi = saleOrderItemMapper.selectById(item.getOrderItemId());
+                    SaleOrderItem oi = orderItemMap.get(item.getOrderItemId());
                     BigDecimal thisQty = item.getQuantity() != null ? item.getQuantity() : item.getOrderQuantity();
                     if (oi != null && thisQty != null) {
                         BigDecimal ordered = oi.getQuantity() != null ? oi.getQuantity() : BigDecimal.ZERO;
-                        BigDecimal allocatedOthers = outboundItemMapper
-                                .sumAllocatedByOrderItemIdExcluding(item.getOrderItemId(), outboundId);
-                        if ((allocatedOthers != null ? allocatedOthers : BigDecimal.ZERO)
-                                .add(thisQty).compareTo(ordered) > 0) {
+                        BigDecimal allocatedOthers = allocatedByItem
+                                .getOrDefault(item.getOrderItemId(), BigDecimal.ZERO);
+                        if (allocatedOthers.add(thisQty).compareTo(ordered) > 0) {
                             throw BusinessException.badRequest(String.format(
                                     "商品「%s」出库数量 %.2f 超过订单余量（订货 %.2f，其他出库单已占用 %.2f）",
                                     item.getProductName(), thisQty, ordered,

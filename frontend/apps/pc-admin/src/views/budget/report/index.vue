@@ -234,7 +234,7 @@ import {
 import BillTableList from '@/components/BillTableList/BillTableList.vue'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'
 import { budgetReportApi } from '@/api/budget'
-import * as echarts from 'echarts'
+import * as echarts from '@/utils/echarts'
 
 // ── 防抖工具 ──────────────────────────────────────────
 const debounceMap = new Map<string, number>()

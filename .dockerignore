@@ -117,6 +117,7 @@ frontend/
 backups/
 uploads/
 docs/
+db/
 tools/
 tool-results/
 scripts/
@@ -124,3 +125,4 @@ deploy/
 .atcode/
 .amoss/
 *.tar.gz
+*.dump

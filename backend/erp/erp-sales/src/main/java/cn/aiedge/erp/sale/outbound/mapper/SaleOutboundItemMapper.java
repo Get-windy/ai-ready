@@ -6,7 +6,9 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 @Mapper
 public interface SaleOutboundItemMapper extends BaseMapper<SaleOutboundItem> {
@@ -49,6 +51,26 @@ public interface SaleOutboundItemMapper extends BaseMapper<SaleOutboundItem> {
             + "  AND o.status <> 12 AND oi.outbound_id <> #{excludeOutboundId}")
     java.math.BigDecimal sumAllocatedByOrderItemIdExcluding(
             @Param("orderItemId") Long orderItemId,
+            @Param("excludeOutboundId") Long excludeOutboundId);
+
+    /**
+     * 批量版 {@link #sumAllocatedByOrderItemIdExcluding}：一次取回多条订单明细的占用量，
+     * 避免修改出库单时逐行查询（N+1）。
+     */
+    @Select("""
+            <script>
+            SELECT oi.order_item_id AS item_id, COALESCE(SUM(oi.outbound_quantity), 0) AS allocated
+            FROM erp_sale_outbound_item oi
+            JOIN erp_sale_outbound o ON o.id = oi.outbound_id
+            WHERE oi.order_item_id IN
+              <foreach collection="orderItemIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+              AND oi.deleted = 0 AND o.deleted = 0
+              AND o.status &lt;&gt; 12 AND oi.outbound_id &lt;&gt; #{excludeOutboundId}
+            GROUP BY oi.order_item_id
+            </script>
+            """)
+    List<Map<String, Object>> sumAllocatedByOrderItemIdsExcluding(
+            @Param("orderItemIds") Collection<Long> orderItemIds,
             @Param("excludeOutboundId") Long excludeOutboundId);
 
     @Select("SELECT SUM(line_amount) FROM erp_sale_outbound_item WHERE outbound_id = #{outboundId} AND deleted = 0")

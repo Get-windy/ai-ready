@@ -3,23 +3,23 @@
   "version": "0.1.0",
   "description": "AI-Ready ERP系统统一前端组件库",
   "type": "module",
-  "main": "./dist/index.js",
-  "module": "./dist/index.mjs",
-  "types": "./dist/index.d.ts",
+  "main": "./dist/ai-ready-ui.cjs.js",
+  "module": "./dist/ai-ready-ui.es.js",
+  "types": "./src/index.ts",
   "exports": {
     ".": {
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs",
-      "types": "./dist/index.d.ts"
+      "types": "./src/index.ts",
+      "import": "./dist/ai-ready-ui.es.js",
+      "require": "./dist/ai-ready-ui.cjs.js"
     },
     "./styles": {
-      "import": "./dist/styles/index.css",
-      "require": "./dist/styles/index.css"
-    },
-    "./themes/*": "./dist/themes/*.css"
+      "import": "./dist/style.css",
+      "require": "./dist/style.css"
+    }
   },
   "files": [
     "dist",
+    "src",
     "README.md"
   ],
   "scripts": {

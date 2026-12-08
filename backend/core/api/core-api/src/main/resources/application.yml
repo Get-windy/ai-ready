@@ -88,6 +88,15 @@ app:
     structured:
       dir: ${app.log.root:./log}/structured
 
+  # ── 租户表启动审计（TenantTableAuditRunner）──
+  # 启动时比对「MyBatis-Plus 已注册实体表」与真实列：没有 tenant_id 又不在
+  # MyBatisPlusConfig.IGNORE_TENANT_TABLES 里的表会被点名。
+  # fail-on-missing 默认 false（只告警，避免历史脏表阻断启动）；确认清单无误后可设 true 变为 fail-closed。
+  tenant:
+    audit:
+      enabled: true
+      fail-on-missing: false
+
   # ── 开发工具 → API测试（菜单 62404）· 受控出站请求的服务端安全边界 ──
   # 消费方：cn.aiedge.devtool（DevApiTestController / ApiTestTargetGuard / ApiTestOutboundService）
   # 口径：本页是「用户输入什么、服务端就往哪发请求」的唯一入口，因此三个事实来源

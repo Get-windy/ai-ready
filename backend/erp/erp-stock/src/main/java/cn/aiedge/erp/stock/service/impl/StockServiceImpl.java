@@ -255,7 +255,9 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
                 .setUnitPrice(unitPrice)
                 .setSourceType(ctx.sourceType())
                 .setSourceId(ctx.sourceId())
+                .setSourceItemId(ctx.sourceItemId())
                 .setSourceNo(ctx.sourceNo())
+                .setOrgId(cn.aiedge.base.org.OrgContextHolder.get())
                 .setTraceId(ctx.traceId())
                 .setOperatorId(ctx.operatorId())
                 .setOperatorName(ctx.operatorName())
@@ -499,7 +501,7 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
             // 流水：绝对量写入记为 ADJUST，变动量取目标量本身（新建行时从 0 起）
             recordStockLog(stock, "ADJUST", qtyAfter, BigDecimal.ZERO, BigDecimal.ZERO,
                     qtyAfter, qtyAfter, unitCost,
-                    new StockChangeContext("STOCK_ADJUSTMENT", null, null, null, null, null));
+                    new StockChangeContext("STOCK_ADJUSTMENT", null, null, null, null, null, null));
             notifyAbsoluteSet(productId, warehouseId);
             return new StockAdjustResult(stock.getId(), BigDecimal.ZERO, qtyAfter, qtyAfter, true);
         }
@@ -525,7 +527,7 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, Stock> implements
         recordStockLog(stock, "ADJUST", qtyAfter.subtract(before).abs(), before,
                 beforeSnapshot.get("availableQuantity") instanceof BigDecimal ba ? ba : before,
                 qtyAfter, qtyAfter.subtract(frozen), unitCost,
-                new StockChangeContext("STOCK_ADJUSTMENT", null, null, null, null, null));
+                new StockChangeContext("STOCK_ADJUSTMENT", null, null, null, null, null, null));
         notifyAbsoluteSet(productId, warehouseId);
         return new StockAdjustResult(stock.getId(), before, qtyAfter, qtyAfter.subtract(before), false);
     }

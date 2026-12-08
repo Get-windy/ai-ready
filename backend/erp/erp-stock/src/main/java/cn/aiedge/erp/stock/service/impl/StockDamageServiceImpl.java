@@ -270,7 +270,7 @@ public class StockDamageServiceImpl extends ServiceImpl<StockDamageMapper, Stock
                 move.setBatchNo(batchNo);
                 // 来源上下文：让 erp_stock_log 的流水能按报损单号回溯
                 if (!stockService.recordStockOut(move, new cn.aiedge.erp.stock.service.StockService.StockChangeContext(
-                        "STOCK_DAMAGE", d.getId(), d.getDamageNo(), null, null, null))) {
+                        "STOCK_DAMAGE", d.getId(), item.getId(), d.getDamageNo(), null, null, null))) {
                     throw BusinessException.badRequest("报损出库失败（库存不足），商品：" + item.getProductName());
                 }
                 // 批次台账：仓库级账已扣减，同事务扣减批次可用量（批次不存在时该方法只记 warning 跳过）

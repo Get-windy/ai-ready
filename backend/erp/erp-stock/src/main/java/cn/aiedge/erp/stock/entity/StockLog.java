@@ -77,7 +77,12 @@ public class StockLog {
     /** 来源单据类型，如 PURCHASE_INBOUND / SALE_OUTBOUND / STOCK_DAMAGE / STOCK_ADJUSTMENT */
     private String sourceType;
     private Long sourceId;
+    /** 来源单据明细行 id（同单多行时用于幂等去重；历史/无明细来源为 NULL） */
+    private Long sourceItemId;
     private String sourceNo;
+
+    /** 组织维度（页内上下文，无上下文时为 NULL） */
+    private Long orgId;
 
     /** 与 wms_inventory_log.trace_id 对应 */
     private String traceId;

@@ -1,0 +1,24 @@
+name: DB Baseline Verify
+
+on:
+  push:
+    paths:
+      - 'backend/sql/baseline/**'
+      - 'scripts/db/verify-baseline.sh'
+      - '.github/workflows/db-baseline-verify.yml'
+  pull_request:
+    paths:
+      - 'backend/sql/baseline/**'
+      - 'scripts/db/verify-baseline.sh'
+      - '.github/workflows/db-baseline-verify.yml'
+  workflow_dispatch:
+
+jobs:
+  verify-baseline:
+    name: Load schema baseline on empty PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify baseline
+        run: bash scripts/db/verify-baseline.sh

@@ -25,7 +25,6 @@ import java.util.*;
 public class AdvancedLogQueryServiceImpl implements AdvancedLogQueryService {
 
     private final SysOperLogMapper operLogMapper;
-    private static final Long DEFAULT_TENANT_ID = 1L;
 
     @Override
     public LogQueryResponse query(LogQueryRequest request) {
@@ -64,14 +63,13 @@ public class AdvancedLogQueryServiceImpl implements AdvancedLogQueryService {
 
         Page<SysOperLog> pageParam = new Page<>(page, pageSize);
         LambdaQueryWrapper<SysOperLog> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SysOperLog::getTenantId, DEFAULT_TENANT_ID);
-        
-        // 全文检索：搜索请求参数、响应结果、错误信息
+
+        // 全文检索：只搜错误信息/操作/模块。
+        // ⚠️ 不搜 request_params / response_result：这两列可能含密码、token，
+        //    开放模糊检索等于允许逐字符盲探他人凭据（且大文本 LIKE 在 PG 上无索引、会全表扫）。
         String likePattern = "%" + keyword.trim() + "%";
         wrapper.and(w -> w
-                .like(SysOperLog::getRequestParams, likePattern)
-                .or().like(SysOperLog::getResponseResult, likePattern)
-                .or().like(SysOperLog::getErrorMsg, likePattern)
+                .like(SysOperLog::getErrorMsg, likePattern)
                 .or().like(SysOperLog::getAction, likePattern)
                 .or().like(SysOperLog::getModule, likePattern)
         );
@@ -84,8 +82,7 @@ public class AdvancedLogQueryServiceImpl implements AdvancedLogQueryService {
     @Override
     public List<SysOperLog> queryByIp(String ip, LocalDateTime startTime, LocalDateTime endTime) {
         LambdaQueryWrapper<SysOperLog> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SysOperLog::getTenantId, DEFAULT_TENANT_ID);
-        
+
         if (ip != null && !ip.isEmpty()) {
             wrapper.like(SysOperLog::getOperIp, ip);
         }
@@ -105,8 +102,7 @@ public class AdvancedLogQueryServiceImpl implements AdvancedLogQueryService {
     @Override
     public List<SysOperLog> querySlowOperations(Long minCost, Long maxCost, int limit) {
         LambdaQueryWrapper<SysOperLog> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SysOperLog::getTenantId, DEFAULT_TENANT_ID);
-        
+
         if (minCost != null) {
             wrapper.ge(SysOperLog::getCostTime, minCost);
         }
@@ -123,7 +119,6 @@ public class AdvancedLogQueryServiceImpl implements AdvancedLogQueryService {
     @Override
     public List<SysOperLog> queryFailedOperations(LocalDateTime startTime, LocalDateTime endTime, int limit) {
         LambdaQueryWrapper<SysOperLog> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SysOperLog::getTenantId, DEFAULT_TENANT_ID);
         wrapper.eq(SysOperLog::getStatus, 1); // 失败状态
         
         if (startTime != null) {
@@ -142,8 +137,7 @@ public class AdvancedLogQueryServiceImpl implements AdvancedLogQueryService {
     @Override
     public Map<String, Object> getLogSummary(LocalDateTime startTime, LocalDateTime endTime) {
         LambdaQueryWrapper<SysOperLog> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SysOperLog::getTenantId, DEFAULT_TENANT_ID);
-        
+
         if (startTime != null) {
             wrapper.ge(SysOperLog::getOperTime, startTime);
         }
@@ -206,7 +200,6 @@ public class AdvancedLogQueryServiceImpl implements AdvancedLogQueryService {
         LocalDateTime startTime = endTime.minusDays(days);
 
         LambdaQueryWrapper<SysOperLog> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SysOperLog::getTenantId, DEFAULT_TENANT_ID);
         wrapper.eq(SysOperLog::getUserId, userId);
         wrapper.ge(SysOperLog::getOperTime, startTime);
         wrapper.le(SysOperLog::getOperTime, endTime);
@@ -261,7 +254,6 @@ public class AdvancedLogQueryServiceImpl implements AdvancedLogQueryService {
         
         // 检测频繁失败
         LambdaQueryWrapper<SysOperLog> failWrapper = new LambdaQueryWrapper<>();
-        failWrapper.eq(SysOperLog::getTenantId, DEFAULT_TENANT_ID);
         failWrapper.eq(SysOperLog::getStatus, 1);
         failWrapper.ge(SysOperLog::getOperTime, oneHourAgo);
         if (userId != null) {
@@ -280,7 +272,6 @@ public class AdvancedLogQueryServiceImpl implements AdvancedLogQueryService {
         
         // 检测慢操作
         LambdaQueryWrapper<SysOperLog> slowWrapper = new LambdaQueryWrapper<>();
-        slowWrapper.eq(SysOperLog::getTenantId, DEFAULT_TENANT_ID);
         slowWrapper.ge(SysOperLog::getCostTime, 5000L); // 超过5秒
         slowWrapper.ge(SysOperLog::getOperTime, oneHourAgo);
         if (userId != null) {
@@ -304,7 +295,6 @@ public class AdvancedLogQueryServiceImpl implements AdvancedLogQueryService {
 
     private LambdaQueryWrapper<SysOperLog> buildQueryWrapper(LogQueryRequest request) {
         LambdaQueryWrapper<SysOperLog> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SysOperLog::getTenantId, DEFAULT_TENANT_ID);
 
         // 用户过滤
         if (request.getUserId() != null) {
@@ -357,11 +347,12 @@ public class AdvancedLogQueryServiceImpl implements AdvancedLogQueryService {
 
         // 关键词搜索
         if (request.getKeyword() != null && !request.getKeyword().isEmpty()) {
+            // 同上：关键词过滤不触碰 request_params / response_result（可能含凭据）
             String likePattern = "%" + request.getKeyword() + "%";
             wrapper.and(w -> w
-                    .like(SysOperLog::getRequestParams, likePattern)
-                    .or().like(SysOperLog::getErrorMsg, likePattern)
+                    .like(SysOperLog::getErrorMsg, likePattern)
                     .or().like(SysOperLog::getAction, likePattern)
+                    .or().like(SysOperLog::getModule, likePattern)
             );
         }
 
@@ -438,15 +429,14 @@ public class AdvancedLogQueryServiceImpl implements AdvancedLogQueryService {
 
     private List<SysOperLog> getLogsInTimeRange(LocalDateTime startTime, LocalDateTime endTime) {
         LambdaQueryWrapper<SysOperLog> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SysOperLog::getTenantId, DEFAULT_TENANT_ID);
-        
+
         if (startTime != null) {
             wrapper.ge(SysOperLog::getOperTime, startTime);
         }
         if (endTime != null) {
             wrapper.le(SysOperLog::getOperTime, endTime);
         }
-        
+
         return operLogMapper.selectList(wrapper);
     }
 

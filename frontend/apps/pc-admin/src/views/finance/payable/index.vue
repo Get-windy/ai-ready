@@ -384,7 +384,7 @@ import {
   SyncOutlined, ReloadOutlined
 } from '@ant-design/icons-vue'
 import dayjs from 'dayjs'
-import * as echarts from 'echarts'
+import * as echarts from '@/utils/echarts'
 import BillTableList from '@/components/BillTableList/BillTableList.vue'
 import { useRowDblclick } from '@/composables/useRowDblclick'
 import PageContainer from '@/components/PageContainer/PageContainer.vue'

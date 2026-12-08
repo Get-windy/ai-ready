@@ -165,7 +165,9 @@ export const useUserStore = defineStore('user', {
     clearLoginState() {
       this.token = ''
       this.userId = 0
-      this.tenantId = 1
+      // 登出后不保留「租户 1」假上下文：0 会让 X-Tenant-Id 不再发送，
+      // 避免未登录请求被误当成平台租户的请求。
+      this.tenantId = 0
       this.tenantName = ''
       this.userTenants = []
       localStorage.removeItem('token')
@@ -233,7 +235,7 @@ export const useUserStore = defineStore('user', {
       } finally {
         this.token = ''
         this.userId = 0
-        this.tenantId = 1
+        this.tenantId = 0
         this.tenantName = ''
         this.userTenants = []
         this.userInfo = null

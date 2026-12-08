@@ -22,9 +22,7 @@
  *    wrapper（无 code 字段），会被拦截器误判为失败，故参照 ./erp/batch 的
  *    既定兼容方式改用原生 axios 自行解包
  */
-import axios from 'axios'
 import request from '@/utils/request'
-import { getToken } from '@/utils/tokenRefresher'
 
 // ── 通用类型 ────────────────────────────────────────────
 
@@ -39,25 +37,17 @@ export interface PageResult<T = any> {
 
 // ── 裸请求辅助（非标准 wrapper 端点专用） ────────────────
 
-function rawHeaders(): Record<string, string> {
-  const token = getToken()
-  const headers: Record<string, string> = {}
-  // 仅在拿到真实租户时才发送（不再回落 '1'，理由同 admin.ts 的 adminHeaders）
-  const tenantId = localStorage.getItem('tenantId')
-  if (tenantId) headers['X-Tenant-Id'] = tenantId
-  if (token) headers.Authorization = `Bearer ${token}`
-  return headers
-}
-
-/** HTTP 2xx 即视为成功，返回响应体本身 */
+/**
+ * HTTP 2xx 即视为成功，返回响应体本身。
+ * raw 模式保留调用方完整 /api 路径；token / X-Tenant-Id 由标准拦截器统一注入
+ * （租户头仅在拿到真实 tenantId 时发送，不再回落 '1'）。
+ */
 async function rawGet<T>(url: string, params?: Record<string, any>): Promise<T> {
-  const res = await axios.get(url, { headers: rawHeaders(), params })
-  return res.data as T
+  return request.getWithOptions(url, { raw: true, params }) as Promise<T>
 }
 
 async function rawPost<T>(url: string, data?: any, params?: Record<string, any>): Promise<T> {
-  const res = await axios.post(url, data, { headers: rawHeaders(), params })
-  return res.data as T
+  return request.post(url, data, { raw: true, params }) as Promise<T>
 }
 
 // ═══ 优惠券（/api/erp/marketing/coupon） ═══
@@ -473,7 +463,7 @@ export const productKitApi = {
     return rawPost('/api/erp/product-kit', data)
   },
   update(id: number, data: Partial<ProductKit>): Promise<ProductKit> {
-    return axios.put(`/api/erp/product-kit/${id}`, data, { headers: rawHeaders() }).then(r => r.data as ProductKit)
+    return request.put(`/api/erp/product-kit/${id}`, data, { raw: true }) as Promise<ProductKit>
   },
   activate(id: number): Promise<void> {
     return rawPost(`/api/erp/product-kit/${id}/activate`)
@@ -486,7 +476,7 @@ export const productKitApi = {
     return rawPost(`/api/erp/product-kit/${id}/copy`)
   },
   remove(id: number): Promise<void> {
-    return axios.delete(`/api/erp/product-kit/${id}`, { headers: rawHeaders() }).then(r => r.data)
+    return request.delete(`/api/erp/product-kit/${id}`, { raw: true })
   }
 }
 
@@ -600,7 +590,7 @@ export const campaignApi = {
     return rawPost('/api/crm/marketing', data)
   },
   update(id: number, data: CampaignCreatePayload): Promise<MarketingCampaign> {
-    return axios.put(`/api/crm/marketing/${id}`, data, { headers: rawHeaders() }).then(r => r.data as MarketingCampaign)
+    return request.put(`/api/crm/marketing/${id}`, data, { raw: true }) as Promise<MarketingCampaign>
   },
   submit(id: number): Promise<MarketingCampaign> {
     return rawPost(`/api/crm/marketing/${id}/submit`)

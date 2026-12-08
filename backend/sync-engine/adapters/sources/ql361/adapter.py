@@ -156,18 +156,8 @@ class QL361SourceAdapter(SourceAdapter):
         if not self._authenticated:
             await self.authenticate()
 
-        # 增量窗口**回看重叠**：水位取的是“上次开始时间”，而一次同步可能跑很久；
-        # 源端时间戳又有秒级/时区误差。回看一段（默认 15 分钟）宁可重复拉，
-        # 也不能漏 —— 写入是幂等 upsert，重复数据的代价远小于丢数。
-        if last_sync is not None:
-            try:
-                from datetime import timedelta
-                from config import settings
-                overlap = max(0, int(getattr(settings, "SYNC_WATERMARK_OVERLAP_MIN", 15)))
-                if overlap:
-                    last_sync = last_sync - timedelta(minutes=overlap)
-            except Exception:                       # noqa: BLE001
-                pass
+        # 增量窗口回看重叠已统一上移到 core/pipeline.py（对所有源适配器生效），
+        # 这里不再重复扣减，避免双重回看把窗口拉得过长。
 
         # 少数类型必须走**报表接口**才拿得到全量（见 REPORT_PAGEID_BY_BILLTYPE）
         report_pageid = REPORT_PAGEID_BY_BILLTYPE.get(str(bill_type))

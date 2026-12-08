@@ -49,7 +49,7 @@ env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
   JAVA_VERSION: '17'
-  NODE_VERSION: '18'
+  NODE_VERSION: '20'
   MAVEN_OPTS: '-Dmaven.repo.local=$HOME/.m2/repository -Xmx2048m -XX:+TieredCompilation -XX:TieredStopAtLevel=1'
 
 # 并发控制：同一分支只允许一个运行实例

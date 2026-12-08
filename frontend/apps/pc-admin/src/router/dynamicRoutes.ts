@@ -965,7 +965,14 @@ function getComponent(componentPath: string) {
       })
     })
   }
-  return () => import(`../views/${normalizedPath}.vue`)
+  // 单层路径同样要兜底：后端菜单 component 填错一个字符时，
+  // 未捕获的 chunk 404 会让整页白屏（与上面的多层路径保持同一行为）。
+  return () => import(`../views/${normalizedPath}.vue`).catch(() => {
+    console.warn('[动态路由] 组件加载失败:', normalizedPath)
+    return defineComponent({
+      render: () => h('div', { style: 'padding:40px;text-align:center;color:#999' }, '页面组件未找到: ' + normalizedPath)
+    })
+  })
 }
 
 /**
@@ -1521,18 +1528,6 @@ function getRequiredRoutes(): RouteRecordRaw[] {
       name: 'ErpReturnDetail',
       component: () => import('@/views/erp/return/form.vue'),
       meta: { title: '退货单详情', icon: 'FileTextOutlined', keepAlive: false, requiresAuth: true, hidden: true }
-    },
-    {
-      path: 'erp/batch',
-      name: 'ErpBatch',
-      component: () => import('@/views/erp/batch/index.vue'),
-      meta: { title: '批次管理', icon: 'BarcodeOutlined', keepAlive: true, requiresAuth: true, hidden: true }
-    },
-    {
-      path: 'erp/serial',
-      name: 'ErpSerial',
-      component: () => import('@/views/erp/serial/index.vue'),
-      meta: { title: '序列号管理', icon: 'NumberOutlined', keepAlive: true, requiresAuth: true, hidden: true }
     },
     {
       path: 'erp/serial/:id',

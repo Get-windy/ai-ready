@@ -39,11 +39,11 @@ public interface StockService extends IService<Stock> {
      * @param operatorId 操作人 id
      * @param operatorName 操作人姓名
      */
-    record StockChangeContext(String sourceType, Long sourceId, String sourceNo,
+    record StockChangeContext(String sourceType, Long sourceId, Long sourceItemId, String sourceNo,
                               String traceId, Long operatorId, String operatorName) {
         /** 调用方拿不到来源信息时用它（流水会缺来源字段，但不影响库存计算）。 */
         public static StockChangeContext empty() {
-            return new StockChangeContext(null, null, null, null, null, null);
+            return new StockChangeContext(null, null, null, null, null, null, null);
         }
     }
 

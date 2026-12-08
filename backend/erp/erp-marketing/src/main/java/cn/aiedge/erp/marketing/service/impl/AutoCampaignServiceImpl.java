@@ -17,7 +17,6 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -99,9 +98,18 @@ public class AutoCampaignServiceImpl implements AutoCampaignService {
                         + " 分将于 " + (b.getExpireTime() == null ? "-" : b.getExpireTime().toLocalDate()) + " 过期");
                 cand.setKeyDate(b.getExpireTime() == null ? null : b.getExpireTime().toLocalDate().toString());
             }
-            // 补齐会员姓名/手机号（候选展示需要）
+            // 补齐会员姓名/手机号（候选展示需要）：一次 IN 查询取回，避免逐卡查询的 N+1
+            Map<String, Map<String, Object>> infoByCard = new LinkedHashMap<>();
+            if (!agg.isEmpty()) {
+                for (Map<String, Object> info : queryMapper.selectMembersByCards(agg.keySet(), tenantId())) {
+                    Object card = info.get("member_card_no");
+                    if (card != null) {
+                        infoByCard.putIfAbsent(String.valueOf(card), info);
+                    }
+                }
+            }
             for (AutoCampaignCandidate cand : agg.values()) {
-                Map<String, Object> info = loadMemberInfo(cand.getMemberCardNo());
+                Map<String, Object> info = infoByCard.get(cand.getMemberCardNo());
                 if (info != null) {
                     cand.setPartyCode(str(info.get("party_code")));
                     cand.setPartyName(str(info.get("party_name")));
@@ -314,12 +322,6 @@ public class AutoCampaignServiceImpl implements AutoCampaignService {
                 .setBatchNo(batchNo)
                 .setTriggerNote(cand.getTriggerNote())
                 .setCreateTime(LocalDateTime.now()));
-    }
-
-    /** 按会员卡号补会员基础信息（积分到期触发的候选来自批次表，缺姓名/手机号） */
-    @Transactional(propagation = Propagation.NOT_SUPPORTED, rollbackFor = Exception.class)
-    protected Map<String, Object> loadMemberInfo(String memberCardNo) {
-        return queryMapper.selectMemberByCard(memberCardNo, tenantId());
     }
 
     private static BigDecimal nvl(BigDecimal v) { return v == null ? BigDecimal.ZERO : v; }

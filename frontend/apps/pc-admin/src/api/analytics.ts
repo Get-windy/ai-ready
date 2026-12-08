@@ -1,6 +1,4 @@
-import axios from 'axios'
 import request from '@/utils/request'
-import { getToken } from '@/utils/tokenRefresher'
 
 /**
  * 分析报表域 API 封装
@@ -767,11 +765,11 @@ export const expenseAnalyticsApi = {
     page?: number
     size?: number
   }): Promise<ExpenseStatisticsResult> {
-    const response = await axios.get('/api/erp/expense/statistics/page', {
-      headers: getToken() ? { Authorization: `Bearer ${getToken()}` } : {},
+    // raw 模式：该端点返回自有 wrapper，不能被标准拦截器按统一 code 提前解包
+    const body = await request.getWithOptions('/api/erp/expense/statistics/page', {
+      raw: true,
       params
-    })
-    const body = response.data as { code?: string; success?: boolean; message?: string; data?: ExpenseStatisticsResult }
+    }) as { code?: string; success?: boolean; message?: string; data?: ExpenseStatisticsResult }
     if (body && (body.code === '200' || body.success === true)) {
       return (body.data || {}) as ExpenseStatisticsResult
     }

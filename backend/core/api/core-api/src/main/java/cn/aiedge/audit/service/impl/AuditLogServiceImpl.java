@@ -4,6 +4,7 @@ import cn.aiedge.audit.mapper.AuditLogMapper;
 import cn.aiedge.audit.model.AuditLog;
 import cn.aiedge.audit.service.AuditLogService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -91,35 +92,67 @@ public class AuditLogServiceImpl implements AuditLogService {
 
     @Override
     public Map<String, Object> getStatistics(Long tenantId, LocalDateTime startTime, LocalDateTime endTime) {
-        LambdaQueryWrapper<AuditLog> wrapper = new LambdaQueryWrapper<AuditLog>()
-                .eq(tenantId != null, AuditLog::getTenantId, tenantId)
-                .ge(startTime != null, AuditLog::getOperTime, startTime)
-                .le(endTime != null, AuditLog::getOperTime, endTime);
+        // 统计走 SQL 聚合：原先 selectList 把时间范围内的全部日志读进内存再做 5 次 stream 分组，
+        // 审计表增长后单次查询即可打满 JVM 堆。
+        Map<String, Object> stats = new LinkedHashMap<>();
+        stats.put("total", countAuditLogs(tenantId, startTime, endTime, null));
+        stats.put("successCount", countAuditLogs(tenantId, startTime, endTime, "SUCCESS"));
+        stats.put("failureCount", countAuditLogs(tenantId, startTime, endTime, "FAILURE"));
+        stats.put("typeStats", groupCount("audit_type", tenantId, startTime, endTime));
+        stats.put("moduleStats", groupCount("module", tenantId, startTime, endTime));
 
-        List<AuditLog> allLogs = auditLogMapper.selectList(wrapper);
-
-        Map<String, Object> stats = new HashMap<>();
-        stats.put("total", allLogs.size());
-
-        long successCount = allLogs.stream().filter(l -> "SUCCESS".equals(l.getResult())).count();
-        long failureCount = allLogs.stream().filter(l -> "FAILURE".equals(l.getResult())).count();
-        stats.put("successCount", successCount);
-        stats.put("failureCount", failureCount);
-
-        Map<String, Long> typeStats = allLogs.stream()
-                .collect(Collectors.groupingBy(AuditLog::getAuditType, Collectors.counting()));
-        stats.put("typeStats", typeStats);
-
-        Map<String, Long> moduleStats = allLogs.stream()
-                .collect(Collectors.groupingBy(l -> l.getModule() != null ? l.getModule() : "unknown", Collectors.counting()));
-        stats.put("moduleStats", moduleStats);
-
-        Map<Long, Long> userStats = allLogs.stream()
-                .filter(l -> l.getUserId() != null)
-                .collect(Collectors.groupingBy(AuditLog::getUserId, Collectors.counting()));
+        Map<String, Long> rawUserStats = groupCount("user_id", tenantId, startTime, endTime);
+        Map<Long, Long> userStats = new LinkedHashMap<>();
+        rawUserStats.forEach((key, value) -> {
+            try {
+                userStats.put(Long.valueOf(key), value);
+            } catch (NumberFormatException ignored) {
+                // user_id 为 NULL 的分组不对应具体用户，跳过
+            }
+        });
         stats.put("userStats", userStats);
-
         return stats;
+    }
+
+    private long countAuditLogs(Long tenantId, LocalDateTime startTime, LocalDateTime endTime, String result) {
+        QueryWrapper<AuditLog> wrapper = statisticsWrapper(tenantId, startTime, endTime);
+        if (result != null) {
+            wrapper.eq("result", result);
+        }
+        Long count = auditLogMapper.selectCount(wrapper);
+        return count == null ? 0L : count;
+    }
+
+    private Map<String, Long> groupCount(String column, Long tenantId,
+                                         LocalDateTime startTime, LocalDateTime endTime) {
+        QueryWrapper<AuditLog> wrapper = statisticsWrapper(tenantId, startTime, endTime);
+        wrapper.select(column + " AS k", "COUNT(*) AS c").groupBy(column);
+        Map<String, Long> result = new LinkedHashMap<>();
+        for (Map<String, Object> row : auditLogMapper.selectMaps(wrapper)) {
+            Object key = valueIgnoreCase(row, "k");
+            Object count = valueIgnoreCase(row, "c");
+            result.put(key == null ? "unknown" : String.valueOf(key),
+                    count == null ? 0L : ((Number) count).longValue());
+        }
+        return result;
+    }
+
+    private QueryWrapper<AuditLog> statisticsWrapper(Long tenantId,
+                                                     LocalDateTime startTime, LocalDateTime endTime) {
+        QueryWrapper<AuditLog> wrapper = new QueryWrapper<>();
+        wrapper.eq(tenantId != null, "tenant_id", tenantId);
+        wrapper.ge(startTime != null, "oper_time", startTime);
+        wrapper.le(endTime != null, "oper_time", endTime);
+        return wrapper;
+    }
+
+    private Object valueIgnoreCase(Map<String, Object> row, String key) {
+        for (Map.Entry<String, Object> entry : row.entrySet()) {
+            if (entry.getKey() != null && entry.getKey().equalsIgnoreCase(key)) {
+                return entry.getValue();
+            }
+        }
+        return null;
     }
 
     @Override

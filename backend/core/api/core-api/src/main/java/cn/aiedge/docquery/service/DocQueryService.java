@@ -267,14 +267,12 @@ public class DocQueryService {
             + "FROM (" + unionSql + ") t LEFT JOIN sys_user u ON u.id = t.create_by) "
             + "SELECT * FROM docs t WHERE 1=1" + filter;
 
-        // 总数 + 金额合计（合计行口径：对当前过滤范围求和）
+        // 过滤参数（总数/合计的兜底查询与分页查询共用同一份）
         List<Object> aggParams = new ArrayList<>(unionParams);
         aggParams.addAll(filterParams);
-        Map<String, Object> agg = jdbcTemplate.queryForMap(
-            "SELECT COUNT(*) AS cnt, COALESCE(SUM(t.amount), 0) AS amt FROM (" + sourceSql + ") t",
-            aggParams.toArray());
 
         // 分页数据（默认按单据日期倒序；金额列可排序）
+        // 总数与金额合计用窗口函数随分页一次取回，避免同一份 13 表 UNION 再跑一遍。
         int safePage = Math.max(p.getPage(), 1);
         int safeSize = Math.min(Math.max(p.getSize(), 1), 100);
         List<Object> listParams = new ArrayList<>(aggParams);
@@ -293,17 +291,33 @@ public class DocQueryService {
             + "COALESCE(t.has_attachment, false) AS \"hasAttachment\", "
             + "to_char(t.doc_create_time, 'YYYY-MM-DD HH24:MI:SS') AS \"createTime\", "
             + "to_char(t.bookkeeping_time, 'YYYY-MM-DD HH24:MI:SS') AS \"bookkeepingTime\", "
-            + "COALESCE(t.print_count, 0) AS \"printCount\", t.account_period_days AS \"accountPeriodDays\" "
+            + "COALESCE(t.print_count, 0) AS \"printCount\", t.account_period_days AS \"accountPeriodDays\", "
+            + "COUNT(*) OVER() AS total_count, COALESCE(SUM(t.amount) OVER(), 0) AS total_amount "
             + "FROM (" + sourceSql + ") t ORDER BY " + orderBy + " " + direction + " NULLS LAST, t.doc_no LIMIT ? OFFSET ?",
             listParams.toArray());
 
+        long total;
+        Object totalAmount;
+        if (!list.isEmpty()) {
+            Map<String, Object> first = list.get(0);
+            total = first.get("total_count") != null ? ((Number) first.get("total_count")).longValue() : 0L;
+            totalAmount = first.get("total_amount") != null ? first.get("total_amount") : 0;
+        } else {
+            // 当前页为空（例如翻到末页之后）时，窗口函数没有行可取，才补一次聚合
+            Map<String, Object> agg = jdbcTemplate.queryForMap(
+                "SELECT COUNT(*) AS cnt, COALESCE(SUM(t.amount), 0) AS amt FROM (" + sourceSql + ") t",
+                aggParams.toArray());
+            total = agg.get("cnt") != null ? ((Number) agg.get("cnt")).longValue() : 0L;
+            totalAmount = agg.get("amt") != null ? agg.get("amt") : 0;
+        }
+
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("list", list);
-        result.put("total", agg.get("cnt") != null ? ((Number) agg.get("cnt")).longValue() : 0L);
+        result.put("total", total);
         result.put("page", safePage);
         result.put("size", safeSize);
         Map<String, Object> summary = new LinkedHashMap<>();
-        summary.put("amount", agg.get("amt") != null ? agg.get("amt") : 0);
+        summary.put("amount", totalAmount);
         result.put("summary", summary);
         return result;
     }

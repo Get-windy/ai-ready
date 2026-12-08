@@ -1,14 +1,17 @@
 package cn.aiedge.permission.service.impl;
 
+import cn.aiedge.base.config.MyBatisPlusConfig;
 import cn.aiedge.base.config.SuperAdminConfig;
 import cn.aiedge.base.entity.SysDataScope;
 import cn.aiedge.base.entity.SysRole;
 import cn.aiedge.base.entity.SysRolePermission;
+import cn.aiedge.base.entity.SysUser;
 import cn.aiedge.base.entity.SysUserRole;
 import cn.aiedge.base.mapper.RoleMapper;
 import cn.aiedge.base.entity.SysPermission;
 import cn.aiedge.base.mapper.SysPermissionMapper;
 import cn.aiedge.base.mapper.SysRolePermissionMapper;
+import cn.aiedge.base.mapper.SysUserMapper;
 import cn.aiedge.base.mapper.SysUserRoleMapper;
 import cn.aiedge.base.service.SysDataScopeService;
 import cn.aiedge.permission.service.PermissionService;
@@ -40,6 +43,7 @@ public class PermissionServiceImpl implements PermissionService {
 
     private final RedisTemplate<String, Object> redisTemplate;
     private final SysUserRoleMapper sysUserRoleMapper;
+    private final SysUserMapper sysUserMapper;
     private final SysRolePermissionMapper sysRolePermissionMapper;
     private final SysPermissionMapper sysPermissionMapper;
     private final RoleMapper roleMapper;
@@ -322,6 +326,15 @@ public class PermissionServiceImpl implements PermissionService {
             log.warn("分配用户角色参数不完整: userId={}, tenantId={}, roleIds={}", userId, tenantId, roleIds);
             return;
         }
+        // 租户归属校验：非平台超管只能给本租户的用户授权。
+        // sys_user_role 的写入带 tenantId，若不校验目标用户归属，可按 userId 跨租户挂角色
+        // （sys_role_permission / sys_user_role 的隔离口径不统一，跨租户边会污染对方权限）。
+        if (!MyBatisPlusConfig.isTenantScopeExempt()) {
+            SysUser target = sysUserMapper.selectById(userId);
+            if (target == null || target.getTenantId() == null || !tenantId.equals(target.getTenantId())) {
+                throw new RuntimeException("目标用户不存在或不属于当前租户");
+            }
+        }
         // 预置管理员角色（平台超管 / 租户超管）：唯一持有 + 不可撤销（与
         // SysUserServiceImpl#assignRoles 同一道守卫，两条写入路径口径必须一致）
         adminRoleGuard.assertAdminRoleChange(userId, roleIds);
@@ -397,6 +410,7 @@ public class PermissionServiceImpl implements PermissionService {
         if (userId == null) {
             return;
         }
+        assertUserInCurrentTenant(userId);
 
         try {
             // 删除该用户的所有角色关联
@@ -440,6 +454,14 @@ public class PermissionServiceImpl implements PermissionService {
             log.warn("分配角色权限参数不完整: roleId={}, tenantId={}, permissionIds={}", roleId, tenantId, permissionIds);
             return;
         }
+        // 角色归属校验：sys_role_permission 在租户拦截器里是平台级表，
+        // 不校验角色租户即可给别的租户的角色写入权限（跨租户提权）。
+        if (!MyBatisPlusConfig.isTenantScopeExempt()) {
+            SysRole role = roleMapper.selectById(roleId);
+            if (role == null || !tenantId.equals(role.getTenantId())) {
+                throw new RuntimeException("角色不存在或不属于当前租户");
+            }
+        }
 
         try {
             // 1. 删除该角色在该租户下的现有权限关联
@@ -475,6 +497,7 @@ public class PermissionServiceImpl implements PermissionService {
         if (roleId == null) {
             return;
         }
+        assertRoleInCurrentTenant(roleId);
 
         try {
             // 删除该角色的所有权限关联
@@ -488,6 +511,35 @@ public class PermissionServiceImpl implements PermissionService {
         } catch (Exception e) {
             log.error("清除角色权限失败: roleId={}, error={}", roleId, e.getMessage(), e);
             throw new RuntimeException("清除角色权限失败: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 非平台超管的租户归属守卫：目标用户必须属于当前会话租户。
+     * <p>平台超管（{@link MyBatisPlusConfig#isTenantScopeExempt()}）保留跨租户运维能力。</p>
+     */
+    private void assertUserInCurrentTenant(Long userId) {
+        if (MyBatisPlusConfig.isTenantScopeExempt()) {
+            return;
+        }
+        Long tenantId = MyBatisPlusConfig.getCurrentTenantIdValue();
+        SysUser user = userId == null ? null : sysUserMapper.selectById(userId);
+        if (tenantId == null || user == null || !tenantId.equals(user.getTenantId())) {
+            throw new RuntimeException("目标用户不存在或不属于当前租户");
+        }
+    }
+
+    /**
+     * 非平台超管的租户归属守卫：目标角色必须属于当前会话租户。
+     */
+    private void assertRoleInCurrentTenant(Long roleId) {
+        if (MyBatisPlusConfig.isTenantScopeExempt()) {
+            return;
+        }
+        Long tenantId = MyBatisPlusConfig.getCurrentTenantIdValue();
+        SysRole role = roleId == null ? null : roleMapper.selectById(roleId);
+        if (tenantId == null || role == null || !tenantId.equals(role.getTenantId())) {
+            throw new RuntimeException("角色不存在或不属于当前租户");
         }
     }
 

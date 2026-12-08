@@ -101,6 +101,12 @@ public class StructuredLogController {
                     String line;
                     while ((line = reader.readLine()) != null) {
                         if (line.trim().isEmpty()) continue;
+                        // 先用原始行做关键词预过滤：命中率低时避免对每一行做 JSON 反序列化
+                        if (keyword != null && !keyword.isBlank()
+                                && !line.toLowerCase(Locale.ROOT)
+                                        .contains(keyword.trim().toLowerCase(Locale.ROOT))) {
+                            continue;
+                        }
                         try {
                             @SuppressWarnings("unchecked")
                             Map<String, Object> entry = mapper.readValue(line, Map.class);

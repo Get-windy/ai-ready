@@ -29,7 +29,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
-import * as echarts from 'echarts'
+import * as echarts from '@/utils/echarts'
 import { CHART_COLORS } from '@ai-ready/styles/chart-theme'
 
 defineOptions({ name: 'ARReportChart' })

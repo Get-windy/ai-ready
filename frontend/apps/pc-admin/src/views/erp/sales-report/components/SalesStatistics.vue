@@ -242,7 +242,7 @@ import { ref, reactive, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import dayjs from 'dayjs'
 import { message } from 'ant-design-vue'
 import BillTableList from '@/components/BillTableList/BillTableList.vue'
-import * as echarts from 'echarts'
+import * as echarts from '@/utils/echarts'
 import {
   DollarOutlined,
   ShoppingOutlined,
