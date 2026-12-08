@@ -187,7 +187,7 @@
                   {{ triggerLabel(record.triggerType) }}
                 </template>
                 <template v-else-if="column.key === 'startedAt'">
-                  {{ formatTime(record.startedAt) }}
+                  {{ formatServerTimeLocal(record.startedAt) }}
                 </template>
                 <template v-else-if="column.key === 'durationMs'">
                   {{ formatDuration(record.durationMs) }}
@@ -253,7 +253,7 @@
                         {{ errorStatusLabel(item.status) }}
                       </a-tag>
                       <span class="error-item-type">{{ item.errorType || '未知错误类型' }}</span>
-                      <span class="text-muted">{{ formatTime(item.createdAt) }}</span>
+                      <span class="text-muted">{{ formatServerTimeLocal(item.createdAt) }}</span>
                     </div>
                     <div class="error-item-msg">
                       {{ item.errorMessage || '（无错误摘要）' }}
@@ -289,7 +289,7 @@ import {
   errorStatusLabel,
   formatDuration,
   formatNumber,
-  formatTime,
+  formatServerTimeLocal,
   jobStatusColor,
   jobStatusLabel,
   toPercent,

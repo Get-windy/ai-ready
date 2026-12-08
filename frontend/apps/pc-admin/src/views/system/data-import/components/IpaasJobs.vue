@@ -119,7 +119,7 @@
           </a-tooltip>
         </template>
         <template v-else-if="column.key === 'startedAt'">
-          {{ formatTime(record.startedAt) }}
+          {{ formatServerTimeLocal(record.startedAt) }}
         </template>
         <template v-else-if="column.key === 'durationMs'">
           {{ formatDuration(record.durationMs) }}
@@ -179,10 +179,10 @@
               {{ detailJob.syncType === 'full' ? '全量' : '增量' }}
             </a-descriptions-item>
             <a-descriptions-item label="开始时间">
-              {{ formatTime(detailJob.startedAt) }}
+              {{ formatServerTimeLocal(detailJob.startedAt) }}
             </a-descriptions-item>
             <a-descriptions-item label="结束时间">
-              {{ formatTime(detailJob.finishedAt) }}
+              {{ formatServerTimeLocal(detailJob.finishedAt) }}
             </a-descriptions-item>
             <a-descriptions-item label="耗时">
               {{ formatDuration(detailJob.durationMs) }}
@@ -373,7 +373,7 @@ import ArVxeTable from '@/components/ArVxeTable/index.vue'
 import {
   formatDuration,
   formatNumber,
-  formatTime,
+  formatServerTimeLocal,
   jobStatusColor,
   jobStatusLabel,
   syncIpaasApi,

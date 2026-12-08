@@ -47,10 +47,13 @@ import uuid
 from contextlib import contextmanager
 from datetime import datetime
 from typing import Any, Dict, Iterable, Iterator, List, Optional
+from zoneinfo import ZoneInfo
 
 from loguru import logger
 from sqlalchemy import text
 from sqlalchemy.exc import ProgrammingError
+
+from config import settings
 
 from .db import get_session_factory
 from .ids import next_id
@@ -226,8 +229,15 @@ def new_job_id(prefix: str = "") -> str:
 
     形如 `cron_7_20260101120000_ab12cd34`：**人能读**（谁是触发方、哪条配置、什么时候）
     + 后缀随机防同秒撞车。定时任务没有现成 jobId，用它生成。
+
+    ⚠️ 时间戳用**业务时区**（`SCHEDULE_TIMEZONE`，默认 Asia/Shanghai），与页面展示的
+    开始/结束时间一致。数据库里的 `started_at/finished_at` 仍是 UTC（前端负责转本地），
+    这里只影响「人能读的 jobId」——否则用户会看到 jobId 是 01:53、开始时间却是 09:53。
     """
-    stamp = datetime.now().strftime("%Y%m%d%H%M%S")
+    try:
+        stamp = datetime.now(ZoneInfo(settings.SCHEDULE_TIMEZONE)).strftime("%Y%m%d%H%M%S")
+    except Exception:  # noqa: BLE001 - 时区配置异常时退回本机时间，不阻断 jobId 生成
+        stamp = datetime.now().strftime("%Y%m%d%H%M%S")
     suffix = uuid.uuid4().hex[:8]
     head = f"{prefix}_" if prefix else ""
     return f"{head}{stamp}_{suffix}"[:64]

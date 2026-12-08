@@ -101,15 +101,15 @@
           {{ formatNumber(record.attempts) }}
         </template>
         <template v-else-if="column.key === 'createdAt'">
-          {{ formatTime(record.createdAt) }}
+          {{ formatServerTimeLocal(record.createdAt) }}
         </template>
         <template v-else-if="column.key === 'lastAttemptAt'">
-          {{ formatTime(record.lastAttemptAt) }}
+          {{ formatServerTimeLocal(record.lastAttemptAt) }}
         </template>
         <template v-else-if="column.key === 'nextRetryAt'">
           <span v-if="record.status === 'resolved' || record.status === 'ignored'">-</span>
           <span v-else-if="!record.nextRetryAt">可立即重试</span>
-          <span v-else>{{ formatTime(record.nextRetryAt) }}</span>
+          <span v-else>{{ formatServerTimeLocal(record.nextRetryAt) }}</span>
         </template>
         <template v-else-if="column.key === 'action'">
           <a-space :size="4">
@@ -196,16 +196,16 @@
             {{ formatNumber(detailRow.attempts) }}
           </a-descriptions-item>
           <a-descriptions-item label="首次失败">
-            {{ formatTime(detailRow.createdAt) }}
+            {{ formatServerTimeLocal(detailRow.createdAt) }}
           </a-descriptions-item>
           <a-descriptions-item label="最后尝试">
-            {{ formatTime(detailRow.lastAttemptAt) }}
+            {{ formatServerTimeLocal(detailRow.lastAttemptAt) }}
           </a-descriptions-item>
           <a-descriptions-item label="下次重试">
-            {{ formatTime(detailRow.nextRetryAt) }}
+            {{ formatServerTimeLocal(detailRow.nextRetryAt) }}
           </a-descriptions-item>
           <a-descriptions-item label="已恢复时间">
-            {{ formatTime(detailRow.resolvedAt) }}
+            {{ formatServerTimeLocal(detailRow.resolvedAt) }}
           </a-descriptions-item>
         </a-descriptions>
 
@@ -269,7 +269,7 @@ import {
   errorStatusColor,
   errorStatusLabel,
   formatNumber,
-  formatTime,
+  formatServerTimeLocal,
   prettyJson,
   syncIpaasApi,
 } from '@/api/syncIpaas'
