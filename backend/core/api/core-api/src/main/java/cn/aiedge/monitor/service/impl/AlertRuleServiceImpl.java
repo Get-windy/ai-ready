@@ -4,6 +4,7 @@ import cn.aiedge.monitor.mapper.AlertHistoryMapper;
 import cn.aiedge.monitor.mapper.AlertRuleMapper;
 import cn.aiedge.monitor.model.AlertHistory;
 import cn.aiedge.monitor.model.AlertRule;
+import cn.aiedge.base.config.MyBatisPlusConfig;
 import cn.aiedge.base.service.MessageService;
 import cn.aiedge.monitor.service.AlertRuleService;
 import cn.aiedge.webhook.dto.WebhookPayload;
@@ -24,6 +25,9 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class AlertRuleServiceImpl implements AlertRuleService {
+
+    /** 平台级告警（无接收人账号、由指标采集线程触发）归属的平台租户。 */
+    private static final long PLATFORM_TENANT_ID = 1L;
 
     private final AlertRuleMapper alertRuleMapper;
     private final AlertHistoryMapper alertHistoryMapper;
@@ -270,6 +274,8 @@ public class AlertRuleServiceImpl implements AlertRuleService {
             if (addr.isBlank()) {
                 continue;
             }
+            // 指标采集线程没有登录态，显式以平台租户身份落消息，避免无租户上下文被拒绝
+            MyBatisPlusConfig.setTempTenantId(PLATFORM_TENANT_ID);
             try {
                 // receiverId 传 null：告警收件人常是外部邮箱，不对应系统用户
                 messageService.sendEmail(null, addr.trim(),
@@ -278,6 +284,8 @@ public class AlertRuleServiceImpl implements AlertRuleService {
             } catch (Exception e) {
                 // 告警外发失败不应影响指标采集主流程
                 log.error("[EMAIL] 告警投递失败: rule={} → {}", rule.getRuleName(), addr.trim(), e);
+            } finally {
+                MyBatisPlusConfig.clearTempTenantId();
             }
         }
     }
@@ -294,12 +302,16 @@ public class AlertRuleServiceImpl implements AlertRuleService {
             if (phone.isBlank()) {
                 continue;
             }
+            // 指标采集线程没有登录态，显式以平台租户身份落消息（见 sendSms 的 fail-fast 租户校验）
+            MyBatisPlusConfig.setTempTenantId(PLATFORM_TENANT_ID);
             try {
                 messageService.sendSms(null, phone.trim(),
                         "[告警] " + rule.getRuleName(), message, "sys_alert_rule", rule.getId());
                 log.info("[SMS] 告警已投递到消息底座: rule={} → {}", rule.getRuleName(), phone.trim());
             } catch (Exception e) {
                 log.error("[SMS] 告警投递失败: rule={} → {}", rule.getRuleName(), phone.trim(), e);
+            } finally {
+                MyBatisPlusConfig.clearTempTenantId();
             }
         }
     }

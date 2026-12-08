@@ -15,7 +15,7 @@ server:
 
 spring:
   application:
-    name: ai-ready-gateway
+    name: ai-ready
   main:
     allow-bean-definition-overriding: true
     allow-circular-references: true  # 允许循环引用以解决BeanPostProcessor警告
@@ -74,7 +74,6 @@ logging:
   level:
     root: INFO
     cn.aiedge: INFO
-    org.springframework.cloud.gateway: INFO
 
 # 应用日志配置
 app:

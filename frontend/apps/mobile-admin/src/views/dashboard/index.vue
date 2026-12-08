@@ -134,7 +134,13 @@
  *    （`api/index.ts` 已逐条核对并显式标注 notImplemented）⇒ 本页**删除**，不留假图。
  */
 import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue'
-import * as echarts from 'echarts'
+import * as echarts from 'echarts/core'
+import { LineChart, PieChart } from 'echarts/charts'
+import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
+import { CanvasRenderer } from 'echarts/renderers'
+
+// 按需注册，避免整包引入 echarts（与 pc-admin 的 utils/echarts.ts 口径一致）
+echarts.use([LineChart, PieChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer])
 import { CHART_COLORS, CHART_SERIES } from '@ai-ready/styles/chart-theme'
 import { api } from '@/api'
 

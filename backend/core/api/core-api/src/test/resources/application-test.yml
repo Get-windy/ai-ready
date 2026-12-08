@@ -4,7 +4,7 @@ server:
 
 spring:
   application:
-    name: ai-ready-gateway
+    name: ai-ready
     
   # H2内存数据库配置
   datasource:
@@ -38,24 +38,6 @@ spring:
     host: localhost
     port: 6379
     # 如果Redis不可用，可以注释掉这部分或使用嵌入式Redis
-
-# 网关配置保持不变
-gateway:
-  routes:
-    enable-dynamic: false  # 测试环境禁用动态路由
-  rate-limit:
-    enabled: false         # 测试环境禁用限流
-  security:
-    enable-auth: false     # 测试环境禁用认证（简化测试）
-    enable-black-white-list: false
-    enable-cors: true
-
-# 服务发现配置 (测试环境禁用)
-eureka:
-  client:
-    enabled: false
-  instance:
-    hostname: localhost
 
 # 日志配置
 logging:

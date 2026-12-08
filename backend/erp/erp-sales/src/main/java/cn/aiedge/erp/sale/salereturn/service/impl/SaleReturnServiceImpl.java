@@ -285,7 +285,7 @@ public class SaleReturnServiceImpl extends ServiceImpl<SaleReturnMapper, SaleRet
             returnOrder.setThirdPartyNo(thirdPartyNo.isEmpty() ? null : thirdPartyNo);
         }
 
-        // 租户从 Sa-Token Session 解析（StpUtil.getExtra 需 sa-token-jwt 插件，此处不可用）；
+        // 租户从 Sa-Token Session 解析（本项目不启用 JWT 插件，故不用 StpUtil.getExtra）；
         // 上下文不可用时置空，由多租户拦截器在 insert 时统一注入
         returnOrder.setTenantId(MyBatisPlusConfig.getCurrentTenantIdValue());
         // 单号来自后端号段 /next-no，前端原样传入则保留；未传时自动生成

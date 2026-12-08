@@ -2,13 +2,13 @@
 # 用于docker-compose.test.yml中的Spring Boot应用服务
 
 server:
-  port: 8080
+  port: 5655
   servlet:
     context-path: /
 
 spring:
   application:
-    name: ai-ready-gateway
+    name: ai-ready
     
   # PostgreSQL数据库配置
   datasource:
@@ -63,20 +63,6 @@ spring:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
 
-# 网关配置 (简化版)
-gateway:
-  routes:
-    enable-dynamic: false
-  rate-limit:
-    enabled: false
-  security:
-    enable-auth: false     # 测试环境禁用认证
-    enable-black-white-list: false
-    enable-cors: true
-  monitor:
-    enable-access-log: false
-    enable-metrics: false
-
 # Sa-Token配置 (测试环境禁用认证)
 sa-token:
   token-name: satoken
@@ -85,19 +71,6 @@ sa-token:
   is-concurrent: true     # 允许并发登录
   is-share: true          # 共享token
   is-log: true            # 打印日志
-  jwt-enabled: false      # 测试环境禁用JWT
-
-# 服务发现配置 (禁用)
-eureka:
-  client:
-    enabled: false
-    service-url:
-      defaultZone: http://localhost:8761/eureka/
-    register-with-eureka: false
-    fetch-registry: false
-  instance:
-    prefer-ip-address: true
-    hostname: localhost
 
 # Actuator配置
 management:
@@ -116,7 +89,6 @@ logging:
   level:
     root: INFO
     cn.aiedge: INFO
-    org.springframework.cloud.gateway: INFO
     org.springframework.web: WARN
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"

@@ -32,11 +32,7 @@
   --font-size-xl: 20px;
   --font-size-xxl: 24px;
 
-  /* 标题字号（h1-h4 由 tokens.css 覆盖为 2026 版尺度，h5/h6 仅此处使用） */
-  --font-size-h1: 38px;
-  --font-size-h2: 30px;
-  --font-size-h3: 24px;
-  --font-size-h4: 20px;
+  /* 标题字号（h1-h4 由 tokens.css 统一定义，h5/h6 仅此处使用） */
   --font-size-h5: 16px;
   --font-size-h6: 14px;
 

@@ -2,6 +2,7 @@ package cn.aiedge.erp.finance.reconciliation.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.aiedge.base.log.annotation.OperationLog;
+import cn.aiedge.common.exception.BusinessException;
 import cn.aiedge.common.result.ApiResponse;
 import cn.aiedge.common.result.PageResult;
 import cn.aiedge.erp.finance.reconciliation.dto.ReconciliationCreateRequest;
@@ -27,6 +28,9 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/erp/finance/reconciliation")
 public class ReconciliationController {
+
+    /** 导出单次最多行数：避免 pageSize=Integer.MAX_VALUE 导致全表加载。 */
+    private static final int MAX_EXPORT_ROWS = 5000;
 
     private final IReconciliationService reconciliationService;
 
@@ -156,8 +160,13 @@ public class ReconciliationController {
         request.setEndDateStart(endDateStart);
         request.setEndDateEnd(endDateEnd);
         request.setPageNum(1);
-        request.setPageSize(Integer.MAX_VALUE);
+        // 多取一行用于判断是否超限，超限直接报错而不是静默截断
+        request.setPageSize(MAX_EXPORT_ROWS + 1);
         Page<ReconciliationVO> pageResult = reconciliationService.pageReconciliations(request);
+        if (pageResult.getRecords().size() > MAX_EXPORT_ROWS) {
+            throw BusinessException.badRequest(
+                    "导出数据超过 " + MAX_EXPORT_ROWS + " 行，请缩小筛选范围后重试");
+        }
         return ApiResponse.success(pageResult.getRecords());
     }
 }

@@ -9,8 +9,6 @@ spring:
     allow-circular-references: true  # 允许循环引用以解决BeanPostProcessor警告
   autoconfigure:
     exclude:
-      - org.springframework.cloud.gateway.config.GatewayRedisAutoConfiguration
-      - org.springframework.cloud.gateway.config.GatewayMetricsAutoConfiguration
       - org.optaplanner.spring.boot.autoconfigure.OptaPlannerAutoConfiguration
   jpa:
     hibernate:
@@ -68,12 +66,6 @@ spring:
     listener:
       simple:
         auto-startup: false
-
-eureka:
-  client:
-    enabled: false
-    register-with-eureka: false
-    fetch-registry: false
 
 ai-ready:
   rate-limit:

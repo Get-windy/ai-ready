@@ -829,11 +829,19 @@ public class RetailOrderServiceImpl extends ServiceImpl<RetailOrderMapper, Retai
                 order.setMemberCardNo(customer.getMemberCardNo());
             }
         }
-        // 明细快照：从 product 获取商品信息
+        // 明细快照：从 product 批量获取商品信息（原实现逐行 selectById，一单 N 个明细即 N 次查询）
         if (items != null) {
+            List<Long> productIds = items.stream()
+                    .map(RetailOrderItem::getProductId)
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .toList();
+            Map<Long, Product> productMap = productIds.isEmpty() ? Collections.emptyMap()
+                    : productMapper.selectBatchIds(productIds).stream()
+                            .collect(Collectors.toMap(Product::getId, p -> p, (a, b) -> a));
             for (RetailOrderItem item : items) {
                 if (item.getProductId() != null) {
-                    Product product = productMapper.selectById(item.getProductId());
+                    Product product = productMap.get(item.getProductId());
                     if (product != null) {
                         item.setProductName(product.getProductName());
                         item.setProductCode(product.getProductCode());

@@ -130,7 +130,13 @@ import { useUserStore } from '@/stores/user'
 import { api } from '@/api'
 import { workflowApi, resolveStatusLabel } from '@/api/workflow'
 import type { WorkflowInstance } from '@/api/workflow'
-import * as echarts from 'echarts'
+import * as echarts from 'echarts/core'
+import { LineChart } from 'echarts/charts'
+import { GridComponent, TooltipComponent } from 'echarts/components'
+import { CanvasRenderer } from 'echarts/renderers'
+
+// 按需注册，避免整包引入 echarts
+echarts.use([LineChart, GridComponent, TooltipComponent, CanvasRenderer])
 import { CHART_COLORS, CHART_SERIES } from '@ai-ready/styles/chart-theme'
 
 const router = useRouter()

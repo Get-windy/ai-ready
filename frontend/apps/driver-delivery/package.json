@@ -1,10 +1,11 @@
 {
   "name": "driver-delivery",
-  "version": "0.6.43",
+  "version": "0.6.44",
   "description": "司机配送端 - 配送司机专用应用",
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "typecheck": "vue-tsc --noEmit",
     "build": "node build.mjs",
     "preview": "vite preview",
     "test": "vitest",

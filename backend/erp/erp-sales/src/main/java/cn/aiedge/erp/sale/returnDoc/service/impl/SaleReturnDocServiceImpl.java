@@ -286,7 +286,7 @@ public class SaleReturnDocServiceImpl extends ServiceImpl<SaleReturnDocMapper, S
             validateReturnApplyQuantities(returnDoc.getReturnApplyId(), returnDoc.getItems(), null);
         }
 
-        // 租户从 Sa-Token Session 解析（StpUtil.getExtra 需 sa-token-jwt 插件）；
+        // 租户从 Sa-Token Session 解析（本项目不启用 JWT 插件，故不用 StpUtil.getExtra）；
         // 上下文不可用时置空，由多租户拦截器在 insert 时统一注入
         returnDoc.setTenantId(MyBatisPlusConfig.getCurrentTenantIdValue());
         // 单号来自后端号段 /next-no，前端原样传入则保留；未传时兜底自动生成

@@ -18,12 +18,12 @@
 # 每次 up 都覆盖同一个匿名标签 ⇒ **没有可回滚的版本**。
 # 现在统一带 IMAGE_TAG：发布时指定版本，出问题可退回上一个 tag。
 #
-#   # 发布当前版本（后端）：构建并打标签
-#   IMAGE_TAG=0.4.4 docker compose build backend sync-engine frontend
-#   IMAGE_TAG=0.4.4 docker compose up -d
+#   # 发布当前版本（后端）：构建并打标签（<version> 取 backend/pom.xml 的 revision）
+#   IMAGE_TAG=<version> docker compose build backend sync-engine frontend
+#   IMAGE_TAG=<version> docker compose up -d
 #
 #   # 回滚到上一个已发布 tag（用已存在的本地镜像，不重新构建）
-#   IMAGE_TAG=0.4.0 docker compose up -d --no-build
+#   IMAGE_TAG=<previous-version> docker compose up -d --no-build
 #
 # 注意：镜像回滚**不会**回滚数据库。迁移是不可逆的，回滚前请先跑
 # scripts/pre-migrate-backup.sh 留档，并确认新版本没有执行过破坏性迁移。
@@ -138,19 +138,20 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      # 证书：从 /etc/letsencrypt 复制到此处并放开为 appuser 可读（私钥原为 600 root）。
+      # 证书目录需在部署机 ./nginx/certs 就位，仓库不含证书。
+      # 从 /etc/letsencrypt 复制到此处并放开为 appuser 可读（私钥原为 600 root）；
       # 直接挂 /etc/letsencrypt 会因容器内非 root 用户读不到 privkey 导致 nginx 启动失败。
-      # 续期由 certbot 的 deploy-hook 自动重新复制（见 tools/renew-cert.sh）。
+      # 证书续期由运维在 certbot deploy-hook 中复制到 ./nginx/certs（仓库不提供该 hook）。
       - ./nginx/certs:/etc/nginx/certs:ro
-      # nginx 配置外置挂载：改配置/换证书无需重建镜像，容器重建也不丢。
-      # ⚠️ 这些文件必须先在 ./.nginx 下就位，否则文件挂载会退化成空目录导致 nginx 起不来。
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      # nginx 配置外置挂载：仓库内配置即权威来源，容器重建不丢；证书目录运行时提供。
+      # 挂载源必须真实存在，否则文件挂载会退化成空目录导致 nginx 起不来。
+      - ./frontend/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./frontend/nginx.default.conf:/etc/nginx/conf.d/default.conf:ro
       # 放 /etc/nginx/ 而非 conf.d/：nginx.conf 的 `include conf.d/*.conf` 会把它当虚拟主机
       # 加载到 http 块，而 location 在 http 块非法（实测 "location directive is not allowed here"）。
-      - ./nginx/app-locations.conf:/etc/nginx/app-locations.conf:ro
-      - ./nginx/security-headers.conf:/etc/nginx/conf.d/security-headers.conf:ro
-      - ./nginx/healthcheck.sh:/usr/local/bin/healthcheck.sh:ro
+      - ./frontend/nginx-app-locations.conf:/etc/nginx/app-locations.conf:ro
+      - ./frontend/nginx-security-headers.conf:/etc/nginx/conf.d/security-headers.conf:ro
+      - ./frontend/healthcheck.sh:/usr/local/bin/healthcheck.sh:ro
     depends_on:
       - backend
     restart: unless-stopped

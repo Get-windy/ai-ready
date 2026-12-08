@@ -2,6 +2,12 @@ name: Deploy
 
 # 手动触发的部署流水线。
 #
+# ── 发布入口拍板结论（2026-12 定稿）──
+# 生产发布**唯一入口**是 scripts/deploy.sh：本地构建 → 推送阿里云 ACR → 服务器 pull。
+# 本工作流（ghcr.io + SSH）仅用于 staging / 灾备用例，**不承担生产发布职责**。
+# 两者不要用同一版本号交叉发布：同一版本号只允许由一条链路产出，
+# 否则 ghcr.io 与阿里云 ACR 的同名 tag 可能指向不同构建，回滚时无法判断线上到底是哪个产物。
+#
 # 设计取舍：**不做自动 CD**。镜像构建与扫描在 ci-optimized.yml 里完成；
 # 部署需要人对「发布窗口 / 迁移影响 / 回滚预案」负责，因此只提供一键手动入口，
 # 由 workflow_dispatch 显式触发，并在 GitHub Environment 上留审批痕迹。
@@ -22,9 +28,9 @@ on:
         required: true
         type: string
       environment:
-        description: '目标环境'
+        description: '目标环境（生产发布请用 scripts/deploy.sh；此处默认 staging）'
         required: true
-        default: 'production'
+        default: 'staging'
         type: choice
         options:
           - production

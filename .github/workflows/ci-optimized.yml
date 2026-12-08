@@ -372,7 +372,9 @@ jobs:
       packages: write
     outputs:
       image-digest: ${{ steps.build.outputs.digest }}
-      image-tag: ${{ steps.meta.outputs.tags }}
+      # metadata-action 的 tags 是多行列表，不能直接拼进 image-ref；
+      # 这里给下游（Trivy）一个确定的单值 tag（与 tags 里的 type=sha 对应）。
+      image-tag: sha-${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
 
@@ -431,10 +433,8 @@ jobs:
             type=local,src=/tmp/.buildx-cache
             type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:cache
           cache-to: type=local,dest=/tmp/.buildx-cache-new,mode=max
-          build-args: |
-            BUILD_DATE=${{ github.event.head_commit.timestamp }}
-            VERSION=${{ needs.build-backend.outputs.version || 'dev' }}
-            REVISION=${{ github.sha }}
+          # 根 Dockerfile 只声明 MAVEN_MIRROR_URL；此前传的 BUILD_DATE/VERSION/REVISION
+          # 会被静默丢弃，版本实际来自 pom.xml 的 revision。
 
       # 前端是独立 nginx 镜像（frontend/Dockerfile）；原先 CI 只构建后端镜像，
       # docker compose 里的 frontend 服务在 CI 产物中不存在，部署时必须现场构建。

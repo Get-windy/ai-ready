@@ -25,8 +25,9 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
         <!-- 测试框架版本 -->
-        <junit.version>5.10.0</junit.version>
-        <mockito.version>5.11.0</mockito.version>
+        <!-- 与父 POM（Spring Boot 3.2.5 BOM）保持一致，避免测试依赖升降级漂移 -->
+        <junit.version>5.10.2</junit.version>
+        <mockito.version>5.10.0</mockito.version>
         <rest-assured.version>5.4.0</rest-assured.version>
         <allure.version>2.27.0</allure.version>
         <archunit.version>1.2.1</archunit.version>
@@ -50,7 +51,7 @@
         <dependency>
             <groupId>org.junit.platform</groupId>
             <artifactId>junit-platform-launcher</artifactId>
-            <version>1.10.0</version>
+            <version>1.10.2</version>
         </dependency>
 
         <!-- Spring Boot Test (覆盖父POM的test scope) -->

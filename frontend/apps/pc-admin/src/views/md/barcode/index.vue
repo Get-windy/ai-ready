@@ -708,7 +708,7 @@ function doBarcodePrint() {
                border: 1px dashed #ccc; text-align: center; page-break-inside: avoid; }
       .name { font-size: 12px; margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .code { font-size: 12px; letter-spacing: 1px; margin-top: 2px; }
-      .meta { font-size: 11px; color: var(--text-2); margin-top: 2px; }
+      .meta { font-size: 11px; color: #666; margin-top: 2px; }
       @media print { .label { border: none; } }
     </style></head><body>${labels}</body></html>`)
   win.document.close()

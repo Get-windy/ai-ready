@@ -38,7 +38,10 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 @Slf4j
 @Tag(name = "批次管理", description = "批次CRUD操作、入库出库、转移盘点等接口")
 public class BatchNumberController {
-    
+
+    /** 导出单次最多行数：避免 size=Integer.MAX_VALUE 导致全表加载。 */
+    private static final int MAX_EXPORT_ROWS = 10000;
+
     private final BatchNumberService batchNumberService;
     private final ApiCacheManager cacheManager;
     
@@ -354,7 +357,8 @@ public class BatchNumberController {
             return ResponseEntity.badRequest().body(BatchApiResponse.error(e.getMessage()));
         }
         if (request.isExport()) {
-            request.setSize(Integer.MAX_VALUE);
+            // 多取一行用于判断是否超限，超限直接报错而不是静默截断
+            request.setSize(MAX_EXPORT_ROWS + 1);
             log.info("批次导出请求: query={}", request);
         }
         List<BatchNumber> batches = batchNumberService.searchBatches(
@@ -366,6 +370,11 @@ public class BatchNumberController {
             request.getSortField(), request.getSortDirection(),
             request.getPage(), request.getSize()
         );
+        if (request.isExport() && batches.size() > MAX_EXPORT_ROWS) {
+            log.warn("批次导出超过上限: count={}, limit={}", batches.size(), MAX_EXPORT_ROWS);
+            return ResponseEntity.badRequest().body(BatchApiResponse.error(
+                    "导出数据超过 " + MAX_EXPORT_ROWS + " 行，请缩小筛选范围后重试"));
+        }
         log.debug("批次高级搜索完成: count={}", batches.size());
         return ResponseEntity.ok(BatchApiResponse.success(batches));
     }

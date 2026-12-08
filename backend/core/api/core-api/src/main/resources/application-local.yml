@@ -10,40 +10,9 @@ spring:
     web-application-type: servlet
   autoconfigure:
     exclude:
-      - org.springframework.cloud.gateway.config.GatewayRedisAutoConfiguration
-      - org.springframework.cloud.gateway.config.GatewayMetricsAutoConfiguration
       - org.optaplanner.spring.boot.autoconfigure.OptaPlannerAutoConfiguration
   application:
-    name: ai-ready-gateway
-    
-  # Spring Cloud Gateway 配置
-  cloud:
-    gateway:
-      # 禁用动态路由，使用静态配置
-      discovery:
-        locator:
-          enabled: false
-      # 全局过滤器配置（简化版）
-      default-filters:
-        - AddRequestHeader=X-Request-Id, #{UUID.randomUUID().toString()}
-      
-      # 路由配置（简化版 - 直接转发到后端服务URL）
-      routes:
-        # API文档路由
-        - id: api-docs
-          uri: http://localhost:5655
-          predicates:
-            - Path=/v3/api-docs/**
-          filters:
-            - RewritePath=/v3/api-docs/(?<path>.*)/, /${path}
-
-        # 健康检查路由
-        - id: health
-          uri: http://localhost:5655
-          predicates:
-            - Path=/actuator/health
-          filters:
-            - SetStatus=200
+    name: ai-ready
 
   # Redis 配置 (测试环境 - 禁用)
   redis:
@@ -100,20 +69,6 @@ mybatis-plus:
     db-config:
       id-type: auto
 
-# 网关特定配置（简化版）
-gateway:
-  routes:
-    enable-dynamic: false
-  rate-limit:
-    enabled: false
-  security:
-    enable-auth: false
-    enable-black-white-list: false
-    enable-cors: true
-  monitor:
-    enable-access-log: false
-    enable-metrics: false
-
 # 本地开发禁用非关键定时任务
 print:
   scheduler:
@@ -124,18 +79,6 @@ print:
 ai-ready:
   rate-limit:
     enabled: false
-
-# 服务发现配置 (测试环境禁用)
-eureka:
-  client:
-    enabled: false
-    service-url:
-      defaultZone: http://localhost:8761/eureka/
-    register-with-eureka: false
-    fetch-registry: false
-  instance:
-    prefer-ip-address: true
-    hostname: localhost
 
 # Actuator配置
 management:
@@ -154,7 +97,6 @@ logging:
   level:
     root: INFO
     cn.aiedge: INFO
-    org.springframework.cloud.gateway: INFO
     org.springframework.web: WARN
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"

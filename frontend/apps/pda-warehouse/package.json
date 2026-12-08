@@ -1,10 +1,11 @@
 {
   "name": "pda-warehouse",
-  "version": "0.6.43",
+  "version": "0.6.44",
   "description": "仓库拣配端(PDA) - 仓库作业应用",
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "typecheck": "vue-tsc --noEmit",
     "build": "node build.mjs",
     "preview": "vite preview",
     "test": "vitest",

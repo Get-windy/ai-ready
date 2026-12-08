@@ -1,14 +1,17 @@
 package cn.aiedge.base.service.impl;
 
+import cn.aiedge.base.config.MyBatisPlusConfig;
 import cn.aiedge.base.dto.UnreadCountVO;
 import cn.aiedge.base.entity.SysMessage;
 import cn.aiedge.base.entity.SysMessageTemplate;
+import cn.aiedge.base.entity.SysUser;
 import cn.aiedge.base.mapper.SysMessageMapper;
 import cn.aiedge.base.mapper.SysMessageTemplateMapper;
+import cn.aiedge.base.mapper.SysUserMapper;
 import cn.aiedge.base.service.MessageService;
 import cn.aiedge.base.websocket.MessageWebSocketHandler;
 import cn.aiedge.base.websocket.WebSocketResponse;
-// import cn.dev33.satoken.stp.StpKit;
+import cn.aiedge.common.exception.BusinessException;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -38,7 +41,26 @@ public class MessageServiceImpl extends ServiceImpl<SysMessageMapper, SysMessage
 
     private final SysMessageMapper messageMapper;
     private final SysMessageTemplateMapper templateMapper;
+    private final SysUserMapper sysUserMapper;
     private final MessageWebSocketHandler webSocketHandler;
+
+    /**
+     * 解析消息归属租户：优先统一租户上下文（会话租户 / 超管活动租户 / 异步线程临时租户），
+     * 其次按接收人所属租户兜底；仍无法确定时拒绝写入，避免消息静默落到 tenant_id=0。
+     */
+    private Long resolveTenantId(Long receiverId) {
+        Long tenantId = MyBatisPlusConfig.getCurrentTenantIdValue();
+        if (tenantId != null) {
+            return tenantId;
+        }
+        if (receiverId != null) {
+            SysUser receiver = sysUserMapper.selectById(receiverId);
+            if (receiver != null && receiver.getTenantId() != null) {
+                return receiver.getTenantId();
+            }
+        }
+        throw BusinessException.unauthorized("无法确定当前租户，请重新登录");
+    }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -53,9 +75,7 @@ public class MessageServiceImpl extends ServiceImpl<SysMessageMapper, SysMessage
         message.setSendTime(LocalDateTime.now());
         message.setBusinessType(businessType);
         message.setBusinessId(businessId);
-        // message.setTenantId(StpKit.getTenantId());
-        // 暂时使用固定租户ID
-        message.setTenantId(1L);
+        message.setTenantId(resolveTenantId(receiverId));
         message.setRetryCount(0);
 
         messageMapper.insert(message);
@@ -86,7 +106,7 @@ public class MessageServiceImpl extends ServiceImpl<SysMessageMapper, SysMessage
                                           String businessType, Long businessId) {
         SysMessageTemplate template = getTemplateByCode(templateCode);
         if (template == null) {
-            throw new RuntimeException("消息模板不存在: " + templateCode);
+            throw BusinessException.notFound("消息模板不存在: " + templateCode);
         }
 
         String title = renderTemplate(template.getTitle(), params);
@@ -108,10 +128,10 @@ public class MessageServiceImpl extends ServiceImpl<SysMessageMapper, SysMessage
         message.setSendStatus(0); // 待发送
         message.setBusinessType(businessType);
         message.setBusinessId(businessId);
-        // 原为 getCurrentTenantId() == null ? 1L : ...（猜租户），2026-10-02 按 T2.3 改为 fail-fast
-        Long currentTenantId = cn.aiedge.base.utils.SecurityUtils.getCurrentTenantId();
+        // 统一取租户上下文（会话租户 / 超管活动租户 / 异步线程临时租户），取不到则 fail-fast
+        Long currentTenantId = MyBatisPlusConfig.getCurrentTenantIdValue();
         if (currentTenantId == null) {
-            throw new cn.aiedge.common.exception.BusinessException(401, "无法确定当前租户，请重新登录");
+            throw BusinessException.unauthorized("无法确定当前租户，请重新登录");
         }
         message.setTenantId(currentTenantId);
         message.setRetryCount(0);
@@ -134,9 +154,7 @@ public class MessageServiceImpl extends ServiceImpl<SysMessageMapper, SysMessage
         message.setSendStatus(0); // 待发送
         message.setBusinessType(businessType);
         message.setBusinessId(businessId);
-        // message.setTenantId(StpKit.getTenantId());
-        // 暂时使用固定租户ID
-        message.setTenantId(1L);
+        message.setTenantId(resolveTenantId(receiverId));
         message.setRetryCount(0);
 
         messageMapper.insert(message);
@@ -150,7 +168,7 @@ public class MessageServiceImpl extends ServiceImpl<SysMessageMapper, SysMessage
                                     Map<String, Object> params, String businessType, Long businessId) {
         SysMessageTemplate template = getTemplateByCode(templateCode);
         if (template == null) {
-            throw new RuntimeException("消息模板不存在: " + templateCode);
+            throw BusinessException.notFound("消息模板不存在: " + templateCode);
         }
 
         String title = renderTemplate(template.getTitle(), params);
@@ -174,9 +192,7 @@ public class MessageServiceImpl extends ServiceImpl<SysMessageMapper, SysMessage
 
     @Override
     public List<SysMessage> getUnreadMessages(Long userId) {
-        // return messageMapper.selectUnreadByUserId(userId, StpKit.getTenantId());
-        // 暂时使用固定租户ID
-        return messageMapper.selectUnreadByUserId(userId, 1L);
+        return messageMapper.selectUnreadByUserId(userId, resolveTenantId(userId));
     }
 
     @Override
@@ -230,19 +246,15 @@ public class MessageServiceImpl extends ServiceImpl<SysMessageMapper, SysMessage
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createTemplate(SysMessageTemplate template) {
+        Long tenantId = resolveTenantId(null);
         // 检查模板编码是否已存在
-        // SysMessageTemplate exist = templateMapper.selectByCode(template.getTemplateCode(), 
-        //                                                             template.getTenantId());
-        // 暂时使用固定租户ID
-        SysMessageTemplate exist = templateMapper.selectByCode(template.getTemplateCode(), 1L);
+        SysMessageTemplate exist = templateMapper.selectByCode(template.getTemplateCode(), tenantId);
         if (exist != null) {
-            throw new RuntimeException("模板编码已存在: " + template.getTemplateCode());
+            throw BusinessException.badRequest("模板编码已存在: " + template.getTemplateCode());
         }
 
         template.setStatus(1);
-        // template.setTenantId(StpKit.getTenantId());
-        // 暂时使用固定租户ID
-        template.setTenantId(1L);
+        template.setTenantId(tenantId);
         templateMapper.insert(template);
         log.info("创建消息模板: code={}, name={}", template.getTemplateCode(), template.getTemplateName());
         return template.getId();
@@ -263,9 +275,7 @@ public class MessageServiceImpl extends ServiceImpl<SysMessageMapper, SysMessage
 
     @Override
     public SysMessageTemplate getTemplateByCode(String templateCode) {
-        // return templateMapper.selectByCode(templateCode, StpKit.getTenantId());
-        // 暂时使用固定租户ID
-        return templateMapper.selectByCode(templateCode, 1L);
+        return templateMapper.selectByCode(templateCode, resolveTenantId(null));
     }
 
     @Override
@@ -305,10 +315,8 @@ public class MessageServiceImpl extends ServiceImpl<SysMessageMapper, SysMessage
             wrapper.eq(SysMessage::getBusinessType, businessType);
         }
         
-        // wrapper.eq(SysMessage::getTenantId, StpKit.getTenantId())
-        // 暂时使用固定租户ID
-        wrapper.eq(SysMessage::getTenantId, 1L)
-               .orderByDesc(SysMessage::getCreateTime).orderByDesc(SysMessage::getId);
+        // 租户条件由 AiReadyTenantLineInnerInterceptor 统一注入，此处不再硬编码租户
+        wrapper.orderByDesc(SysMessage::getCreateTime).orderByDesc(SysMessage::getId);
 
         return messageMapper.selectPage(page, wrapper);
     }

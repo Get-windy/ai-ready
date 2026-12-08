@@ -1,10 +1,13 @@
 package cn.aiedge.base.service;
 
+import cn.aiedge.base.config.MyBatisPlusConfig;
 import cn.aiedge.base.entity.SysMessage;
 import cn.aiedge.base.entity.SysMessageTemplate;
 import cn.aiedge.base.mapper.SysMessageMapper;
 import cn.aiedge.base.mapper.SysMessageTemplateMapper;
+import cn.aiedge.base.mapper.SysUserMapper;
 import cn.aiedge.base.service.impl.MessageServiceImpl;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -34,6 +37,9 @@ class MessageServiceTest {
     @Mock
     private SysMessageTemplateMapper templateMapper;
 
+    @Mock
+    private SysUserMapper sysUserMapper;
+
     @InjectMocks
     private MessageServiceImpl messageService;
 
@@ -42,6 +48,8 @@ class MessageServiceTest {
 
     @BeforeEach
     void setUp() {
+        // 单元测试无 Sa-Token 会话，用临时租户上下文模拟已登录请求
+        MyBatisPlusConfig.setTempTenantId(1L);
         testMessage = new SysMessage();
         testMessage.setId(1L);
         testMessage.setMsgType(2);
@@ -57,6 +65,11 @@ class MessageServiceTest {
         testTemplate.setTitle("通知：${title}");
         testTemplate.setContent("您好，${name}，您有新的消息：${message}");
         testTemplate.setContentType("text");
+    }
+
+    @AfterEach
+    void tearDown() {
+        MyBatisPlusConfig.clearTempTenantId();
     }
 
     @Test

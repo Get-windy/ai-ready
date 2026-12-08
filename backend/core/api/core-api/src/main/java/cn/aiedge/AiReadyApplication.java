@@ -9,8 +9,6 @@ import org.springframework.boot.actuate.autoconfigure.security.servlet.Managemen
 import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
 import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
 import org.springframework.boot.autoconfigure.domain.EntityScan;
-import org.springframework.cloud.gateway.config.GatewayAutoConfiguration;
-import org.springframework.cloud.gateway.config.GatewayClassPathWarningAutoConfiguration;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 
 import io.swagger.v3.oas.annotations.OpenAPIDefinition;
@@ -127,14 +125,11 @@ import io.swagger.v3.oas.annotations.info.License;
     "cn.aiedge.devtool",
     "cn.aiedge.config"  // 添加新的配置包
 }, exclude = {
-    GatewayAutoConfiguration.class,
-    GatewayClassPathWarningAutoConfiguration.class,
     SecurityAutoConfiguration.class,
     UserDetailsServiceAutoConfiguration.class,
     ManagementWebSecurityAutoConfiguration.class
 })
 @EnableJpaRepositories(basePackages = {
-    "cn.aiedge.erp.sales.pricing.repository",
     "cn.aiedge.erp.expense.repository",
     "cn.aiedge.erp.invoice.repository",
     "cn.aiedge.erp.supplier.notification.repository",
@@ -143,7 +138,6 @@ import io.swagger.v3.oas.annotations.info.License;
     "cn.aiedge.erp.budget.repository"
 })
 @EntityScan(basePackages = {
-    "cn.aiedge.erp.sales.pricing.entity",
     "cn.aiedge.erp.expense.model",
     "cn.aiedge.erp.invoice.model.entity",
     "cn.aiedge.erp.supplier.entity",

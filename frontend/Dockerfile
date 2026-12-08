@@ -84,8 +84,8 @@ RUN chown -R appuser:appgroup /var/cache/nginx && \
 # 切换用户
 USER appuser
 
-# 暴露端口
-EXPOSE 80
+# 暴露端口（443 由 nginx.default.conf 监听；证书通过 compose 挂载提供）
+EXPOSE 80 443
 
 # 健康检查
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \

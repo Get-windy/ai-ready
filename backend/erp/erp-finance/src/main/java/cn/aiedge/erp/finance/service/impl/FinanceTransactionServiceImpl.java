@@ -6,6 +6,8 @@ import cn.aiedge.erp.finance.model.entity.FinanceAccount;
 import cn.aiedge.erp.finance.model.entity.FinanceTransaction;
 import cn.aiedge.erp.finance.service.FinanceTransactionService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -17,6 +19,7 @@ import java.util.Map;
 /**
  * 财务交易Service实现类
  */
+@Slf4j
 @Service
 public class FinanceTransactionServiceImpl implements FinanceTransactionService {
 
@@ -32,6 +35,7 @@ public class FinanceTransactionServiceImpl implements FinanceTransactionService 
             financeTransactionMapper.insert(transaction);
             return true;
         } catch (Exception e) {
+            log.error("创建财务交易失败: transactionNo={}", transaction.getTransactionNo(), e);
             return false;
         }
     }
@@ -50,18 +54,20 @@ public class FinanceTransactionServiceImpl implements FinanceTransactionService 
 
     @Override
     public Object getTransactionStatistics(Integer bizType, String period) {
-        Long total = financeTransactionMapper.selectCount(null);
-        List<FinanceTransaction> transactions = financeTransactionMapper.selectList(null);
+        // 在数据库内聚合，避免把整张交易表读进 JVM 再做多次 stream 过滤
+        QueryWrapper<FinanceTransaction> wrapper = new QueryWrapper<>();
+        wrapper.select(
+                        "COUNT(*) AS total",
+                        "COALESCE(SUM(CASE WHEN transaction_type = 1 THEN amount ELSE 0 END), 0) AS income",
+                        "COALESCE(SUM(CASE WHEN transaction_type = 2 THEN amount ELSE 0 END), 0) AS expense")
+                .eq(bizType != null, "biz_type", bizType);
 
-        Double income = transactions.stream()
-                .filter(t -> t.getTransactionType() == 1)
-                .mapToDouble(t -> t.getAmount().doubleValue())
-                .sum();
+        List<Map<String, Object>> rows = financeTransactionMapper.selectMaps(wrapper);
+        Map<String, Object> row = rows.isEmpty() ? Map.of() : rows.get(0);
 
-        Double expense = transactions.stream()
-                .filter(t -> t.getTransactionType() == 2)
-                .mapToDouble(t -> t.getAmount().doubleValue())
-                .sum();
+        long total = toLong(row.get("total"));
+        double income = toDouble(row.get("income"));
+        double expense = toDouble(row.get("expense"));
 
         return Map.of(
                 "total", total,
@@ -69,6 +75,14 @@ public class FinanceTransactionServiceImpl implements FinanceTransactionService 
                 "expense", expense,
                 "net", income - expense
         );
+    }
+
+    private static long toLong(Object value) {
+        return value instanceof Number n ? n.longValue() : 0L;
+    }
+
+    private static double toDouble(Object value) {
+        return value instanceof Number n ? n.doubleValue() : 0D;
     }
 
     @Override

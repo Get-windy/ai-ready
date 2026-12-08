@@ -209,6 +209,7 @@ import type { DetailColumnConfig } from '@/components/BillFormPage/BillDetailTab
 import { batchSnApi, stockApi } from '@/api/analytics'
 import { productCategoryApi } from '@/api/erp/product'
 import { useExport } from '@/composables/useExport'
+import { isMaskedValue } from '@/utils/money'
 import QuerySchemeBar from '../shared/QuerySchemeBar.vue'
 import PrintDialog from '@/components/PrintDialog/index.vue'
 import { useListPrint } from '@/composables/useListPrint'
@@ -563,6 +564,8 @@ function formatNumber(val: any): string {
 }
 
 function formatMoney(val: any): string {
+  // 字段级权限遮蔽码原样显示，不能落到 isNaN 分支变成「-」
+  if (isMaskedValue(val)) return String(val)
   if (val === null || val === undefined || val === '' || isNaN(Number(val))) return '-'
   return Number(val).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
