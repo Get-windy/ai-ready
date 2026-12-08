@@ -96,7 +96,6 @@
               <a-button
                 type="link"
                 size="small"
-                :disabled="schemaTextOf(item) === ''"
                 @click="showSchema(item)"
               >
                 查看 Schema
@@ -119,7 +118,7 @@
       width="640px"
       @close="schemaVisible = false"
     >
-      <pre class="code-block">{{ schemaContent || '（该连接器没有 Schema 信息）' }}</pre>
+      <pre class="code-block">{{ schemaContent || '（该连接器尚未采集 Schema；请先执行一次同步，或到「字段映射」刷新源字段目录）' }}</pre>
     </a-drawer>
   </div>
 </template>
@@ -207,7 +206,12 @@ function capabilitiesOf(item: IpaasConnector): string[] {
 }
 
 function schemaTextOf(item: IpaasConnector): string {
-  return prettyJson(item.schemaJson)
+  // 空对象 {} 是「未采集」，不是有效内容：返回空串，让抽屉显示可操作的提示
+  const raw = item.schemaJson
+  if (raw && typeof raw === 'object' && !Array.isArray(raw) && Object.keys(raw).length === 0) {
+    return ''
+  }
+  return prettyJson(raw)
 }
 
 function showSchema(item: IpaasConnector) {

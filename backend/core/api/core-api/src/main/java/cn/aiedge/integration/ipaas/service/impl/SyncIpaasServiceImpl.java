@@ -15,6 +15,8 @@ import cn.aiedge.integration.ipaas.service.IpaasJobStatus;
 import cn.aiedge.integration.ipaas.service.IpaasMapper;
 import cn.aiedge.integration.ipaas.service.IpaasPaging;
 import cn.aiedge.integration.ipaas.service.SyncIpaasService;
+import cn.aiedge.integration.mapping.entity.SyncSourceSchemaField;
+import cn.aiedge.integration.mapping.mapper.SyncSourceSchemaFieldMapper;
 import cn.aiedge.integration.mapper.SyncDataSourceConfigMapper;
 import cn.aiedge.integration.model.SyncDataSourceConfig;
 import cn.aiedge.integration.service.SyncEngineLauncher;
@@ -91,6 +93,8 @@ public class SyncIpaasServiceImpl implements SyncIpaasService {
     private final SyncErrorQueueMapper errorQueueMapper;
     private final SyncDataSourceConfigMapper configMapper;
     private final SyncEngineLauncher engineLauncher;
+    /** 源字段目录（连接器 Schema 摘要的数据来源） */
+    private final SyncSourceSchemaFieldMapper schemaFieldMapper;
 
     // ══════════════════════════ 租户上下文 ══════════════════════════
 
@@ -195,9 +199,80 @@ public class SyncIpaasServiceImpl implements SyncIpaasService {
         List<SyncConnector> rows = connectorMapper.selectAll();
         List<IpaasDtos.ConnectorVO> out = new ArrayList<>();
         for (SyncConnector row : rows) {
-            out.add(IpaasMapper.toConnectorVO(row));
+            IpaasDtos.ConnectorVO vo = IpaasMapper.toConnectorVO(row);
+            // 种子里的 schema_json 是空对象；这里用真实源字段目录生成摘要，
+            // 避免「查看 Schema」永远只看到 {}。
+            if (vo.getSchemaJson() == null || vo.getSchemaJson().isEmpty()) {
+                vo.setSchemaJson(buildConnectorSchema(row));
+            }
+            out.add(vo);
         }
         return out;
+    }
+
+    /**
+     * 连接器 Schema 摘要。
+     *
+     * <p>来源连接器：按 {@code sync_source_schema_field} 汇总「单据类型 → 字段数」，
+     * 优先取当前租户采集到的目录，没有则回退平台目录（tenant_id=0）。
+     * 目标连接器：目标库结构由 Flyway 与实体定义维护，这里给出明确说明而不是空对象。</p>
+     */
+    private Map<String, Object> buildConnectorSchema(SyncConnector connector) {
+        Map<String, Object> schema = new LinkedHashMap<>();
+        String type = connector.getConnectorType() == null
+                ? "" : connector.getConnectorType().trim().toUpperCase();
+        schema.put("role", type);
+        schema.put("adapter", connector.getAdapter());
+
+        if (!"SOURCE".equals(type) || connector.getConnectorCode() == null) {
+            schema.put("note", "该连接器不维护源字段目录；目标库结构由 Flyway 迁移与后端实体定义维护");
+            return schema;
+        }
+
+        Long tenantId = tenantScope();
+        List<Map<String, Object>> rows = schemaFieldMapper.selectMaps(
+                Wrappers.<SyncSourceSchemaField>query()
+                        .select("bill_type AS bill_type", "tenant_id AS tenant_id", "COUNT(*) AS field_count")
+                        .eq("source_type", connector.getConnectorCode())
+                        .eq("deleted", 0)
+                        .and(w -> w.eq("tenant_id", tenantId).or().eq("tenant_id", 0L))
+                        .groupBy("bill_type", "tenant_id"));
+
+        // billType -> (tenantId -> fieldCount)：同一单据类型优先本租户，没有则用平台目录
+        Map<String, Map<Long, Integer>> counts = new LinkedHashMap<>();
+        for (Map<String, Object> row : rows) {
+            String billType = String.valueOf(row.get("bill_type"));
+            Long rowTenant = row.get("tenant_id") == null ? 0L : ((Number) row.get("tenant_id")).longValue();
+            int count = row.get("field_count") == null ? 0 : ((Number) row.get("field_count")).intValue();
+            counts.computeIfAbsent(billType, k -> new LinkedHashMap<>()).put(rowTenant, count);
+        }
+
+        List<Map<String, Object>> billTypes = new ArrayList<>();
+        int totalFields = 0;
+        for (Map.Entry<String, Map<Long, Integer>> entry : counts.entrySet()) {
+            Map<Long, Integer> byTenant = entry.getValue();
+            Integer count = byTenant.get(tenantId);
+            if (count == null) {
+                count = byTenant.get(0L);
+            }
+            if (count == null) {
+                count = byTenant.values().iterator().next();
+            }
+            totalFields += count;
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("billType", entry.getKey());
+            item.put("fieldCount", count);
+            billTypes.add(item);
+        }
+
+        schema.put("sourceType", connector.getConnectorCode());
+        schema.put("billTypeCount", billTypes.size());
+        schema.put("fieldCount", totalFields);
+        schema.put("billTypes", billTypes);
+        schema.put("hint", billTypes.isEmpty()
+                ? "尚未采集源字段目录；先执行一次同步，或调用 /schema-fields/refresh"
+                : "字段目录来自最近一次同步采集；明细见「字段映射 → 源字段」");
+        return schema;
     }
 
     // ══════════════════════════ ③ 运行列表 ══════════════════════════

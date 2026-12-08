@@ -5,7 +5,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-BASELINE="$ROOT/backend/sql/baseline/ai-ready-baseline-v11.769.0.sql"
+BASELINE="$ROOT/backend/sql/baseline/ai-ready-baseline-v11.770.0.sql"
 CONTAINER="ai-ready-baseline-verify-$$"
 MIN_TABLES="${MIN_TABLES:-500}"
 

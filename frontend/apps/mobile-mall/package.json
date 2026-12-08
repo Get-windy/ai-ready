@@ -1,6 +1,6 @@
 {
   "name": "mobile-mall",
-  "version": "0.6.42",
+  "version": "0.6.43",
   "description": "订货商城手机端 - 统一B2B企业客户与B2C个人会员",
   "type": "module",
   "scripts": {
