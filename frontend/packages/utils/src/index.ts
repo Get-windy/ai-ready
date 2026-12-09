@@ -73,3 +73,6 @@ export function get(obj: any, path: string, def?: any): any {
 
 /** 前端错误上报（匿名，5 个 app 共用） */
 export * from './errorReporter'
+
+/** 统一请求工厂（接收调用方的 axios 实例，不引入新依赖） */
+export * from './http/createRequest'

@@ -151,7 +151,7 @@
                   <a-button
                     type="link"
                     size="small"
-                    @click="handleConfirm(record)"
+                    @click="handleConfirm(record as MallPurchaseOrder)"
                   >
                     确认
                   </a-button>
@@ -159,7 +159,7 @@
                     type="link"
                     danger
                     size="small"
-                    @click="handleReject(record)"
+                    @click="handleReject(record as MallPurchaseOrder)"
                   >
                     拒绝
                   </a-button>
@@ -167,7 +167,7 @@
                     type="link"
                     danger
                     size="small"
-                    @click="handleRefund(record)"
+                    @click="handleRefund(record as MallPurchaseOrder)"
                   >
                     退款
                   </a-button>

@@ -1,6 +1,13 @@
 # AI-Ready 开发规范（对标 Odoo）
 
-> 本文件为 AI 开发人员在编码前必须阅读的最高优先级规范文档。
+> ⚠️ **技术栈以 `AGENTS.md` 为准，本文件中的 Odoo 技术章节仅作业务对标参考。**
+> 本项目是 Spring Boot 3 + Java 17 + MyBatis-Plus + Vue 3 + TypeScript，
+> 文中出现的 `__manifest__.py`、QWeb、`res.partner`、OWL 等属于 Odoo 平台实现，
+> **不可直接照搬**；遇到技术冲突时一律以 `AGENTS.md` 和实际代码为准。
+>
+> 本文件保留的历史价值在于业务流程/页面结构对标，不是当前编码规范。
+
+> 本文件为 AI 开发人员在编码前必须阅读的参考文档。
 
 ---
 

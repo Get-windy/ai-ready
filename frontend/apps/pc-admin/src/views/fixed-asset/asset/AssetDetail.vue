@@ -31,7 +31,7 @@
                 tooltip="打印"
               />
               <a-button
-                v-permission="'erp:fixed-asset:asset:depreciate'"
+                v-permission="'fixed-asset:asset:depreciate'"
                 size="small"
                 type="primary"
                 :loading="depreciateLoading"

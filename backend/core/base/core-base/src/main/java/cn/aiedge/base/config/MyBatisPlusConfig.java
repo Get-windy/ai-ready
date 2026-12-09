@@ -347,7 +347,17 @@ public class MyBatisPlusConfig {
         //   ⇒ 新增任何读这三张表的方法，都必须先过父协议可见性，不许直接按 id 取。
         "agreement_invite",
         "agreement_signature",
-        "agreement_termination"
+        "agreement_termination",
+
+        // ── 历史遗留的「无下划线表名」──
+        // 这些表在建表时就没有 tenant_id（或属于早期系统表），必须继续跳过注入，
+        // 否则拦截器会补一个不存在的列导致 SQL 报错。
+        // ⚠️ 不要再用「表名不含下划线」当通配判据：agreement / invoice / party
+        //    等新表同样不含下划线，却**有** tenant_id，通配会让它们静默脱离租户隔离。
+        "supplier",
+        "users",
+        "roles",
+        "permissions"
     ));
 
     /**
@@ -364,8 +374,9 @@ public class MyBatisPlusConfig {
         if (tableName == null) {
             return true;
         }
-        // 无下划线的表名一律跳过（历史简单判断，保留原行为）
-        return IGNORE_TENANT_TABLES.contains(tableName) || !tableName.contains("_");
+        // 只按显式清单豁免。历史上"表名不含下划线就跳过"的通配判断会让
+        // agreement/invoice/party 这类有 tenant_id 的表静默失去隔离，已收敛为白名单。
+        return IGNORE_TENANT_TABLES.contains(tableName);
     }
 
     /**

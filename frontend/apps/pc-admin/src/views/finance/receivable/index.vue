@@ -129,7 +129,7 @@
               :row-key="'id'"
               :filter-fields="filterFields"
               :show-search="false"
-              export-permission="finance:receivable:list"
+              export-permission="finance:receivable:view"
               :show-add="true"
               :show-edit="false"
               :show-delete="false"

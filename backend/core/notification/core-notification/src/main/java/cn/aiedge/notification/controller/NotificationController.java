@@ -117,17 +117,11 @@ public class NotificationController {
 
     @SaCheckPermission("notification:message:export")
     @GetMapping("/export")
-    @Operation(summary = "导出通知记录")
+    @Operation(summary = "导出当前用户的通知记录")
     public ResponseEntity<List<NotificationRecord>> export() {
-        return ResponseEntity.ok(notificationService.listAllRecords());
-    }
-
-    @DeleteMapping("/read")
-    @Operation(summary = "删除已读通知")
-    public ResponseEntity<Map<String, Object>> deleteAllRead(
-            @RequestHeader(value = "X-Tenant-Id", required = false) Long tenantId) {
-
-        return ResponseEntity.ok(Map.of("success", true, "message", "已删除所有已读通知"));
+        // sys_notification_record 无 tenant_id（见 MyBatisPlusConfig 忽略清单），
+        // 归属只由 receiver_id 表达 —— 必须按会话用户过滤，不能 selectList(null) 全量导出。
+        return ResponseEntity.ok(notificationService.getUserNotifications(sessionUserId(), null, 10000));
     }
 
     @SaCheckPermission("notification:message:send")

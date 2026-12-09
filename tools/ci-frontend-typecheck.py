@@ -21,16 +21,30 @@ vue-tsc 在默认堆下会 OOM（退出码 134 / `JavaScript heap out of memory`
 ⚠️ 实测（2026-10-02）vue-tsc 2.x **发现类型错误时退出码就是 2**，所以 2 不能当崩溃。
 （另注：`-Djacoco.skip=false` 那种"跳过了也算过"的坑在这里不存在 —— 崩溃直接失败。）
 
+【多端覆盖（--all-types）】
+2026-10 之后本仓有 8 个 app（driver-delivery、mobile-admin、mobile-mall、mobile-sales、
+partner-portal、pc-admin、pda-warehouse、print-client）都带 `typecheck` 脚本，但门禁只跑了
+pc-admin ⇒ 另外 7 端的类型错误依旧不可见。`--all-types` 会：
+  · 自动发现 `frontend/apps/*/package.json` 里**声明了 typecheck 脚本**的 app（不写死名字，
+    新增 app 自动纳入，也不要手工维护清单）；
+  · 逐端跑 vue-tsc，**每端一个口径**：pc-admin 走下面的棘轮基线；其余端「崩溃必失败，
+    诊断只报告不阻断」（存量错误没人清理，一上来就硬红只会让人绕开 CI——与当初 pc-admin
+    411 错误时的判断一致：先让它可见，再逐步收紧）；
+  · `--strict-all` 可以把非 pc-admin 端也变成零容忍（存量清干净后再打开）。
+
 【用法】
-  python tools/ci-frontend-typecheck.py                     # 跑 vue-tsc 并与基线比较
+  python tools/ci-frontend-typecheck.py                     # 跑 pc-admin 并与基线比较（原行为）
   python tools/ci-frontend-typecheck.py --count-only        # 只统计不比较（本地调试）
   python tools/ci-frontend-typecheck.py --baseline PATH     # 指定基线文件
   python tools/ci-frontend-typecheck.py --app-dir PATH      # 指定前端 app 目录
   python tools/ci-frontend-typecheck.py --timeout 3600      # 单次 vue-tsc 超时（秒）
+  python tools/ci-frontend-typecheck.py --all-types         # 跑全部有 typecheck 脚本的 app
+  python tools/ci-frontend-typecheck.py --all-types --strict-all   # 每端都零容忍（存量清零后开）
 退出码：0 = 错误数 <= 基线；1 = 超基线 / vue-tsc 崩溃 / 无法执行；2 = 脚本自身错误（基线缺失等）。
 """
 import argparse
 import io
+import json
 import os
 import re
 import shutil
@@ -74,6 +88,37 @@ def resolve_vue_tsc(app_dir):
     return None
 
 
+APPS_DIR = os.path.join(ROOT, 'frontend', 'apps')
+
+
+def discover_typed_apps():
+    """扫描 frontend/apps/*/package.json，返回声明了 `typecheck` 脚本的 app 目录（按名称排序）。
+
+    不写死 8 个端名：新增 app 只要在 package.json 里声明了 typecheck 就自动纳入，
+    避免"清单忘了更新 ⇒ 新端不进 CI"的老问题。找不到 apps 目录时返回空列表。
+    """
+    found = []
+    if not os.path.isdir(APPS_DIR):
+        return found
+    for name in sorted(os.listdir(APPS_DIR)):
+        pkg = os.path.join(APPS_DIR, name, 'package.json')
+        if not os.path.isfile(pkg):
+            continue
+        try:
+            with io.open(pkg, encoding='utf-8') as f:
+                data = json.load(f)
+        except (OSError, ValueError) as e:
+            print(f'[typecheck] 跳过 {name}：package.json 解析失败（{e}）', file=sys.stderr)
+            continue
+        if str((data.get('scripts') or {}).get('typecheck') or '').strip():
+            found.append(os.path.join(APPS_DIR, name))
+    return found
+
+
+def app_name(app_dir):
+    return os.path.basename(os.path.normpath(app_dir))
+
+
 def run_typecheck(app_dir, timeout):
     """跑 vue-tsc，返回 (output, returncode)。找不到可执行文件返回 (None, None)。"""
     cmd = resolve_vue_tsc(app_dir)
@@ -99,6 +144,11 @@ def run_typecheck(app_dir, timeout):
 def count_errors(output):
     """按行统计 `error TS`（等价 `grep -c "error TS"`；一行多个诊断也只算一行）。"""
     return sum(1 for line in output.splitlines() if ERROR_TS_RE.search(line))
+
+
+def count_diagnostics(output):
+    """统计诊断总行数（`error TS` + `warning TS`）：--all-types 里有些端可能只报 warning。"""
+    return sum(1 for line in output.splitlines() if ('error TS' in line or 'warning TS' in line))
 
 
 def is_crash(output, returncode):
@@ -144,15 +194,99 @@ def emit_summary(text):
             pass
 
 
+def check_app(app_dir, timeout, ratchet_baseline=None, strict=False):
+    """跑单个 app 的类型检查，返回 (name, kind, errors, ok, message)。
+
+    ratchet_baseline 不为 None ⇒ 按棘轮比较（pc-admin）；
+    否则 strict=True 时诊断数必须为 0，strict=False 时只报告不阻断。
+    """
+    name = app_name(app_dir)
+    output, returncode = run_typecheck(app_dir, timeout)
+    if output is None:
+        return name, 'skip', None, False, '找不到 vue-tsc（依赖未安装）'
+    print(f'\n===== [{name}] vue-tsc 输出 =====')
+    print(output if output.strip() else '(vue-tsc 无输出)')
+
+    crashed, why = is_crash(output, returncode)
+    if crashed:
+        return name, 'crash', None, False, f'vue-tsc 未能正常跑完：{why}（退出码 {returncode}）'
+
+    errors = count_errors(output)
+    if ratchet_baseline is not None:
+        if errors > ratchet_baseline:
+            return name, 'ratchet', errors, False, f'类型错误 {errors} > 基线 {ratchet_baseline}'
+        return name, 'ratchet', errors, True, f'类型错误 {errors} <= 基线 {ratchet_baseline}'
+
+    diags = count_diagnostics(output)
+    if diags == 0:
+        return name, 'report', 0, True, '无类型诊断'
+    if strict:
+        return name, 'strict', errors, False, f'诊断 {diags} 条（--strict-all 下必须为 0）'
+    return name, 'report', errors, True, f'诊断 {diags} 条（error TS {errors}）—— 仅报告，未阻断'
+
+
+def run_all_types(args, baseline):
+    """--all-types：跑所有声明 typecheck 的 app。pc-admin 走棘轮，其他端只报告（或 --strict-all 硬门禁）。"""
+    apps = discover_typed_apps()
+    if not apps:
+        print(f'脚本异常：{rel(APPS_DIR)} 下没有找到任何声明了 typecheck 脚本的 app。', file=sys.stderr)
+        return 2
+    print(f'[typecheck] 发现 {len(apps)} 个带 typecheck 脚本的 app：'
+          f'{", ".join(app_name(a) for a in apps)}')
+
+    rows, failed = [], []
+    for app_dir in apps:
+        name = app_name(app_dir)
+        is_pc_admin = name == 'pc-admin'
+        if is_pc_admin:
+            if baseline is None:
+                print(f'脚本异常：基线文件缺失或格式不对：{args.baseline}'
+                      f'（应为一行 `errors = <整数>`）', file=sys.stderr)
+                return 2
+            row = check_app(app_dir, args.timeout, ratchet_baseline=baseline)
+        else:
+            row = check_app(app_dir, args.timeout, strict=args.strict_all)
+        rows.append(row)
+        if not row[3]:
+            failed.append(row)
+
+    # 汇总表：CI 日志一眼能看出哪端红了。
+    print('\n===== 多端类型检查汇总 =====')
+    print(f'{"app":<16}{"类型":<10}{"error TS":<10}{"结果":<6}说明')
+    for name, kind, errors, ok, msg in rows:
+        print(f'{name:<16}{kind:<10}{("-" if errors is None else str(errors)):<10}'
+              f'{"PASS" if ok else "FAIL":<6}{msg}')
+
+    summary_lines = ['### Frontend Typecheck（8 端）', '', '| app | error TS | 结果 | 说明 |',
+                     '| --- | --- | --- | --- |']
+    for name, kind, errors, ok, msg in rows:
+        summary_lines.append(f'| {name} | {"-" if errors is None else errors} | '
+                             f'{"PASS" if ok else "FAIL"} | {msg} |')
+    emit_summary('\n'.join(summary_lines))
+
+    if failed:
+        print(f'\n❌ {len(failed)} 个 app 未通过：{", ".join(r[0] for r in failed)}', file=sys.stderr)
+        return 1
+    print(f'\n✅ 全部 {len(rows)} 个 app 通过（{len(rows) - 1} 端为「崩溃必失败、诊断仅报告」口径）。')
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description='前端 vue-tsc 类型错误棘轮门禁')
     ap.add_argument('--app-dir', default=DEFAULT_APP_DIR, help='前端 app 目录（默认 frontend/apps/pc-admin）')
     ap.add_argument('--baseline', default=DEFAULT_BASELINE, help='基线文件路径')
     ap.add_argument('--count-only', action='store_true', help='只统计并打印，不与基线比较')
     ap.add_argument('--timeout', type=int, default=3600, help='vue-tsc 超时秒数')
+    ap.add_argument('--all-types', action='store_true',
+                    help='跑全部声明了 typecheck 的 app（pc-admin 走棘轮基线，其余端诊断仅报告）')
+    ap.add_argument('--strict-all', action='store_true',
+                    help='配合 --all-types：非 pc-admin 端也要求 0 诊断（存量清零后再开）')
     args = ap.parse_args()
 
     baseline = load_baseline(args.baseline)
+    if args.all_types:
+        return run_all_types(args, baseline)
+
     if baseline is None and not args.count_only:
         print(f'脚本异常：基线文件缺失或格式不对：{args.baseline}'
               f'（应为一行 `errors = <整数>`）', file=sys.stderr)

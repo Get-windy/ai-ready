@@ -37,7 +37,7 @@
               tooltip="打印报表"
             />
             <a-button
-              v-permission="'erp:fixed-asset:report:query'"
+              v-permission="'fixed-asset:report:view'"
               size="small"
               :loading="refreshLoading"
               @click="debounceClick('refresh', handleRefresh)()"
@@ -203,7 +203,7 @@
                   </a-form-item>
                   <a-form-item>
                     <a-button
-                      v-permission="'erp:fixed-asset:report:query'"
+                      v-permission="'fixed-asset:report:view'"
                       type="primary"
                       @click="fetchLedger"
                     >

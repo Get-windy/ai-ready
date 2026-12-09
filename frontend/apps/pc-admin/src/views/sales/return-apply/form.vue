@@ -152,7 +152,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, onMounted } from 'vue'
+import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 
 defineOptions({ name: 'SaleReturnApplyForm' })
 import { useRouter, useRoute, onBeforeRouteLeave } from 'vue-router'
@@ -357,6 +357,8 @@ function handleBeforeUnload(e: BeforeUnloadEvent) {
   if (isDirty.value) { e.preventDefault(); e.returnValue = '' }
 }
 onMounted(() => window.addEventListener('beforeunload', handleBeforeUnload))
+
+onUnmounted(() => window.removeEventListener('beforeunload', handleBeforeUnload))
 
 onBeforeRouteLeave((_to, _from, next) => {
   if (isDirty.value && effectiveMode.value !== 'view') {

@@ -118,10 +118,11 @@ jobs:
               - 'tools/**'
             # 前端类型门禁（frontend-typecheck 作业）：既受前端代码影响，也受统计脚本影响，
             # 单独一条 —— 否则只改 tools/ci-frontend-typecheck.py 时 frontend 过滤为 false，
-            # 门禁自己改坏了却不会重跑。
+            # 门禁自己改坏了却不会重跑。基线文件同理（下调基线也必须触发）。
             frontend_gates:
               - 'frontend/**'
               - 'tools/ci-frontend-typecheck.py'
+              - 'frontend/typecheck-baseline.txt'
 
   # ============================================
   # 阶段2: 并行代码检查（矩阵并行）
@@ -225,7 +226,7 @@ jobs:
             --snapshot tools/schema-snapshot.json
 
   # ============================================
-  # 阶段3.6: 前端类型检查门禁（vue-tsc 棘轮）
+  # 阶段3.6: 前端类型检查门禁（vue-tsc，8 端）
   # ------------------------------------------------------------
   # frontend/apps/pc-admin 的 `vue-tsc --noEmit`（package.json 的 typecheck）此前
   # **从未被任何 workflow 调用**，类型错误一路累积到 411 个仍不可见（审计 C2/M17）。
@@ -233,12 +234,23 @@ jobs:
   # 当前错误数记在 frontend/typecheck-baseline.txt（初值 27，来历见文件头），
   # `error TS` 行数 > 基线 ⇒ 失败，< 基线 ⇒ 通过并提示下调基线。
   #
+  # 2026-10 扩到 8 端：8 个 app 的 package.json 都声明了 typecheck，此前只跑 pc-admin，
+  # 另外 7 端（driver-delivery / mobile-admin / mobile-mall / mobile-sales /
+  # partner-portal / pda-warehouse / print-client）的类型错误依旧不可见。
+  # 现在用 `--all-types`：脚本自动发现**所有声明了 typecheck 的 app**（新增端无需改 CI），
+  # 口径分两层 ——
+  #   · pc-admin：棘轮基线（硬门禁，基线为 0）；
+  #   · 其余 7 端：崩溃/OOM 必失败（避免"跑不起来"被当成"没错误"），
+  #     类型诊断只有已安装依赖才可能报出，存量错误**仅打印不阻断**，
+  #     等各端自己清零后再加 `--strict-all` 收紧。这里不启用任何 lint 规则，
+  #     避免因存量告警把门禁变成恒红。
+  #
   # ⚠️ NODE_OPTIONS 必须放大堆：本仓实测默认堆下 vue-tsc 会 OOM（退出码 134）。
   #    脚本 tools/ci-frontend-typecheck.py 会把 OOM/崩溃判为**失败**，
   #    绝不会当成"0 错误"放行。
   # ============================================
   frontend-typecheck:
-    name: Frontend Typecheck Ratchet
+    name: Frontend Typecheck (8 apps)
     runs-on: ubuntu-latest
     needs: changes
     if: needs.changes.outputs.frontend_gates == 'true'
@@ -256,11 +268,12 @@ jobs:
         working-directory: frontend
         run: corepack enable && pnpm install --frozen-lockfile
 
-      - name: Run vue-tsc (ratchet vs baseline)
+      - name: Run vue-tsc (all typed apps; pc-admin ratchet)
         env:
           # 默认堆会 OOM（退出码 134），必须显式放大 —— 见脚本头部说明。
+          # 8 端串行跑同一个进程池，堆给足。
           NODE_OPTIONS: '--max-old-space-size=10240'
-        run: python3 tools/ci-frontend-typecheck.py
+        run: python3 tools/ci-frontend-typecheck.py --all-types
 
   # ============================================
   # 阶段4: 构建应用（后端+前端并行）

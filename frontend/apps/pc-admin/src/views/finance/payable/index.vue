@@ -129,7 +129,7 @@
               :row-key="'id'"
               :filter-fields="filterFields"
               :show-search="false"
-              export-permission="finance:payable:list"
+              export-permission="finance:payable:view"
               :show-add="true"
               :show-edit="false"
               :show-delete="false"

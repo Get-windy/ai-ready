@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import StatusIndicator from '@/components/common/StatusIndicator.vue'
 
@@ -10,9 +10,15 @@ const props = defineProps<{
 const router = useRouter()
 const currentTime = ref('')
 
+let clockTimer: ReturnType<typeof setInterval> | undefined
+
 onMounted(() => {
   updateTime()
-  setInterval(updateTime, 30000)
+  clockTimer = setInterval(updateTime, 30000)
+})
+
+onUnmounted(() => {
+  if (clockTimer) clearInterval(clockTimer)
 })
 
 const updateTime = () => {

@@ -264,7 +264,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { message } from 'ant-design-vue'
 import type { FormInstance } from 'ant-design-vue'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons-vue'
@@ -608,6 +608,10 @@ const handleRefresh = async () => {
 onMounted(() => {
   fetchTypes()
   window.addEventListener('finance:refresh', handleRefresh as any)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('finance:refresh', handleRefresh as any)
 })
 
 function handleError(err: any) {

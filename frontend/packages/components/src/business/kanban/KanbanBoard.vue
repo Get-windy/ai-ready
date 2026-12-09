@@ -379,17 +379,21 @@ const setupDragDrop = () => {
   const columnsEl = document.querySelectorAll('.kanban-column-body')
 
   columnsEl.forEach(columnEl => {
-    columnEl.addEventListener('dragover', (e: any) => {
+    // 用 DOM 属性而非 addEventListener：setupDragDrop 可能被重复调用，
+    // 属性赋值会覆盖旧 handler，不会像匿名监听那样层层叠加。
+    const el = columnEl as HTMLElement
+
+    el.ondragover = (e: DragEvent) => {
       e.preventDefault()
       e.dataTransfer!.dropEffect = 'move'
-      columnEl.classList.add('drag-over')
-    })
+      el.classList.add('drag-over')
+    }
 
-    columnEl.addEventListener('dragleave', () => {
-      columnEl.classList.remove('drag-over')
-    })
+    el.ondragleave = () => {
+      el.classList.remove('drag-over')
+    }
 
-    columnEl.addEventListener('drop', async (e: Event) => {
+    el.ondrop = async (e: Event) => {
       e.preventDefault()
       columnEl.classList.remove('drag-over')
 
@@ -404,7 +408,7 @@ const setupDragDrop = () => {
           loadKanbanData()
         }
       }
-    })
+    }
   })
 }
 

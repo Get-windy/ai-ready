@@ -51,10 +51,13 @@ docker compose up -d --build
 
 ## 3. 常规发布
 
+> **唯一入口是 `scripts/deploy.sh`**（2026-12-08 架构拍板）。
+> 它负责本地构建 → 推送 ACR → 服务器拉取重启，并按顺序等待 backend 健康后再重启 frontend。
+> 不要在服务器上手工 `git pull && docker compose build` —— 那会绕过镜像版本与健康检查顺序。
+
 ```bash
-git pull
-docker compose build backend frontend
-docker compose up -d backend frontend
+./scripts/deploy.sh                    # 版本取 backend/pom.xml 的 revision，全量
+./scripts/deploy.sh 0.6.44 frontend    # 只发布某个服务
 ```
 
 要点：

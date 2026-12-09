@@ -126,11 +126,11 @@
           :table-key="'fixed-asset-purchase-list'"
           :filter-fields="filterFields"
           :show-export="true"
-          export-permission="erp:fixed-asset:purchase:list"
+          export-permission="fixed-asset:purchase:list"
           :selectable="true"
           add-text="新增购置申请"
-          add-permission="erp:fixed-asset:purchase:create"
-          delete-permission="erp:fixed-asset:purchase:delete"
+          add-permission="fixed-asset:purchase:create"
+          delete-permission="fixed-asset:purchase:delete"
           :min-empty-rows="12"
           @add="showCreateModal"
           @edit="editRecord"
@@ -305,7 +305,7 @@
                     <a-menu-item
                       v-if="record.status === 'approved'"
                       key="accept"
-                      v-permission="'erp:fixed-asset:purchase:accept'"
+                      v-permission="'fixed-asset:purchase:accept'"
                     >
                       <InboxOutlined /> 入库验收
                     </a-menu-item>

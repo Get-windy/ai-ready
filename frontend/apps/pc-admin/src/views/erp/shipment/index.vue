@@ -157,9 +157,9 @@
           :filter-fields="filterFields"
           :selectable="true"
           :show-export="true"
-          export-permission="shipment:export"
+          export-permission="sale:outbound:export"
           add-text="新建出库单"
-          add-permission="shipment:create"
+          add-permission="sale:outbound:create"
           @add="handleCreate"
           @refresh="() => fetchData()"
           @export="handleExport"
@@ -1546,7 +1546,7 @@ const handleSaveTracking = async () => {
 
 const handleExport = async () => {
   try {
-    const res = await request.get('/erp/shipment/export', {
+    const res = await request.get('/erp/sale/outbound/export', {
       params: { ...searchFilters },
       responseType: 'blob'
     })

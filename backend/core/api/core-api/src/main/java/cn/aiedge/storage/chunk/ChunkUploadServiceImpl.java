@@ -40,12 +40,21 @@ public class ChunkUploadServiceImpl implements ChunkUploadService {
     @Override
     public ChunkUploadInfo initUpload(String fileName, Long fileSize, String fileMd5,
                                         Integer chunkSize, String bizType, String bizId) {
+        // 文件名来自请求参数，必须净化后再参与路径拼接（防路径穿越）
+        fileName = sanitizeFileName(fileName);
+        if (fileSize == null || fileSize <= 0) {
+            throw new IllegalArgumentException("文件大小必须大于 0");
+        }
+        // 分片大小非法时回落到默认值，避免除零 / 负分片数
+        int actualChunkSize = chunkSize != null && chunkSize > 0 ? chunkSize : DEFAULT_CHUNK_SIZE;
+        long total = (long) Math.ceil((double) fileSize / actualChunkSize);
+        if (total <= 0 || total > 100_000) {
+            throw new IllegalArgumentException("分片数量超出允许范围: " + total);
+        }
+        int totalChunks = (int) total;
+
         // 生成上传ID
         String uploadId = UUID.randomUUID().toString().replace("-", "");
-
-        // 计算分片数
-        int actualChunkSize = chunkSize != null ? chunkSize : DEFAULT_CHUNK_SIZE;
-        int totalChunks = (int) Math.ceil((double) fileSize / actualChunkSize);
 
         // 创建上传信息
         ChunkUploadInfo uploadInfo = new ChunkUploadInfo();
@@ -63,7 +72,7 @@ public class ChunkUploadServiceImpl implements ChunkUploadService {
         uploadInfo.setCreateTime(LocalDateTime.now());
         uploadInfo.setUpdateTime(LocalDateTime.now());
         uploadInfo.setExpireTime(LocalDateTime.now().plusHours(UPLOAD_EXPIRE_HOURS));
-        uploadInfo.setChunks(new HashMap<>());
+        uploadInfo.setChunks(new ConcurrentHashMap<>());
 
         // 初始化分片信息
         for (int i = 1; i <= totalChunks; i++) {
@@ -164,7 +173,8 @@ public class ChunkUploadServiceImpl implements ChunkUploadService {
 
         try {
             // 创建临时合并文件
-            Path mergedFile = getTempDir(uploadId).resolve(uploadInfo.getFileName());
+            // 存储的 fileName 已在 initUpload 净化，这里再兜一层，确保不会跳出临时目录
+            Path mergedFile = getTempDir(uploadId).resolve(sanitizeFileName(uploadInfo.getFileName()));
             
             try (OutputStream os = Files.newOutputStream(mergedFile)) {
                 // 按顺序合并分片
@@ -261,6 +271,29 @@ public class ChunkUploadServiceImpl implements ChunkUploadService {
 
         log.info("Cleaned up {} expired uploads", count);
         return count;
+    }
+
+    /**
+     * 净化上传文件名：只接受纯文件名，拒绝任何路径片段。
+     *
+     * <p>fileName 直接来自 {@code @RequestParam}，若原样拼进 {@code resolve(...)}
+     * 可写出临时目录（路径穿越）。这里要求「解析出的文件名 == 原串」，
+     * {@code ../x}、{@code a/b.txt}、{@code ..} 一律拒绝。</p>
+     */
+    private String sanitizeFileName(String fileName) {
+        if (StrUtil.isBlank(fileName)) {
+            throw new IllegalArgumentException("文件名不能为空");
+        }
+        String name;
+        try {
+            name = Paths.get(fileName).getFileName().toString();
+        } catch (Exception e) {
+            throw new IllegalArgumentException("非法文件名");
+        }
+        if (!name.equals(fileName) || ".".equals(name) || "..".equals(name)) {
+            throw new IllegalArgumentException("非法文件名: " + fileName);
+        }
+        return name;
     }
 
     /**

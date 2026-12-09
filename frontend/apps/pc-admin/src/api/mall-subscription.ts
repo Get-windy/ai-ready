@@ -31,6 +31,8 @@ export interface MallPurchaseOrder {
   channel?: string
   paymentRequestId?: string
   status: number
+  /** 下单租户（列表/确认文案用；历史接口可能返回数字或字符串） */
+  tenantId?: number | string
   requestedBy?: string
   confirmedBy?: string
   confirmedTime?: string

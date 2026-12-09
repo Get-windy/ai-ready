@@ -106,7 +106,7 @@
           :table-key="'fixed-asset-depreciation-list'"
           :filter-fields="filterFields"
           :show-export="true"
-          export-permission="erp:fixed-asset:depreciation:list"
+          export-permission="fixed-asset:depreciation:list"
           :selectable="true"
           :min-empty-rows="12"
           @refresh="debounceClick('refresh', fetchData)()"
@@ -125,7 +125,7 @@
               更新 {{ dayjs(lastUpdated).format('HH:mm') }}
             </span>
             <a-button
-              v-permission="'erp:fixed-asset:depreciation:calculate'"
+              v-permission="'fixed-asset:depreciation:calculate'"
               type="primary"
               ghost
               @click="handleBatchCalculate"

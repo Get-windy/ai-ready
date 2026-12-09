@@ -41,9 +41,11 @@ public class EventController {
     @Operation(summary = "手动重试失败事件")
     @PostMapping("/{id}/retry")
     @SaCheckPermission("dms:event:retry")
-    public ApiResponse<Void> manualRetry(
-            @Parameter(description = "事件ID") @PathVariable Long id) {
-        eventService.retryFailedEvents();
-        return ApiResponse.success();
+    public ApiResponse<Integer> manualRetry(
+            @Parameter(description = "事件ID（保留参数，实际按“到达下次重试时间的失败事件”批量重试）") @PathVariable Long id) {
+        // 原实现调用 retryFailedEvents()，会把所有 status=2 的事件（含未到退避时间的）一次性重发；
+        // 这里改走只挑选“已到下次重试时间”的版本，保留返回处理条数便于前端反馈。
+        int processed = eventService.retryFailedEventsNow();
+        return ApiResponse.success(processed);
     }
 }

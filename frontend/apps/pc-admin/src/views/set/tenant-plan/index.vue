@@ -278,9 +278,9 @@
               </template>
               <template v-else-if="column.key === 'action'">
                 <a-space>
-                  <a-button type="link" size="small" @click="handleConfirm(record)">确认</a-button>
-                  <a-button type="link" danger size="small" @click="handleReject(record)">拒绝</a-button>
-                  <a-button type="link" danger size="small" @click="handleRefund(record)">退款</a-button>
+                  <a-button type="link" size="small" @click="handleConfirm(record as TenantPlanOrder)">确认</a-button>
+                  <a-button type="link" danger size="small" @click="handleReject(record as TenantPlanOrder)">拒绝</a-button>
+                  <a-button type="link" danger size="small" @click="handleRefund(record as TenantPlanOrder)">退款</a-button>
                 </a-space>
               </template>
             </template>

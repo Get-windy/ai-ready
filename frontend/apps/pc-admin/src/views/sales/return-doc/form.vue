@@ -132,7 +132,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, onMounted } from 'vue'
+import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute, onBeforeRouteLeave } from 'vue-router'
 
 defineOptions({ name: 'SaleReturnDocForm' })
@@ -449,6 +449,10 @@ function handleBeforeUnload(e: BeforeUnloadEvent) {
 onMounted(() => {
   window.addEventListener('beforeunload', handleBeforeUnload)
   loadReturnApplyOptions()
+})
+
+onUnmounted(() => {
+  window.removeEventListener('beforeunload', handleBeforeUnload)
 })
 
 onBeforeRouteLeave((_to, _from, next) => {
